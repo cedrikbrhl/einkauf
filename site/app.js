@@ -6,7 +6,7 @@ import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
-import { aufnahme, gleite } from './gleiten.js';
+import { aufnahme, gleite, kurve } from './gleiten.js';
 import { wacheFassung } from './fassung.js';
 import { hebeAn, zieht } from './ziehen.js';
 
@@ -49,14 +49,14 @@ function h(tag, eig = {}, ...kinder) {
   return el;
 }
 const PFADE = {
-  plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', mehr: 'M6 12h.01M12 12h.01M18 12h.01', zu: 'M6 6l12 12M18 6L6 18',
+  plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18',
   karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
   haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
 };
 function zeichen(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'mehr' ? 3.4 : 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
   const p = document.createElementNS(svg.namespaceURI, 'path');
   p.setAttribute('d', PFADE[name]); svg.append(p);
   return svg;
@@ -143,8 +143,8 @@ function zeichne() {
 function feiere() {
   const el = $('liste').querySelector(':scope > .leer');
   if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  el.querySelector('.bild')?.animate([{ transform: 'scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.3, 1.7, .5, 1)', fill: 'backwards' });
-  el.querySelector('.gross').animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, delay: 120, easing: 'ease-out', fill: 'backwards' });
+  el.querySelector('.bild')?.animate([{ transform: 'scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: kurve('--schwung'), fill: 'backwards' });
+  el.querySelector('.gross').animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, delay: 140, easing: kurve(), fill: 'backwards' });
 }
 
 /** Der Laden färbt den ganzen Raum, auch den Rand hinter der Seite. */
@@ -207,7 +207,7 @@ function zeichneKopf(stand, jetzt) {
     h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   // Die Raumfarbe wechselt weich: erst danach ablesen.
-  clearTimeout(farbUhr); farbUhr = setTimeout(() => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor; }, 320);
+  clearTimeout(farbUhr); farbUhr = setTimeout(() => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor; }, 540);
 }
 
 function zeichneListe(stand, jetzt) {
@@ -285,6 +285,7 @@ function tippbar(id, tippen, lange, legeAb) {
     },
     onpointercancel: () => { stopp(); start = null; }, onpointerleave: stopp,
     oncontextmenu: (e) => { e.preventDefault(); stopp(); if (lange && !warLang) { warLang = true; lange(); } },
+    onkeydown: (e) => { if (lange && e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
     onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(id)) tippen(); },
   };
 }
@@ -294,8 +295,7 @@ const zusatz = (k) => [k.notiz, k.angebot && 'Angebot', k.wennspasst && 'Wenn’
 function kachel(k) {
   const li = h('li', { class: 'kachel', 'data-kachel': k.id }), mehr = zusatz(k), text = [k.dringend && 'Dringend', mehr].filter(Boolean).join(', ');
   li.append(h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${text ? `, ${text}` : ''}: ${zuhause() ? 'gekauft' : 'erledigt'}`, ...tippbar(k.id, () => hakeAb(k, li), () => zeigeBlatt(k.id), (ziel) => verschiebe(k, ziel)) },
-    bild(k), nameVon(k.name), text && h('span', { class: 'notiz' }, k.dringend && h('b', {}, 'Dringend'), k.dringend && mehr && ', ', mehr)),
-  h('button', { class: 'mehr', 'data-f': `mehr-${k.id}`, 'aria-label': `${k.name} bearbeiten`, onclick: () => zeigeBlatt(k.id) }, zeichen('mehr')));
+    bild(k), nameVon(k.name), text && h('span', { class: 'notiz' }, k.dringend && h('b', {}, 'Dringend'), k.dringend && mehr && ', ', mehr)));
   return li;
 }
 
@@ -375,7 +375,18 @@ function zeichneMeldungen() {
     $('meldungen').classList.add('frisch');
     setTimeout(() => $('meldungen').classList.remove('frisch'), 500);
   }
+  for (const el of $('meldungen').children) if (!teile.some((t) => t.dataset.art === el.dataset.art)) blendeAus(el);
   ersetze($('meldungen'), ...teile);
+}
+
+/** Eine Meldung ist erledigt: Nur ihr Bild sinkt noch weg. */
+function blendeAus(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect(), bild = el.cloneNode(true);
+  bild.inert = true; bild.classList.add('steht');
+  Object.assign(bild.style, { position: 'fixed', zIndex: 6, left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, pointerEvents: 'none' });
+  document.body.append(bild);
+  bild.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(14px) scale(.97)', opacity: 0 }], { duration: 360, easing: kurve(), fill: 'forwards' }).onfinish = () => bild.remove();
 }
 
 /* ---------- Handlungen ---------- */
@@ -477,14 +488,14 @@ function zeigeEingabe() {
   }
   feld.addEventListener('input', () => { dazu.textContent = ''; male(); treffer.scrollTop = 0; });
   $('eingabe').replaceChildren(
-    h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else $('eingabe').close(); } },
+    h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else schliesse($('eingabe')); } },
       feld, knopf));
   $('eingabe').prepend(treffer, dazu);
   male();
   const stelle = window.scrollY, seite = document.documentElement;
   seite.classList.add('tippt'); document.body.scrollTop = stelle;
   $('eingabe').addEventListener('close', () => { seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
-  vorTastatur(); $('eingabe').showModal(); feld.focus();
+  vorTastatur(); oeffne($('eingabe')); feld.focus();
 }
 
 /* ---------- Artikelblatt ---------- */
@@ -498,16 +509,25 @@ function zeigeBlatt(id) {
   zeichneBlatt();
   if (blattId && !$('blatt').open) oeffneBlatt();
 }
-let gehtUhr = 0;
-function oeffneBlatt() { clearTimeout(gehtUhr); $('blatt').classList.remove('geht'); $('blatt').showModal(); }
-/** Sofort zu, nur das Bild gleitet noch hinunter. */
-function schliesseBlatt() {
-  const blatt = $('blatt');
-  if (!blatt.open) return;
-  blatt.close();
-  clearTimeout(gehtUhr);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) blatt.classList.add('geht');
-  gehtUhr = setTimeout(() => { blatt.classList.remove('geht'); blatt.style.removeProperty('--ab'); }, 260);
+/* Blatt und Eingabe gehen weich auf und zu. Öffnen macht die CSS, schließen das hier. */
+let abgang = null;
+function oeffne(dialog) { abgang?.(); dialog.showModal(); }
+const oeffneBlatt = () => oeffne($('blatt'));
+const schliesseBlatt = () => schliesse($('blatt'));
+/** Sofort zu und bedienbar, nur das Bild gleitet noch hinaus. Es startet da, wo es gerade steht: halb offen oder halb heruntergezogen. */
+function schliesse(dialog) {
+  if (!dialog.open) return;
+  const { transform, opacity } = getComputedStyle(dialog), dunkel = getComputedStyle(dialog, '::backdrop').opacity;
+  const mitte = dialog === $('blatt') && !matchMedia('(max-width: 699px)').matches;
+  dialog.close(); abgang?.();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const schleier = h('div', { class: 'schleier' }), zeit = { duration: mitte ? 340 : 460, easing: kurve(), fill: 'forwards' };
+  document.body.append(schleier); dialog.classList.add('geht');
+  // Die Eingabe steht über der Tastatur und muss auch deren Höhe noch hinunter.
+  const bild = dialog.animate([{ transform, opacity }, mitte ? { transform: 'scale(.95)', opacity: 0 } : { transform: `translateY(calc(100% + ${dialog.id === 'eingabe' ? 'var(--unten, 0px)' : '0px'}))`, opacity: 1 }], zeit);
+  schleier.animate([{ opacity: dunkel }, { opacity: 0 }], zeit);
+  abgang = () => { abgang = null; dialog.classList.remove('geht'); bild.cancel(); schleier.remove(); };
+  bild.onfinish = abgang;
 }
 
 function zeichneBlatt() {
@@ -739,7 +759,8 @@ async function verbinde() {
 
 /* ---------- Start ---------- */
 if (zugang) verbinde();
-for (const id of ['blatt', 'eingabe']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) { const r = $(id).getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) { if (id === 'blatt') schliesseBlatt(); else $(id).close(); } } });
+for (const id of ['blatt', 'eingabe']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) { const r = $(id).getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) schliesse($(id)); } });
+for (const id of ['blatt', 'eingabe']) $(id).addEventListener('cancel', (e) => { if (e.target === $(id)) { e.preventDefault(); schliesse($(id)); } }); // Esc
 // Am Kopf lässt sich das Blatt herunterziehen. Kurz gezogen federt es zurück.
 {
   const blatt = $('blatt');
@@ -756,8 +777,8 @@ for (const id of ['blatt', 'eingabe']) $(id).addEventListener('click', (e) => { 
     if (!zug || e.pointerId !== zug.id) return;
     const { weg, am } = zug, zu = e.type === 'pointerup' && (weg > 110 || (weg > 24 && weg / (e.timeStamp - am) > .5));
     zug = null;
+    if (zu) schliesseBlatt();
     blatt.style.transition = ''; void blatt.offsetWidth; blatt.style.transform = '';
-    if (zu) { blatt.style.setProperty('--ab', `${weg}px`); schliesseBlatt(); }
   };
   for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, los);
 }

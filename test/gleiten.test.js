@@ -25,3 +25,8 @@ test('Zeilenwechsel in einem Abschnitt, der selbst nach oben rutscht: die Kachel
   const vorher = new Map([['a', ort(0, 610, 100, 100, 110)]]), nachher = new Map([['a', ort(220, 390)]]);
   assert.deepEqual(wege(vorher, nachher, 800), [{ schluessel: 'a', umbruch: 1, dy: 110 }]);
 });
+
+test('„weitere“: Ein Block, der nur anwächst, wird nicht gezoomt', () => {
+  const block = (h) => ({ ...ort(0, 100, 400, h), starr: true });
+  assert.deepEqual(wege(new Map([['s', block(100)]]), new Map([['s', block(300)]]), 800), []);
+});

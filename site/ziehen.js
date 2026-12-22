@@ -1,7 +1,9 @@
 // Einkauf: Kacheln verschieben. Lange drücken hebt eine Kachel an. Wer jetzt zieht, verschiebt sie. Wer still hält (oder loslässt), öffnet die Details.
 // Ziel ist eine Stelle in einem Abschnitt (.gruppe mit data-abschnitt) oder ein Laden in der Leiste ([data-ziel]).
 // Die gedrückte Kachel bleibt bis zum Schluss im Dokument, nur unsichtbar: Verschwände sie, bräche das iPhone die Berührung ab.
-const WEIT = 8, STILL_MS = 500, LANDE_MS = 230, RAND = 90, KURVE = 'cubic-bezier(.3, .7, .2, 1)';
+import { kurve } from './gleiten.js';
+
+const WEIT = 8, STILL_MS = 500, LANDE_MS = 380, PLATZ_MS = 440, RAND = 90;
 let zug = null;
 
 /** Solange gezogen wird, darf nichts neu gezeichnet werden. */
@@ -71,10 +73,11 @@ function setzeLuecke(ul, vor) {
   const alt = teile.map((el) => el.getBoundingClientRect());
   ul.insertBefore(zug.luecke, vor);
   if (ruhig()) return;
+  const KURVE = kurve();
   teile.forEach((el, i) => {
     for (const a of el.getAnimations()) if (a.id === 'platz') a.cancel();
     const n = el.getBoundingClientRect(), dx = alt[i].left - n.left, dy = alt[i].top - n.top;
-    if (Math.abs(dx) + Math.abs(dy) > .5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 230, easing: KURVE, id: 'platz' });
+    if (Math.abs(dx) + Math.abs(dy) > .5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: PLATZ_MS, easing: KURVE, id: 'platz' });
   });
 }
 
@@ -124,7 +127,7 @@ async function lasseLos() {
   const x = r.left - parseFloat(z.bild.style.left), y = r.top - parseFloat(z.bild.style.top);
   const ziel = auf ? { transform: `translate(${x + r.width / 2 - z.li.offsetWidth / 2}px, ${y + r.height / 2 - z.li.offsetHeight / 2}px) scale(.2)`, opacity: 0 } : { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 };
   if (!ruhig()) {
-    const zeit = { duration: LANDE_MS, easing: KURVE, fill: 'forwards' };
+    const zeit = { duration: LANDE_MS, easing: kurve(), fill: 'forwards' };
     // Der Schatten landet mit der Kachel. Blieb er bis zum Schluss stehen, verschwand er mit einem Ruck.
     if (!auf) {
       z.bild.classList.add('landet');

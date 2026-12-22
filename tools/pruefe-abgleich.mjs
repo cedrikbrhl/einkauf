@@ -113,14 +113,14 @@ try {
   await warte(500); pruefe('beide haken dasselbe ab: ein Kauf, nicht zwei', (await server('kaeufe')).length === 1, (await server('kaeufe')).length);
 
   await a.netz(false);
-  await a.js(`${a.kachel('gurke')}.querySelector('.mehr').click()`); await a.bis(`document.querySelector('#blatt[open] [data-f=dringend]')`); await a.tippe(`document.querySelector('[data-f=dringend]')`); await a.js(`document.querySelector('#blatt').close()`);
+  await a.js(`${a.kachel('gurke')}.querySelector('.haupt').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`); await a.bis(`document.querySelector('#blatt[open] [data-f=dringend]')`); await a.tippe(`document.querySelector('[data-f=dringend]')`); await a.js(`document.querySelector('#blatt').close()`);
   await b.abhaken('gurke'); await b.bis(`!${b.kachel('gurke')}`);
   await a.netz(true); await a.js(`window.dispatchEvent(new Event('online'))`);
   pruefe('ändern, was der andere abgehakt hat: bleibt abgehakt', await a.bis(`!${a.kachel('gurke')}`, 30000) !== null);
   await warte(800); pruefe('… und kommt nicht zurück', !(await b.js(`!!${b.kachel('gurke')}`)) && !(await a.js(`!!${a.kachel('gurke')}`)) && !(await server('liste')).some((e) => e.artikel?.stringValue === 'gurke'));
 
   await a.eintragen('Munkuss'); await b.bis(b.kachel('munkuss'));
-  await a.js(`${a.kachel('munkuss')}.querySelector('.mehr').click()`); await a.bis(`document.querySelector('#blatt[open] [data-f=benennen]')`); await a.js(`document.querySelector('[data-f=benennen]').click()`);
+  await a.js(`${a.kachel('munkuss')}.querySelector('.haupt').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`); await a.bis(`document.querySelector('#blatt[open] [data-f=benennen]')`); await a.js(`document.querySelector('[data-f=benennen]').click()`);
   await a.js(`document.querySelector('.benennen input').value='Mundkuss';document.querySelector('[data-symbol="🧁"]').click();document.querySelector('#blatt').close()`);
   pruefe('neuer Name und neues Symbol kommen beim anderen an', await b.bis(`/🧁/.test(${b.kachel('mundkuss')}?.innerText) && !${b.kachel('munkuss')}`) !== null);
   await b.abhaken('mundkuss'); await a.bis(`!${a.kachel('mundkuss')}`); await warte(1200); await a.eintragen('mundküsse');
