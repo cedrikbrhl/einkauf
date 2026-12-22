@@ -8,6 +8,8 @@ export const LAEDEN = {
   rewe: { name: 'REWE', app: { name: 'REWE-App', link: 'https://www.rewe.de/bonus/einloesen', store: store(714121079) } },
   dm: { name: 'dm', app: { name: 'Mein dm', link: 'https://www.dm.de/applink/payback', store: store(1186271926) } },
   rossmann: { name: 'Rossmann', app: { name: 'Rossmann-App', link: 'rossmann://', store: store(1034309353) } },
+  aldi: { name: 'Aldi' },
+  asia: { name: 'Asia Markt' },
   baumarkt: { name: 'Baumarkt' },
   elektronik: { name: 'Elektronikmarkt' },
   andere: { name: 'Anderer Markt' },
@@ -19,7 +21,16 @@ export const LADEN_IDS = Object.keys(LAEDEN);
 /** Wohin ein Artikel wandert, wenn es ihn im Stammladen nicht gibt. */
 export const KETTEN = {
   lebensmittel: ['lidl', 'rewe', 'andere'],
+  asia: ['rewe', 'lidl', 'andere'], // für Artikel, deren Laden der Asia Markt ist
   drogerie: ['dm', 'rossmann', 'andere'],
   baumarkt: ['baumarkt', 'andere'],
   elektronik: ['elektronik', 'andere'],
 };
+
+/** Läden, in die niemand geschickt wird, die ein Artikel aber auch haben kann: nur für „Vielleicht auch hier“. */
+export const AUCH = {
+  aldi: (artikel, art) => art === 'lebensmittel',
+  asia: (artikel) => ASIATISCH.has(artikel.name),
+};
+const ASIATISCH = new Set(`Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln, Reis, Basmatireis, Sushireis, Nori, Misopaste, Sojasoße, Sesamöl, Ketjap Manis, Kokosmilch, Sesam, Curry,
+  Tofu, Räuchertofu, Seidentofu, Tempeh, Edamame, Sprossen, Pak Choi, Chinakohl, Shiitake, Kräuterseitlinge, Koriander, Ingwer, Chili, Limetten, Zuckerschoten, Gyoza, Frühlingsrollen, Röstzwiebeln, Cashews, Grüntee`.split(/,\s*/));

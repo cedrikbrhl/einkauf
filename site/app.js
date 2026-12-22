@@ -84,7 +84,7 @@ function sicht() {
 const zeichenVon = (l) => l.symbol ?? listenZeichen(l.name);
 const dieseListe = () => L.listen(speicher.stand()).find((l) => l.id === listeId);
 const ladenName = (l) => LAEDEN[l].name;
-const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : l === 'baumarkt' || l === 'elektronik' ? `im ${ladenName(l)}` : `bei ${ladenName(l)}`);
+const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : ['asia', 'baumarkt', 'elektronik'].includes(l) ? `im ${ladenName(l)}` : `bei ${ladenName(l)}`);
 
 /* ---------- Hauptansicht ---------- */
 // Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt

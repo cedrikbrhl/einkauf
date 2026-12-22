@@ -106,7 +106,7 @@ test('Ansicht im Laden: eigene Artikel, darunter „Vielleicht auch hier“', ()
   assert.deepEqual(ids('rossmann'), ['zahnpasta']);
   assert.deepEqual(ids('lidl'), ['datteln']);
   assert.deepEqual(L.ansicht(s, 'alle', T0).gruppen.map((g) => g.laden), ['lidl', 'dm']);
-  assert.deepEqual(L.zaehler(s, T0), { alle: 4, lidl: 2, rewe: 0, dm: 2, rossmann: 0, baumarkt: 0, elektronik: 0, andere: 0, egal: 0 });
+  assert.deepEqual(L.zaehler(s, T0), { alle: 4, lidl: 2, rewe: 0, dm: 2, rossmann: 0, aldi: 0, asia: 0, baumarkt: 0, elektronik: 0, andere: 0, egal: 0 });
 });
 
 test('innerhalb des Ladens: Dringend zuerst, dann nach Kategorie', () => {
@@ -591,4 +591,37 @@ test('Listen bearbeiten: Farbe, Name und Reihenfolge, auch für „Zuhause“', 
   assert.deepEqual(L.listen(s).map((l) => [l.name, l.farbe]), [['Baumarkt', 2], ['Daheim', 3], ['Urlaub 2027', 4], ['Japan', 3]]);
   assert.equal(L.benenneListe(s, 'u', 'japan'), null); assert.equal(L.benenneListe(s, 'u', ' '), null); assert.deepEqual(L.benenneListe(s, 'u', 'Urlaub 2027'), []);
   assert.deepEqual(L.anwenden(s, L.aendereListe(s, 'inzwischen-geloescht', { farbe: 2 })).listen, s.listen);
+});
+
+test('Aldi und Asia Markt: von selbst landet dort nichts, aber wer dort ist, sieht, was es auch gibt', () => {
+  const dort = (st, laden) => L.ansicht(st, laden, T0).vielleicht.map((k) => k.id).sort();
+  let s = mit('Hummus', 'Udon', 'Misopaste', 'Zahnpasta');
+  assert.deepEqual([planer(s, 'hummus'), planer(s, 'udon')], ['lidl', 'rewe']);
+  assert.deepEqual(dort(s, 'aldi'), ['hummus', 'misopaste', 'udon']);
+  assert.deepEqual(dort(s, 'asia'), ['misopaste', 'udon']);
+  assert.deepEqual(L.reihenfolge(L.artikelVon(s, 'hummus'), {}), ['lidl', 'rewe', 'andere']);
+  s = L.anwenden(s, L.setzeLaden(s, 'udon', 'asia', false, T0));
+  assert.equal(planer(s, 'udon'), 'asia');
+  assert.deepEqual(dort(s, 'rewe').includes('udon'), true);
+  s = L.anwenden(s, L.gibtsNicht(s, 'udon', { ansicht: 'asia', jetzt: T0 }).ops);
+  assert.equal(planer(s, 'udon'), 'rewe'); // Besonderes gibt es eher bei REWE als bei Lidl
+  s = L.anwenden(s, L.gibtsNicht(s, 'hummus', { ansicht: 'aldi', jetzt: T0 }).ops);
+  assert.equal(dort(s, 'aldi').includes('hummus'), false);
+  assert.equal(planer(s, 'hummus'), 'lidl');
+  s = L.anwenden(s, L.setzeLaden(s, 'misopaste', 'egal', false, T0));
+  assert.equal(dort(s, 'asia').includes('misopaste'), false);
+});
+
+test('Ein Laden, den diese Version noch nicht kennt, lässt nichts verschwinden', () => {
+  let s = L.anwenden(mit('Hummus', 'Udon'), [{ typ: 'merge', sammlung: 'artikel', id: 'hummus', daten: { stammladen: 'neuerladen' } }]);
+  const udon = kachel(s, 'udon').eintragIds[0];
+  s = L.anwenden(s, [{ typ: 'update', sammlung: 'liste', id: udon, daten: { nurDiesmal: 'neuerladen' } }]);
+  assert.equal(planer(s, 'hummus'), 'andere');
+  assert.equal(planer(s, 'udon'), 'rewe');
+  assert.equal(L.ansicht(s, 'alle', T0).gruppen.flatMap((g) => g.kacheln).length, 2);
+  assert.equal(L.zaehler(s, T0).alle, 2);
+  const kauf = (am) => ({ artikel: 'hummus', laden: 'neuerladen', am, von: 'cedrik', sicher: true });
+  s = { ...s, kaeufe: { a: kauf(T0 - 2), b: kauf(T0 - 1) } };
+  assert.equal(L.standort(s, 'cedrik', T0), null);
+  assert.equal(L.lernfrage(s, 'hummus'), null);
 });

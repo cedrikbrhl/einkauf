@@ -7,7 +7,7 @@
 //                Jedes update einzeln schreiben: In einem Firestore-Batch würde ein fehlendes Dokument alles verwerfen.
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
-import { LADEN_IDS, KETTEN } from './laeden.js';
+import { LADEN_IDS, KETTEN, AUCH } from './laeden.js';
 import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, gleichesWort, artVon } from './katalog.js';
 
 const TAG = 864e5;
@@ -103,22 +103,32 @@ export function artikelId(stand, name) {
   return a ? normalisiere(a.name) : Object.keys(stand.artikel).find((k) => gleichesWort(k, id)) || id;
 }
 
+/** Kennt diese Version einen Laden noch nicht, weil das andere Handy schon weiter ist, gilt er als anderer Markt. */
+const bekannt = (l) => (LADEN_IDS.includes(l) ? l : 'andere');
+
 export function artikelVon(stand, id) {
   const a = stand.artikel[id];
   const name = a?.name || katalogArtikel(id)?.name || id;
   // null heißt „wieder wie in der Artikelliste“, so nimmt „Rückgängig“ etwas zurück.
-  return { ...imKatalog(name), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name };
+  const daten = { ...imKatalog(name), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name };
+  return { ...daten, stammladen: bekannt(daten.stammladen) };
 }
 const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
 const eintraegeVon = (stand, id) => Object.entries(stand.liste).filter(([, e]) => e.artikel === id).sort(([a], [b]) => (a < b ? -1 : 1));
 
 export function reihenfolge(artikel, eintrag) {
   if ((eintrag.nurDiesmal || artikel.stammladen) === 'egal') return ['egal'];
-  const kette = artikel.stammladen === 'andere' ? [] : KETTEN[artVon(artikel.kategorie, artikel.stammladen)];
-  const wege = [eintrag.nurDiesmal, artikel.stammladen, ...kette, 'andere'].filter((l) => l && l !== 'egal');
+  const kette = artikel.stammladen === 'andere' ? [] : KETTEN[artikel.stammladen === 'asia' ? 'asia' : artVon(artikel.kategorie, artikel.stammladen)];
+  const wege = [eintrag.nurDiesmal, artikel.stammladen, ...kette, 'andere'].filter((l) => LADEN_IDS.includes(l) && l !== 'egal');
   const ohneEnde = [...new Set(wege)].filter((l) => l !== 'andere');
   // „Anderer Markt“ ist das Ende, außer er ist für diesmal ausdrücklich gewählt.
   return eintrag.nurDiesmal === 'andere' ? ['andere'] : [...ohneEnde, 'andere'];
+}
+
+/** Die Reihenfolge und dazu Aldi und Asia Markt, wenn es den Artikel dort geben kann. Wer „Egal wo“ oder den anderen Markt gewählt hat, meint das so. */
+function moeglich(artikel, eintrag) {
+  const wege = reihenfolge(artikel, eintrag);
+  return wege.length < 2 ? wege : [...new Set([...wege, ...Object.keys(AUCH).filter((l) => AUCH[l](artikel, artVon(artikel.kategorie, artikel.stammladen)))])];
 }
 
 const fehlt = (eintrag, laden, jetzt) => laden !== 'andere' && laden !== 'egal' && jetzt - (eintrag.fehlt?.[laden] || 0) < FEHLT_DAUER;
@@ -138,7 +148,7 @@ export function kacheln(stand, jetzt) {
     return {
       id, eintragIds: eintraege.map(([k]) => k), name: artikel.name, symbol: artikel.symbol, kategorie: artikel.kategorie,
       stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, vorn: e.vorn, platz: artikel.platz, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
-      auchIn: reihenfolge(artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
+      auchIn: moeglich(artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
     };
   });
 }
@@ -180,9 +190,9 @@ export function nachKategorie(stand, jetzt, liste) {
 /** Alle bekannten Artikel einer Kategorie zum Stöbern: erst die der Artikelliste, dann eigene. */
 export function artikelIn(stand, kategorie) {
   const eigene = new Set(Object.keys(stand.artikel));
-  const bekannt = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name }));
-  const ids = new Set(bekannt.map((a) => a.id));
-  return [...bekannt, ...[...eigene].filter((id) => !ids.has(id)).map((id) => ({ id }))]
+  const ausListe = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name }));
+  const ids = new Set(ausListe.map((a) => a.id));
+  return [...ausListe, ...[...eigene].filter((id) => !ids.has(id)).map((id) => ({ id }))]
     .map(({ id, name }) => ({ id, ...(eigene.has(id) ? artikelVon(stand, id) : { name, ...imKatalog(name) }) }))
     .filter((a) => a.kategorie === kategorie);
 }
@@ -378,7 +388,7 @@ export const setzeKategorie = (stand, id, kategorie) => [merkeArtikel(stand, id,
 export const vonDerListe = (stand, id) => loesche(eintraegeVon(stand, id));
 export const loescheArtikel = (stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }];
 
-const neueste = (stand) => Object.values(stand.kaeufe).sort((a, b) => b.am - a.am);
+const neueste = (stand) => Object.values(stand.kaeufe).map((k) => (k.laden ? { ...k, laden: bekannt(k.laden) } : k)).sort((a, b) => b.am - a.am);
 
 /** Laden, nach dem gefragt werden soll: „künftig gleich bei …?“ */
 export function lernfrage(stand, id) {

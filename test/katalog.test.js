@@ -4,7 +4,7 @@ import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
 import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
 test('Läden und Ketten passen zusammen', () => {
-  assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'baumarkt', 'elektronik', 'andere', 'egal']);
+  assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere', 'egal']);
   assert.deepEqual(KETTEN.lebensmittel, ['lidl', 'rewe', 'andere']);
   assert.deepEqual(KETTEN.drogerie, ['dm', 'rossmann', 'andere']);
   for (const id of ['lidl', 'rewe', 'dm', 'rossmann']) assert.match(LAEDEN[id].app.store, /^https:\/\/apps\.apple\.com\/de\/app\/id\d+$/);
