@@ -39,7 +39,7 @@
   --voll: oklch(var(--vl) calc(var(--vc) * var(--s)) var(--h));
 }
 [data-laden="lidl"] { --h: 256; } [data-laden="rewe"] { --h: 32; } [data-laden="dm"] { --h: 312; } [data-laden="rossmann"] { --h: 0; }
-[data-laden="baumarkt"] { --h: 125; } [data-laden="elektronik"] { --h: 205; } [data-laden="aldi"] { --h: 285; } [data-laden="asia"] { --h: 85; } [data-laden="andere"] { --h: 85; --s: .25; } [data-laden="egal"] { --h: 256; --s: .2; } [data-laden="alle"], [data-laden="liste"] { --h: var(--ton, 160); }
+[data-laden="baumarkt"] { --h: 125; } [data-laden="elektronik"] { --h: 205; } [data-laden="aldi"] { --h: 285; } [data-laden="asia"] { --h: 85; } [data-laden="andere"] { --h: 85; --s: .25; } [data-laden="egal"], [data-laden="payback"] { --h: 256; --s: .2; } [data-laden="alle"], [data-laden="liste"] { --h: var(--ton, 160); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--raum); }

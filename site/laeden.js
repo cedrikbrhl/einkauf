@@ -18,6 +18,13 @@ export const LAEDEN = {
 
 export const LADEN_IDS = Object.keys(LAEDEN);
 
+/** Alles, was der Karten-Knopf öffnen kann: die Apps der Läden und Karten, die in vielen Läden gelten.
+    PAYBACK: Diese Adresse benutzt payback.de selbst. Sie öffnet die Startseite der App, die Karte ist dort einen Tipp entfernt. */
+export const APPS = {
+  ...Object.fromEntries(LADEN_IDS.filter((l) => LAEDEN[l].app).map((l) => [l, LAEDEN[l].app])),
+  payback: { name: 'PAYBACK', link: 'pbmobil://feed', store: store(363126964) },
+};
+
 /** Wohin ein Artikel wandert, wenn es ihn im Stammladen nicht gibt. */
 export const KETTEN = {
   lebensmittel: ['lidl', 'rewe', 'andere'],

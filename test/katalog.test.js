@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BILDER, bildAdresse, istBild } from '../site/bilder.js';
-import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
+import { LAEDEN, LADEN_IDS, KETTEN, APPS } from '../site/laeden.js';
 import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
 test('Läden und Ketten passen zusammen', () => {
@@ -11,6 +11,13 @@ test('Läden und Ketten passen zusammen', () => {
   for (const id of ['lidl', 'rewe', 'dm', 'rossmann']) assert.match(LAEDEN[id].app.store, /^https:\/\/apps\.apple\.com\/de\/app\/id\d+$/);
   assert.equal(LAEDEN.andere.app, undefined);
   assert.equal(LAEDEN.egal.app, undefined);
+});
+
+test('Karten-Knopf: vier Läden und PAYBACK, das kein Laden ist', () => {
+  assert.deepEqual(Object.keys(APPS), ['lidl', 'rewe', 'dm', 'rossmann', 'payback']);
+  assert.equal(APPS.dm, LAEDEN.dm.app);
+  assert.equal(APPS.payback.link, 'pbmobil://feed');
+  assert.ok(!LADEN_IDS.includes('payback'));
 });
 
 test('Artikel landen im richtigen Laden', () => {

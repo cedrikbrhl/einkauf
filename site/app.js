@@ -1,5 +1,5 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
-import { LAEDEN, LADEN_IDS } from './laeden.js';
+import { LAEDEN, LADEN_IDS, APPS } from './laeden.js';
 import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, symbolName, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
 import { bildAdresse, istBild } from './bilder.js';
 import * as L from './logic.js';
@@ -38,7 +38,7 @@ let gruppiert = merke.lies('gruppiert') !== 'nein';
 /** Von Hand gewählte Händler-App für den Knopf in „Alle“: {laden, am}. */
 let appWahl = null;
 try { appWahl = JSON.parse(merke.lies('app')); } catch { /* unlesbar: nichts gewählt */ }
-if (!LAEDEN[appWahl?.laden]?.app) appWahl = null;
+if (!APPS[appWahl?.laden]) appWahl = null;
 /** Farbtöne für weitere Listen, der Reihe nach. */
 /** Farben der Listen. Die Reihenfolge ist gespeichert (`farbe` ist die Stelle), darum nur hinten ergänzen. Der erste Ton gehört anfangs „Zuhause“. */
 const TOENE = [160, 256, 85, 305, 200, 24, 125, 340], FARBNAMEN = ['Grün', 'Blau', 'Gold', 'Lila', 'Türkis', 'Rot', 'Hellgrün', 'Pink'];
@@ -219,7 +219,7 @@ function zeichneStart() {
 let farbUhr = 0;
 function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.appLaden(stand, ich, jetzt, appWahl) : laden;
-  const app = hier && LAEDEN[hier].app;
+  const app = hier && APPS[hier];
   // Steht der Laden schon im Titel, reicht „App“, sonst sein Name: Der Titel braucht den Platz. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
   const appName = app && app.name.replace(/^(.*)-App$/, laden === hier ? 'App' : '$1');
   const titel = zuhause() && laden !== 'alle' ? h('h1', { 'data-laden': laden }, ladenName(laden))
@@ -840,9 +840,9 @@ function zeigeApps(hier) {
   const waehle = (l) => { appWahl = { laden: l, am: Date.now() }; merke.setze('app', JSON.stringify(appWahl)); schliesseBlatt(); zeichne(); };
   fuelleBlatt(
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Welche App?'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('ul', { class: 'listen apps' }, LADEN_IDS.filter((l) => LAEDEN[l].app).map((l) => h('li', {},
-      h('a', { class: 'karte', 'data-laden': l, 'data-f': `app-${l}`, href: LAEDEN[l].app.link, draggable: 'false', 'aria-current': l === hier ? 'true' : null, onclick: () => waehle(l) },
-        h('span', { class: 'name' }, LAEDEN[l].app.name), zeichen('karte'))))));
+    h('ul', { class: 'listen apps' }, Object.entries(APPS).map(([l, app]) => h('li', {},
+      h('a', { class: 'karte', 'data-laden': l, 'data-f': `app-${l}`, href: app.link, draggable: 'false', 'aria-current': l === hier ? 'true' : null, onclick: () => waehle(l) },
+        h('span', { class: 'name' }, app.name), zeichen('karte'))))));
   oeffneBlatt();
 }
 
@@ -872,7 +872,7 @@ const TIPPS = [
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
-  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen.'],
+  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK.'],
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
 function zeigeTipps(zurueck) {

@@ -21,7 +21,7 @@ h1 { font-size: 34px; line-height: 1.05; margin: 14px 0 10px; } section { margin
 <div id="wege"></div>
 </main>
 <script type="module">
-import { LAEDEN } from './laeden.js';
+import { LAEDEN, APPS } from './laeden.js';
 const WEGE = {
   lidl: ['lidlplus://', 'https://www.lidlplus.com/', 'com.lidlplus.app://'],
   rewe: ['https://www.rewe.de/bonus/einloesen', 'https://www.rewe.de/service/rewe-pay', 'rewe://'],
@@ -32,7 +32,7 @@ const el = (tag, eig, ...k) => { const e = document.createElement(tag); for (con
 const link = (text, href, extra = '') => el('a', { class: `weg${extra}`, href }, text);
 for (const [id, wege] of Object.entries(WEGE)) document.getElementById('wege').append(el('section', { 'data-laden': id }, el('h2', {}, LAEDEN[id].app.name),
   ...wege.map((w, i) => link(`${LAEDEN[id].name} ${i + 1}`, w)), link('Notweg: App Store', LAEDEN[id].app.store, ' store')));
-document.getElementById('wege').append(el('section', { 'data-laden': 'egal' }, el('h2', {}, 'PAYBACK (falls ihr die App bei dm nutzt)'), link('PAYBACK 1', 'payback://'), link('Notweg: App Store', 'https://apps.apple.com/de/app/id363126964', ' store')));
+document.getElementById('wege').append(el('section', { 'data-laden': 'egal' }, el('h2', {}, APPS.payback.name), ...[APPS.payback.link, 'pbmobil://pay', 'pbmobil://wallet/info'].map((w, i) => link(`PAYBACK ${i + 1}`, w)), link('Notweg: App Store', APPS.payback.store, ' store')));
 </script>
 </body>
 </html>
