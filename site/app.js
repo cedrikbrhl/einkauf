@@ -51,7 +51,14 @@ const ladenName = (l) => LAEDEN[l].name;
 const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : `bei ${ladenName(l)}`);
 
 /* ---------- Hauptansicht ---------- */
+let finger = false, wartet = false;
+/** Solange ein Finger drückt, bleibt die Liste stehen: Sonst ginge der Tipp verloren, wenn gerade eine Änderung ankommt. */
+document.addEventListener('pointerdown', () => { finger = true; }, true);
+for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, () => setTimeout(() => { finger = false; if (wartet) zeichne(); }, 0), true);
+
 function zeichne() {
+  if (finger) { wartet = true; return; }
+  wartet = false;
   if (!ich) return zeichneStart();
   const stand = speicher.stand(), jetzt = Date.now();
   document.body.dataset.laden = laden;
@@ -237,7 +244,7 @@ function zeichneBlatt() {
   notiz.addEventListener('keydown', (e) => { if (e.key === 'Enter') { sichere(); schliesseBlatt(); } });
   let loeschenSicher = false;
   $('blatt').replaceChildren(
-    h('div', { class: 'blattkopf' }, bild(k), h('h2', { class: 'eng' }, k.name), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'blattkopf' }, bild(k), h('h2', { class: 'eng', tabindex: -1, autofocus: true }, k.name), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     nichts && h('button', { class: 'fehlt', 'data-laden': hier, onclick: () => {
       speicher.schreibe(nichts.ops); schliesseBlatt();
       melde(nichts.ziel === k.laden ? `${k.name} bleibt ${beiLaden(nichts.ziel)}` : `${k.name} steht jetzt ${beiLaden(nichts.ziel)}`, 'Rückgängig', () => speicher.schreibe(nichts.zurueck));
@@ -269,7 +276,7 @@ function zeichneBlatt() {
 function zeigeEinstellungen() {
   blattId = null;
   const male = () => $('blatt').replaceChildren(h('div', { class: 'einst' },
-    h('div', { class: 'blattkopf' }, h('h2', { class: 'eng' }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'blattkopf' }, h('h2', { class: 'eng', tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip zahl', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
     h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Händler-Apps'), h('a', { href: 'check.html' }, 'Prüfen, ob sich die Apps öffnen')),

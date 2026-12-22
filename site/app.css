@@ -98,6 +98,7 @@ dialog::backdrop { background: rgb(5 12 10 / .5); }
 #eingabe[open] { display: flex; flex-direction: column; }
 @media (min-width: 700px) { #blatt { margin: auto; border-radius: 22px; } #eingabe { height: min(680px, 90dvh); margin: auto; border-radius: 22px; } }
 .blattkopf { display: flex; align-items: center; gap: 10px; min-height: 46px; } .blattkopf h2 { flex: 1; font-size: 27px; line-height: 1.05; overflow-wrap: anywhere; }
+.blattkopf h2:focus { outline: none; }
 .blattkopf .bild { font-size: 32px; }
 .fertig { min-height: 44px; padding: 0 6px 0 14px; font-weight: 700; }
 .fehlt { width: 100%; margin-top: 12px; padding: 12px 16px; border-radius: 15px; background: var(--f); color: #fff; text-align: left; font-weight: 700; } .fehlt span { display: block; font-weight: 500; font-size: 15px; }
@@ -120,3 +121,6 @@ dialog::backdrop { background: rgb(5 12 10 / .5); }
 .start { padding: calc(env(safe-area-inset-top) + 18vh) 24px 0; max-width: 460px; margin: 0 auto; } .start h1 { font-size: 46px; line-height: 1; margin-bottom: 12px; } .start .wahl { margin-top: 26px; } .start .chip { flex: 1; min-height: 60px; font-size: 20px; }
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
 [hidden] { display: none !important; }
+/* Die Tastatur liegt auf dem iPhone über der Seite: Platz lassen, damit man die unteren Treffer hochschieben kann. */
+@media (hover: none) { .treffer { padding-bottom: 52dvh; } }
+.text:focus-visible { outline-width: 2px; outline-offset: 0; }
