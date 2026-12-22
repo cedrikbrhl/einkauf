@@ -31,6 +31,7 @@ const LISTE = {
 
 /** Reihenfolge der Kategorien innerhalb eines Ladens. */
 export const KATEGORIEN = Object.keys(LISTE);
+export const KATEGORIEZEICHEN = { 'Obst und Gemüse': '🥕', Brot: '🥖', Kühlregal: '🧀', Vorrat: '🥫', Tiefkühl: '🧊', Getränke: '🧃', Drogerie: '🧴', Haushalt: '🧽', Baumarkt: '🔨', Elektronik: '🔌', Reise: '🧳', Sonstiges: '📦' };
 const DROGERIE = ['Drogerie', 'Haushalt'];
 const STARTLADEN = { Drogerie: 'dm', Haushalt: 'dm', Baumarkt: 'andere', Elektronik: 'andere', Reise: 'egal' };
 

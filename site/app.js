@@ -1,6 +1,6 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { LAEDEN, LADEN_IDS } from './laeden.js';
-import { KATEGORIEN, normalisiere, detailsVon, listenZeichen } from './katalog.js';
+import { KATEGORIEN, KATEGORIEZEICHEN, normalisiere, detailsVon, listenZeichen } from './katalog.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
@@ -116,15 +116,18 @@ function zeichne() {
   clearTimeout(ruheUhr);
   if (jetzt < ruheBis) ruheUhr = setTimeout(zeichne, ruheBis - jetzt);
   else {
-    document.body.dataset.laden = zuhause() ? laden : 'liste';
-    document.body.style.setProperty('--ton', TOENE[dieseListe().farbe % TOENE.length]);
+    faerbe(zuhause() ? laden : 'liste');
+    document.documentElement.style.setProperty('--ton', TOENE[dieseListe().farbe % TOENE.length]);
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
   }
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
 }
 
+/** Der Laden färbt den ganzen Raum, auch den Rand hinter der Seite. */
+const faerbe = (l) => { document.documentElement.dataset.laden = l; document.body.dataset.laden = l; };
+
 function nurInhalt() {
-  document.body.dataset.laden = 'alle';
+  faerbe('alle');
   for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
 }
 
@@ -144,7 +147,7 @@ function zeichneAnmeldung() {
     try { await firebase.anmelden(mail.value.trim(), wort.value); } catch (f) { fehler.textContent = ANMELDEFEHLER[f.code] || `Das hat nicht geklappt (${f.code || 'unbekannt'}).`; }
     knopf.disabled = false; knopf.textContent = 'Anmelden';
   };
-  $('liste').replaceChildren(h('div', { class: 'start', 'data-anmeldung': 'nein' }, h('h1', {}, 'Einkauf'), h('p', {}, 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.'), h('form', { class: 'anmeldung', onsubmit: los }, mail, wort, fehler, knopf)));
+  $('liste').replaceChildren(h('div', { class: 'start', 'data-anmeldung': 'nein' }, bild({ symbol: '🛒' }), h('h1', {}, 'Einkauf'), h('p', {}, 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.'), h('form', { class: 'anmeldung', onsubmit: los }, mail, wort, fehler, knopf)));
 }
 
 /** Eine Zeile unter dem Titel, nur wenn etwas nicht stimmt. */
@@ -158,7 +161,7 @@ function lage() {
 
 function zeichneStart() {
   nurInhalt();
-  $('liste').replaceChildren(h('div', { class: 'start' },
+  $('liste').replaceChildren(h('div', { class: 'start' }, bild({ symbol: '👋' }),
     h('h1', {}, 'Wer kauft ein?'),
     h('p', {}, 'Die App merkt sich das auf diesem Gerät. So weiß sie, wer etwas eingetragen hat und in welchem Laden du gerade bist.'),
     h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', onclick: () => {
@@ -170,7 +173,7 @@ function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
   const app = hier && LAEDEN[hier].app;
   const titel = zuhause() && laden !== 'alle' ? h('h1', {}, ladenName(laden))
-    : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
+    : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, bild({ name: dieseListe().name, symbol: listenZeichen(dieseListe().name) || '📝' }), h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
     app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), app.name),
     h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
@@ -196,7 +199,7 @@ function zeichneListe(stand, jetzt) {
   anker = null;
 }
 
-const leer = (titel, text) => h('div', { class: 'leer' }, h('p', { class: 'gross' }, titel), h('p', {}, text));
+const leer = (titel, text, symbol) => h('div', { class: 'leer' }, symbol && bild({ symbol }), h('p', { class: 'gross' }, titel), h('p', {}, text));
 const hinweis = (text) => h('p', { class: 'hinweis' }, text);
 
 function teileLaeden(stand, jetzt) {
@@ -204,10 +207,10 @@ function teileLaeden(stand, jetzt) {
   const nachLaden = LADEN_IDS.map((l) => ({ laden: l, kacheln: vielleicht.filter((k) => k.laden === l) })).filter((g) => g.kacheln.length);
   const teile = [];
   if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `Nichts mehr ${beiLaden(laden)}`,
-    laden !== 'alle' && vielleicht.length ? 'Unten steht, was es hier sonst noch geben könnte.' : 'Fehlt etwas? Tippe unten auf „Ich brauche“.'));
+    laden !== 'alle' && vielleicht.length ? 'Unten steht, was es hier sonst noch geben könnte.' : 'Fehlt etwas? Tippe unten auf „Ich brauche“.', laden === 'alle' ? '🎉' : '👌'));
   for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { falteOffen = e.currentTarget.open; } },
-    h('summary', {}, zeichen('pfeil'), `Vielleicht auch hier (${vielleicht.length})`),
+    h('summary', {}, bild({ symbol: '🔎' }), `Vielleicht auch hier (${vielleicht.length})`, zeichen('pfeil')),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
   if (gruppen.length) teile.push(hinweis('Tippen: gekauft. Lange drücken: Details.'));
   return teile;
@@ -215,7 +218,7 @@ function teileLaeden(stand, jetzt) {
 
 function teileFrei(stand, jetzt) {
   const gruppen = L.nachKategorie(stand, jetzt);
-  if (!gruppen.length) return [leer('Noch nichts drauf', 'Tippe unten auf „Ich brauche“ oder stöbere hier.')];
+  if (!gruppen.length) return [leer('Noch nichts drauf', 'Tippe unten auf „Ich brauche“ oder stöbere hier.', listenZeichen(dieseListe().name) || '📝')];
   return [...gruppen.map((g) => h('section', { class: 'gruppe' }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)))),
     hinweis('Tippen: erledigt. Lange drücken: Details.')];
 }
@@ -275,7 +278,7 @@ function stoebern(stand) {
     (zuhause() ? KATEGORIEN.filter((c) => c !== 'Reise') : [...BESONDERES, ...KATEGORIEN.filter((c) => !BESONDERES.includes(c))]).map((c) => {
       const el = h('details', { class: 'falte', 'data-anker': `kat-${c}`, open: offen.has(c), ontoggle: () => {
         if (el.open) { offen.add(c); if (!el.querySelector('ul')) el.append(inhalt(c)); } else offen.delete(c);
-      } }, h('summary', { 'data-f': `kat-${c}` }, zeichen('pfeil'), c), offen.has(c) && inhalt(c));
+      } }, h('summary', { 'data-f': `kat-${c}` }, bild({ symbol: KATEGORIEZEICHEN[c] || '🛒' }), c, zeichen('pfeil')), offen.has(c) && inhalt(c));
       return el;
     }));
 }
@@ -289,8 +292,8 @@ function zeichneLeiste(stand, jetzt) {
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
   ersetze($('leiste'),
-    h('div', { class: 'spalte' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: zeigeEingabe }, 'Ich brauche …', h('span', { class: 'plus' }, zeichen('plus')))),
-    zuhause() && h('div', { class: 'laeden' }, knoepfe));
+    h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: zeigeEingabe }, 'Ich brauche …', h('span', { class: 'plus' }, zeichen('plus'))),
+    zuhause() && h('div', { class: 'laeden' }, knoepfe))));
   if (zuhause()) $('leiste').querySelector('.laeden').scrollLeft = alt;
 }
 
