@@ -84,12 +84,6 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }
 h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
 .gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { margin-left: 7px; font-size: 17px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
-/* Gruppen an und aus: steht rechts neben der ersten Überschrift. Die Fläche zum Tippen ist höher als der Knopf. */
-#liste { position: relative; }
-.gruppenknopf { position: absolute; z-index: 1; top: 4px; right: 16px; height: 36px; padding: 0 13px; border: 1px solid var(--rand); border-radius: var(--knopf); background: var(--flaeche); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante); font-size: 15px; font-weight: 600; transition: transform .42s var(--schwung), box-shadow .34s var(--feder); }
-.gruppenknopf::after { content: ""; position: absolute; inset: -5px -8px; }
-.gruppenknopf:active { transition-duration: .1s; transform: translateY(2px) scale(.975); box-shadow: inset 0 1px 0 var(--glanz), 0 0 0 var(--kante); }
-.gruppenknopf + .gruppe h2 { min-height: 36px; margin-top: -2px; }
 .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 9px; position: relative; }
 .kachel { position: relative; }
 .kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 5px 3px 8px; /* immer quadratisch, Bild und Text zusammen in der (optischen) Mitte */ border-radius: var(--taste); background: var(--kachel); color: var(--name); text-align: center;

@@ -100,7 +100,7 @@ const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? '
 // Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt
 // an der Stelle kurz eine Lücke, damit der nächste schnelle Tipp die Kachel trifft, die man gesehen hat.
 const finger = new Set(), gedrueckt = new Set();
-let gezeigt = '', wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0, umgeordnet = false;
+let gezeigt = '', wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0;
 document.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) { finger.clear(); gedrueckt.clear(); }
   finger.add(e.pointerId);
@@ -147,8 +147,8 @@ function zeichne() {
     const ansicht = `${listeId} ${laden}`, vorher = ansicht === gezeigt ? aufnahme() : null;
     const warVoll = !!$('liste').querySelector('.gruppe');
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
-    if (vorher) { gleite(vorher, umgeordnet); if (warVoll) feiere(); }
-    gezeigt = ansicht; umgeordnet = false;
+    if (vorher) { gleite(vorher); if (warVoll) feiere(); }
+    gezeigt = ansicht;
   }
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
 }
@@ -220,8 +220,8 @@ let farbUhr = 0;
 function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.appLaden(stand, ich, jetzt, appWahl) : laden;
   const app = hier && LAEDEN[hier].app;
-  // Steht der Laden schon im Titel, reicht „App“. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
-  const appName = app && (laden === hier ? app.name.replace(/^.*-App$/, 'App') : app.name);
+  // Steht der Laden schon im Titel, reicht „App“, sonst sein Name: Der Titel braucht den Platz. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
+  const appName = app && app.name.replace(/^(.*)-App$/, laden === hier ? 'App' : '$1');
   const titel = zuhause() && laden !== 'alle' ? h('h1', { 'data-laden': laden }, ladenName(laden))
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
@@ -290,7 +290,6 @@ function teileLaeden(stand, jetzt) {
   const teile = [];
   if (laden !== 'alle' && !hattePlan && (gruppen.length || vielleicht.length)) teile.push(h('p', { class: 'ungeplant' }, `Nichts geplant ${beiLaden(laden)}`));
   else if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `${hattePlan ? 'Fertig' : 'Nichts geplant'} ${beiLaden(laden)}`, '', laden === 'alle' ? '🎉' : '👌'));
-  if (laden === 'alle' && gruppen.length) teile.unshift(h('button', { class: 'gruppenknopf', 'data-f': 'gruppen', onclick: schalteGruppen }, gruppiert ? 'Ohne Läden' : 'Nach Läden'));
   if (laden === 'alle' && gruppen.length && !gruppiert) teile.push(reihe(L.ohneGruppen(stand, jetzt)));
   else for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { falteOffen = e.currentTarget.open; } },
@@ -312,9 +311,16 @@ const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class
 const reihe = (kacheln) => h('section', { class: 'gruppe', 'data-laden': 'alle', 'data-abschnitt': 'alle' },
   h('h2', {}, 'Alles', h('span', { class: 'anzahl' }, String(kacheln.length))), h('ul', { class: 'kacheln', lang: 'de' }, kacheln.map((k) => { const li = kachel(k, true); li.dataset.laden = k.laden; return li; })));
 
+/** „Alle“ gedrückt halten. Es ordnet sich schon unter dem Finger um: Darum bleibt die Leiste stehen, neu gezeichnet wird nur der Rest. Wie beim Tippen auf „Alle“ geht es nach oben. */
 function schalteGruppen() {
+  const stand = sicht(), jetzt = Date.now();
+  if (!L.zaehler(stand, jetzt).alle) return;
   gruppiert = !gruppiert; merke.setze('gruppiert', gruppiert ? 'ja' : 'nein');
-  ruheBis = 0; umgeordnet = true; zeichne();
+  const vorher = laden === 'alle' ? aufnahme() : null;
+  if (!vorher) { laden = 'alle'; betreten = null; alleLetzten = false; merke.setze('ansicht', laden); for (const b of $('leiste').querySelectorAll('.laden')) b.setAttribute('aria-pressed', String(b.dataset.laden === laden)); }
+  ruheBis = 0; gezeigt = `${listeId} ${laden}`;
+  zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt); window.scrollTo(0, 0);
+  if (vorher) gleite(vorher, true);
 }
 
 /** Tippen und lange drücken, auch bei schnellen Tipps auf dem iPhone. `id` steht als data-kachel am Listenelement. */
@@ -356,8 +362,8 @@ function tippbar(id, tippen, lange, legeAb) {
   };
 }
 
-/** Lange drücken auf einem Link. Das Tippen bleibt beim Browser: Nur ein echter Klick darf eine andere App öffnen. */
-function haltbar(lange) {
+/** Lange drücken auf einem Knopf oder Link. Das Tippen bleibt beim Browser: Nur ein echter Klick darf eine andere App öffnen. */
+function haltbar(lange, tippen) {
   let uhrLang = 0, warLang = false;
   const stopp = () => clearTimeout(uhrLang), los = () => { stopp(); if (!warLang) { warLang = true; lange(); } };
   return {
@@ -365,7 +371,7 @@ function haltbar(lange) {
     onpointerup: stopp, onpointercancel: stopp, onpointerleave: stopp,
     oncontextmenu: (e) => { e.preventDefault(); los(); },
     onkeydown: (e) => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
-    onclick: (e) => { stopp(); if (warLang) { warLang = false; e.preventDefault(); } },
+    onclick: (e) => { stopp(); if (warLang) { warLang = false; e.preventDefault(); } else tippen?.(); },
   };
 }
 
@@ -408,7 +414,7 @@ function zeichneLeiste(stand, jetzt) {
   const alt = $('leiste').querySelector('.laeden')?.scrollLeft ?? 0;
   const knoepfe = ['alle', ...LADEN_IDS.filter((l) => l !== 'egal')].map((l) => {
     const zahl = l === 'alle' ? z.alle : z[l];
-    return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-ziel': l !== 'alle' && l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), onclick: () => wechsle(l) },
+    return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-ziel': l !== 'alle' && l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), ...(l === 'alle' ? haltbar(schalteGruppen, () => wechsle(l)) : { onclick: () => wechsle(l) }) },
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
   ersetze($('leiste'),
@@ -862,7 +868,7 @@ const TIPPS = [
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
   ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
-  ['🎨', 'Ohne Läden', 'Der Knopf oben rechts in der Liste zeigt alles in einer Reihe. Den Laden erkennst du dann an der Farbe. Das gilt nur auf deinem Handy.'],
+  ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du an der Farbe. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
