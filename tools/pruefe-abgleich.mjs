@@ -43,6 +43,16 @@ export async function geraet(name, profil = mkdtempSync(join(tmpdir(), 'einkauf-
       if (!o) throw new Error(`${name}: nicht gefunden: ${wahl}`);
       for (const type of ['mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, ...o, button: 'left', clickCount: 1 });
     },
+    /** Mit der Maus ziehen; `mitte` läuft, während die Kachel in der Luft ist. */
+    ziehe: async (von, nach, mitte) => {
+      await js(`scrollTo(0,0)`);
+      const ort = (wahl) => js(`(()=>{const r=(${wahl}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+      const v = await ort(von), n = await ort(nach), maus = (type, o) => s('Input.dispatchMouseEvent', { type, ...o, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+      await maus('mousePressed', v);
+      for (let i = 1; i <= 8; i++) { await maus('mouseMoved', { x: v.x + (n.x - v.x) * i / 8, y: v.y + (n.y - v.y) * i / 8 }); await warte(20); }
+      await mitte?.();
+      await maus('mouseReleased', n); await warte(300);
+    },
     schreibe: (text) => s('Input.insertText', { text }),
     netz: (an) => s('Network.emulateNetworkConditions', { offline: !an, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
     sperre: (an) => s('Network.setBlockedURLs', { urls: an ? ['*:8080/*', '*:9099/*'] : [] }),
@@ -116,6 +126,22 @@ try {
   await b.abhaken('mundkuss'); await a.bis(`!${a.kachel('mundkuss')}`); await warte(1200); await a.eintragen('mundküsse');
   pruefe('die App merkt sich das Symbol', await b.bis(`/🧁/.test(${b.kachel('mundkuss')}?.innerText)`) !== null);
   await b.abhaken('mundkuss'); await a.bis(`!${a.kachel('mundkuss')}`);
+
+  await a.eintragen('Linsen'); await a.eintragen('Reis'); await b.bis(b.kachel('reis'));
+  const folge = (x, y, laden = 'lidl') => `(()=>{const r=[...document.querySelectorAll('.gruppe[data-abschnitt="${laden}"] [data-kachel]')].map(e=>e.dataset.kachel);return r.includes('${x}')&&r.indexOf('${x}')<r.indexOf('${y}')})()`;
+  pruefe('vorher: Linsen vor Reis', await b.js(folge('linsen', 'reis')));
+  let still = null;
+  await a.ziehe(a.kachel('reis'), a.kachel('linsen'), async () => { await b.eintragen('Mehl'); await warte(600); still = await a.js(`!!document.querySelector('.fliegt') && !${a.kachel('mehl')}`); });
+  pruefe('Eintrag vom anderen stört das Ziehen nicht', still === true);
+  pruefe('… und ist nach dem Loslassen da', await a.bis(a.kachel('mehl')) !== null);
+  pruefe('Verschieben kommt beim anderen an', await a.js(folge('reis', 'linsen')) && await b.bis(folge('reis', 'linsen')) !== null);
+  const reis = (await server('artikel')).find((x) => x.id === 'reis');
+  pruefe('der Platz steht richtig in der Datenbank', !!reis.platz?.mapValue?.fields?.lidl && !Object.keys(reis).some((k) => k.includes('.')), Object.keys(reis).join(' '));
+  await a.ziehe(a.kachel('linsen'), `document.querySelector('[data-ziel=rewe]')`);
+  pruefe('auf REWE gezogen: beim anderen auch bei REWE', await b.bis(`!!document.querySelector('.gruppe[data-abschnitt=rewe] [data-kachel=linsen]')`) !== null);
+  await warte(700); await a.tippe(a.knopf('Rückgängig')); // die Meldung nimmt anfangs eine halbe Sekunde keine Tipps an
+  pruefe('„Rückgängig“ bringt sie beim anderen zurück zu Lidl', await b.bis(folge('reis', 'linsen')) !== null);
+  for (const x of ['linsen', 'reis', 'mehl']) { await b.abhaken(x); await a.bis(`!${a.kachel(x)}`); await warte(500); }
 
   await a.netz(false); await a.eintragen('Tomaten'); await warte(700); await a.ende(true);
   a = await geraet('Cedrik', a.profil, true); alle.push(a);

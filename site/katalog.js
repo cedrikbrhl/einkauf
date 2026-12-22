@@ -1,25 +1,26 @@
 // Einkauf: mitgelieferte Artikelliste. Bestimmt Kategorie, Symbol und Startladen neuer Artikel.
 // „Möhren|Karotten“: ein Artikel mit dem Namen „Möhren“, „Karotten“ führt auch dorthin. Einzahl und Mehrzahl
 // (Banane, Bananen) erkennt katalogId() von selbst; „Apfel“ und „Gurken“ stehen nur dabei, damit auch „Apfel rot“ trifft.
+// „Tempeh@rewe“: Startladen, wo er von dem der Kategorie abweicht. Lidl ist der Grundbedarf, REWE das Besondere.
 
 const LISTE = {
   'Obst und Gemüse': `🍎 Äpfel|Apfel; 🍐 Birnen; 🍌 Bananen; 🍊 Orangen, Mandarinen, Clementinen; 🍋 Zitronen, Limetten; 🍇 Trauben|Weintrauben;
     🍓 Erdbeeren; 🫐 Heidelbeeren|Blaubeeren, Himbeeren, Brombeeren; 🍒 Kirschen; 🍑 Pfirsiche, Nektarinen, Aprikosen, Pflaumen; 🥝 Kiwi; 🥭 Mango; 🍍 Ananas; 🍈 Melone; 🍉 Wassermelone;
     🥑 Avocado; 🍅 Tomaten, Cherrytomaten; 🥒 Gurke|Gurken|Salatgurke, Zucchini; 🫑 Paprika; 🌶️ Chili, Peperoni; 🥕 Möhren|Karotten|Mohrrüben; 🥔 Kartoffeln; 🍠 Süßkartoffeln, Rote Bete|Rote Beete;
-    🥦 Brokkoli, Blumenkohl; 🥬 Salat, Kopfsalat, Feldsalat, Rucola, Spinat, Mangold, Grünkohl, Weißkohl, Rotkohl, Spitzkohl, Wirsing, Chinakohl, Pak Choi, Rosenkohl, Kohlrabi, Lauch|Porree, Stangensellerie, Sellerie, Fenchel, Spargel;
-    🧅 Zwiebeln, Rote Zwiebeln, Frühlingszwiebeln|Lauchzwiebeln, Schalotten; 🧄 Knoblauch; 🫚 Ingwer; 🍆 Aubergine; 🎃 Kürbis, Hokkaido; 🍄 Champignons, Pilze, Kräuterseitlinge, Shiitake; 🌽 Mais|Maiskolben;
-    🫛 Erbsen, Zuckerschoten, Grüne Bohnen, Edamame; 🌿 Basilikum, Petersilie, Schnittlauch, Koriander, Minze, Rosmarin, Thymian, Dill; 🌱 Sprossen, Kresse`,
-  Brot: `🍞 Brot, Toast|Toastbrot, Knäckebrot, Pumpernickel; 🥖 Baguette; 🥯 Brötchen|Semmeln, Bagels, Burgerbrötchen, Laugengebäck; 🫓 Wraps, Fladenbrot, Naan, Pita; 🥐 Croissants; 🥨 Brezeln|Laugenbrezeln; 🍰 Kuchen`,
-  Kühlregal: `🥛 Sojamilch|Sojadrink, Hafermilch|Haferdrink, Mandelmilch|Mandeldrink, Milch, Pflanzendrink|Pflanzenmilch; 🥣 Hummus, Sojajoghurt, Joghurt, Skyr, Aufstrich, Pudding, Guacamole; 🧈 Margarine, Butter; 🧀 Veganer Käse, Käse, Feta; 🍢 Räuchertofu, Tofu, Tempeh, Seidentofu;
-    🌭 Vegane Würstchen, Würstchen; 🥩 Veganer Aufschnitt, Aufschnitt, Veganes Hack, Seitan, Salami, Schnitzel, Filet; 🍝 Gnocchi, Frische Pasta, Tortellini; 🥧 Blätterteig, Pizzateig, Flammkuchenteig; 🍦 Sojasahne, Hafersahne, Kochcreme, Sahne; 🥚 Eier|Ei`,
-  Vorrat: `🍝 Nudeln, Spaghetti, Penne, Lasagneplatten; 🍜 Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln; 🍚 Reis, Basmatireis, Risottoreis, Couscous, Bulgur, Quinoa, Hirse, Polenta;
-    🥣 Haferflocken, Müsli, Granola, Cornflakes, Grieß; 🫘 Kichererbsen, Linsen, Rote Linsen, Kidneybohnen, Schwarze Bohnen, Weiße Bohnen, Sojaschnetzel;
-    🥫 Passierte Tomaten|Passata, Gehackte Tomaten|Dosentomaten|Stückige Tomaten, Tomatenmark, Kokosmilch, Pesto, Tomatensoße, Dosenmais; 🍅 Getrocknete Tomaten, Ketchup; 🫒 Oliven, Olivenöl, Kapern; 🌻 Sonnenblumenöl, Rapsöl, Öl, Sonnenblumenkerne, Kürbiskerne; 🍶 Sojasoße, Essig, Balsamico, Misopaste, Sesamöl, Ketjap Manis;
-    🥒 Gewürzgurken|Essiggurken|Saure Gurken, Sauerkraut; 🧂 Salz, Pfeffer, Gewürze, Paprikapulver, Curry, Kreuzkümmel|Cumin, Kurkuma, Zimt, Hefeflocken, Gemüsebrühe; 🌾 Mehl, Speisestärke|Maisstärke, Paniermehl|Semmelbrösel; 🧁 Zucker, Puderzucker, Backpulver, Hefe, Vanillezucker, Natron; 🍯 Agavendicksaft, Ahornsirup, Honig, Marmelade; 🌭 Senf, Mayo|Mayonnaise;
-    🥜 Erdnussmus|Erdnussbutter, Mandelmus, Tahini, Nüsse, Cashews, Mandeln, Erdnüsse; 🌰 Walnüsse, Haselnüsse; 🍇 Rosinen, Trockenfrüchte; 🌴 Datteln@dm; 🌱 Chiasamen, Leinsamen, Sesam;
-    🍫 Schokolade, Nussnougatcreme|Schokocreme|Nutella, Kakao; 🍪 Kekse, Müsliriegel, Zwieback; 🍬 Gummibärchen, Bonbons, Kaugummi; 🥔 Chips|Kartoffelchips; 🥨 Salzstangen; 🍿 Popcorn; 🍘 Reiswaffeln, Cracker; 🧅 Röstzwiebeln; 🍙 Nori, Sushireis`,
-  Tiefkühl: `🍨 Eis|Eiscreme|Speiseeis, Mangoeis; 🍕 Pizza|Tiefkühlpizza; 🍟 Pommes; 🫛 TK-Erbsen|Tiefkühlerbsen, TK-Gemüse|Tiefkühlgemüse; 🥬 TK-Spinat|Tiefkühlspinat; 🫐 TK-Beeren|Tiefkühlbeeren; 🧊 Eiswürfel; 🥟 Gyoza, Frühlingsrollen`,
-  Getränke: `☕ Kaffee, Kaffeepads, Espresso, Kaffeebohnen; 🍵 Tee, Kräutertee, Grüntee; 💧 Wasser|Mineralwasser|Sprudel; 🧃 Saft, Orangensaft, Apfelsaft, Apfelschorle; 🥤 Cola, Limonade, Eistee, Spezi; 🍺 Bier, Alkoholfreies Bier, Radler; 🍷 Wein, Rotwein, Weißwein, Alkoholfreier Wein; 🥂 Sekt; 🥃 Rum, Gin`,
+    🥦 Brokkoli, Blumenkohl; 🥬 Salat, Kopfsalat, Feldsalat, Rucola, Spinat, Mangold@rewe, Grünkohl, Weißkohl, Rotkohl, Spitzkohl@rewe, Wirsing@rewe, Chinakohl@rewe, Pak Choi@rewe, Rosenkohl@rewe, Kohlrabi, Lauch|Porree, Stangensellerie@rewe, Sellerie, Fenchel@rewe, Spargel;
+    🧅 Zwiebeln, Rote Zwiebeln, Frühlingszwiebeln|Lauchzwiebeln, Schalotten@rewe; 🧄 Knoblauch; 🫚 Ingwer; 🍆 Aubergine; 🎃 Kürbis, Hokkaido@rewe; 🍄 Champignons, Pilze, Kräuterseitlinge@rewe, Shiitake@rewe; 🌽 Mais|Maiskolben;
+    🫛 Erbsen, Zuckerschoten@rewe, Grüne Bohnen, Edamame@rewe; 🌿 Basilikum, Petersilie, Schnittlauch, Koriander@rewe, Minze@rewe, Rosmarin@rewe, Thymian@rewe, Dill@rewe; 🌱 Sprossen@rewe, Kresse@rewe`,
+  Brot: `🍞 Brot, Toast|Toastbrot, Knäckebrot, Pumpernickel@rewe; 🥖 Baguette; 🥯 Brötchen|Semmeln, Bagels@rewe, Burger Buns|Burgerbrötchen|Hamburgerbrötchen@rewe, Laugengebäck; 🫓 Wraps, Fladenbrot@rewe, Naan@rewe, Pita@rewe; 🥐 Croissants; 🥨 Brezeln|Laugenbrezeln; 🍰 Kuchen`,
+  Kühlregal: `🥛 Sojamilch|Sojadrink, Hafermilch|Haferdrink, Mandelmilch|Mandeldrink, Milch, Pflanzendrink|Pflanzenmilch; 🥣 Hummus, Sojajoghurt, Joghurt, Skyr, Aufstrich, Pudding, Guacamole; 🧈 Margarine, Butter; 🧀 Veganer Käse, Käse, Feta; 🍢 Räuchertofu, Tofu, Tempeh@rewe, Seidentofu@rewe;
+    🌭 Vegane Würstchen, Würstchen; 🥩 Veganer Aufschnitt, Aufschnitt, Veganes Hack, Seitan@rewe, Salami, Schnitzel, Filet; 🍝 Gnocchi, Frische Pasta, Tortellini; 🥧 Blätterteig, Pizzateig, Flammkuchenteig@rewe; 🍦 Sojasahne, Hafersahne, Kochcreme@rewe, Sahne; 🥚 Eier|Ei`,
+  Vorrat: `🍝 Nudeln, Spaghetti, Penne, Lasagneplatten; 🍜 Udon@rewe, Ramen@rewe, Reisnudeln@rewe, Mie-Nudeln@rewe, Glasnudeln@rewe; 🍚 Reis, Basmatireis, Risottoreis@rewe, Couscous, Bulgur, Quinoa, Hirse@rewe, Polenta@rewe;
+    🥣 Haferflocken, Müsli, Granola, Cornflakes, Grieß; 🫘 Kichererbsen, Linsen, Rote Linsen, Kidneybohnen, Schwarze Bohnen@rewe, Weiße Bohnen@rewe, Sojaschnetzel@rewe;
+    🥫 Passierte Tomaten|Passata, Gehackte Tomaten|Dosentomaten|Stückige Tomaten, Tomatenmark, Kokosmilch, Pesto, Tomatensoße, Dosenmais; 🍅 Getrocknete Tomaten, Ketchup; 🫒 Oliven, Olivenöl, Kapern@rewe; 🌻 Sonnenblumenöl, Rapsöl, Öl, Sonnenblumenkerne, Kürbiskerne; 🍶 Sojasoße, Essig, Balsamico, Misopaste@rewe, Sesamöl@rewe, Ketjap Manis@rewe;
+    🥒 Gewürzgurken|Essiggurken|Saure Gurken, Sauerkraut; 🧂 Salz, Pfeffer, Gewürze, Paprikapulver, Curry, Kreuzkümmel|Cumin@rewe, Kurkuma@rewe, Zimt, Hefeflocken@dm, Gemüsebrühe; 🌾 Mehl, Speisestärke|Maisstärke, Paniermehl|Semmelbrösel; 🧁 Zucker, Puderzucker, Backpulver, Hefe, Vanillezucker, Natron; 🍯 Agavendicksaft@rewe, Ahornsirup, Honig, Marmelade; 🌭 Senf, Mayo|Mayonnaise;
+    🥜 Erdnussmus|Erdnussbutter, Mandelmus@rewe, Tahini@rewe, Nüsse, Cashews, Mandeln, Erdnüsse; 🌰 Walnüsse, Haselnüsse; 🍇 Rosinen, Trockenfrüchte; 🌴 Datteln@dm; 🌱 Chiasamen, Leinsamen, Sesam;
+    🍫 Schokolade, Nussnougatcreme|Schokocreme|Nutella, Kakao; 🍪 Kekse, Müsliriegel, Zwieback; 🍬 Gummibärchen, Bonbons, Kaugummi; 🥔 Chips|Kartoffelchips; 🥨 Salzstangen; 🍿 Popcorn; 🍘 Reiswaffeln, Cracker; 🧅 Röstzwiebeln@rewe; 🍙 Nori@rewe, Sushireis@rewe`,
+  Tiefkühl: `🍨 Eis|Eiscreme|Speiseeis, Mangoeis; 🍕 Pizza|Tiefkühlpizza; 🍟 Pommes; 🫛 TK-Erbsen|Tiefkühlerbsen, TK-Gemüse|Tiefkühlgemüse; 🥬 TK-Spinat|Tiefkühlspinat; 🫐 TK-Beeren|Tiefkühlbeeren; 🧊 Eiswürfel; 🥟 Gyoza@rewe, Frühlingsrollen@rewe`,
+  Getränke: `☕ Kaffee, Kaffeepads, Espresso, Kaffeebohnen; 🍵 Tee, Kräutertee, Grüntee; 💧 Wasser|Mineralwasser|Sprudel; 🧃 Saft, Orangensaft, Apfelsaft, Apfelschorle; 🥤 Cola, Limonade, Eistee, Spezi; 🍺 Bier, Alkoholfreies Bier, Radler; 🍷 Wein, Rotwein, Weißwein, Alkoholfreier Wein@rewe; 🥂 Sekt; 🥃 Rum@rewe, Gin@rewe`,
   Drogerie: `🪥 Zahnpasta, Zahnbürsten, Zahnseide, Mundspülung, Elmex Gelee, Interdentalbürsten; 🧴 Shampoo, Duschgel, Spülung, Bodylotion, Handcreme, Gesichtscreme, Sonnencreme, Creme, Haargel, Haarcreme, Haarspray, Kontaktlinsenmittel; 🧼 Seife|Handseife; 🌸 Deo, Parfüm; 🪒 Rasierklingen, Rasierer, Rasierschaum;
     🧻 Taschentücher; ☁️ Wattepads, Wattestäbchen; 🩸 Tampons, Binden, Slipeinlagen; 🩹 Pflaster; 💊 Vitamin B12, Vitamin D, Vitamine, Kopfschmerztabletten, Magnesium; 💄 Make-up, Mascara, Lippenstift; 💋 Lippenpflege; 💅 Nagellack, Nagellackentferner; ✂️ Nagelschere; 🫙 Haarkur`,
   Haushalt: `🧻 Toilettenpapier|Klopapier|WC-Papier, Küchenrolle|Küchenpapier, Servietten; 🗑️ Müllbeutel|Mülltüten, Biobeutel; 🧽 Schwämme, Putzlappen, Spültücher; 🧴 Spülmittel, Allzweckreiniger, Badreiniger, Glasreiniger, WC-Reiniger, Reiniger, Entkalker; 🧺 Waschmittel, Ariel Pods, Weichspüler, Fleckenentferner; 🍽️ Spülmaschinentabs|Geschirrspültabs, Klarspüler, Spülmaschinensalz;
@@ -28,14 +29,14 @@ const LISTE = {
     💡 Glühbirnen|LED-Lampe|Glühlampen; 🪴 Blumenerde, Blumentopf, Dünger; 📏 Zollstock; 🔒 Vorhängeschloss; 🩶 Klebeband, Sekundenkleber`,
   Elektronik: `🔌 Ladekabel, Netzteil, Verlängerungskabel, Mehrfachsteckdose, HDMI-Kabel; 🎧 Kopfhörer; 🖨️ Druckerpatronen, Druckerpapier; 💾 USB-Stick, Speicherkarte; 🖱️ Computermaus; ⌨️ Tastatur; 🔋 Akkus, Powerbank; 📱 Handyhülle, Displayschutz`,
   Reise: `📘 Reisepass; 🪪 Personalausweis; 🎫 Tickets; 👙 Badesachen; 🏖️ Strandtuch; 🕶️ Sonnenbrille; 🧢 Sonnenhut; 🔌 Ladegerät, Reiseadapter; 🧳 Koffer; 🎒 Rucksack; 👕 T-Shirts; 🧦 Socken, Unterwäsche; 🩳 Kurze Hosen; 🧥 Regenjacke; 🥾 Wanderschuhe; 🪥 Kulturbeutel; 💊 Reiseapotheke; 📖 Buch; 📷 Kamera`,
-  Sonstiges: `💐 Blumen; 📁 Ordner; ✏️ Stifte; 📓 Schreibblock; 🎁 Geschenkpapier; 💌 Karte; 📰 Zeitung`,
+  Sonstiges: `💐 Blumen; 📁 Ordner@andere; ✏️ Stifte@andere; 📓 Schreibblock@andere; 🎁 Geschenkpapier@dm; 💌 Karte@dm; 📰 Zeitung@rewe`,
 };
 
 /** Reihenfolge der Kategorien innerhalb eines Ladens. */
 export const KATEGORIEN = Object.keys(LISTE);
 export const KATEGORIEZEICHEN = { 'Obst und Gemüse': '🥕', Brot: '🥖', Kühlregal: '🧀', Vorrat: '🥫', Tiefkühl: '🧊', Getränke: '🧃', Drogerie: '🧴', Haushalt: '🧽', Baumarkt: '🔨', Elektronik: '🔌', Reise: '🧳', Sonstiges: '📦' };
 const DROGERIE = ['Drogerie', 'Haushalt'];
-const STARTLADEN = { Drogerie: 'dm', Haushalt: 'dm', Baumarkt: 'andere', Elektronik: 'andere', Reise: 'egal' };
+const STARTLADEN = { Drogerie: 'dm', Haushalt: 'dm', Baumarkt: 'baumarkt', Elektronik: 'elektronik', Reise: 'egal' };
 
 /** Details zum Antippen im Artikelblatt. Schlüssel: Namen aus der Artikelliste oder eine Kategorie. */
 const DETAILS = Object.entries({
@@ -137,6 +138,7 @@ export function detailsVon(name, kategorie) {
 
 export function artVon(kategorie, stammladen) {
   if (DROGERIE.includes(kategorie)) return 'drogerie';
+  if (kategorie === 'Baumarkt' || kategorie === 'Elektronik') return kategorie.toLowerCase();
   if (kategorie === 'Sonstiges' && (stammladen === 'dm' || stammladen === 'rossmann')) return 'drogerie';
   return 'lebensmittel';
 }

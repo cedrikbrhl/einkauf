@@ -100,19 +100,19 @@ test('unbekannter Artikel bei dm bekommt danach Rossmann', () => {
 });
 
 test('Ansicht im Laden: eigene Artikel, darunter „Vielleicht auch hier“', () => {
-  const s = mit('Hummus', 'Zahnpasta', 'Datteln', 'Udon');
+  const s = mit('Hummus', 'Zahnpasta', 'Datteln', 'Reis');
   const ids = (l) => L.ansicht(s, l, T0).vielleicht.map((k) => k.id).sort();
-  assert.deepEqual(ids('rewe'), ['datteln', 'hummus', 'udon']);
+  assert.deepEqual(ids('rewe'), ['datteln', 'hummus', 'reis']);
   assert.deepEqual(ids('rossmann'), ['zahnpasta']);
   assert.deepEqual(ids('lidl'), ['datteln']);
   assert.deepEqual(L.ansicht(s, 'alle', T0).gruppen.map((g) => g.laden), ['lidl', 'dm']);
-  assert.deepEqual(L.zaehler(s, T0), { alle: 4, lidl: 2, rewe: 0, dm: 2, rossmann: 0, andere: 0, egal: 0 });
+  assert.deepEqual(L.zaehler(s, T0), { alle: 4, lidl: 2, rewe: 0, dm: 2, rossmann: 0, baumarkt: 0, elektronik: 0, andere: 0, egal: 0 });
 });
 
 test('innerhalb des Ladens: Dringend zuerst, dann nach Kategorie', () => {
-  let s = mit('Udon', 'Hummus', 'Gurke', 'Bier');
+  let s = mit('Reis', 'Hummus', 'Gurke', 'Bier');
   s = L.anwenden(s, L.bearbeite(s, 'bier', { dringend: true }));
-  assert.deepEqual(L.ansicht(s, 'lidl', T0).gruppen[0].kacheln.map((k) => k.id), ['bier', 'gurke', 'hummus', 'udon']);
+  assert.deepEqual(L.ansicht(s, 'lidl', T0).gruppen[0].kacheln.map((k) => k.id), ['bier', 'gurke', 'hummus', 'reis']);
 });
 
 test('Eintragen: leer geht nicht, doppelt auch nicht, Schreibweise egal', () => {
@@ -383,8 +383,9 @@ test('Listen: außerhalb von Zuhause nach Kategorie geordnet, ohne Lebensmittel-
 
 test('Baumarkt: fehlt dort etwas, geht es nicht zu Lidl', () => {
   const s = mit('Dübel');
-  assert.equal(planer(s, 'duebel'), 'andere');
-  assert.deepEqual(kachel(s, 'duebel').auchIn, []);
+  assert.equal(planer(s, 'duebel'), 'baumarkt');
+  assert.equal(planer(weg(s, 'duebel', 'baumarkt'), 'duebel'), 'andere');
+  assert.deepEqual(kachel(s, 'duebel').auchIn, ['andere']);
 });
 
 test('„Angebot“ und „Wenn’s passt“ stehen auf der Kachel', () => {
@@ -485,4 +486,63 @@ test('Umbenennen: leer oder unverändert tut nichts', () => {
 test('Suche findet andere Namen und zeigt, warum', () => {
   assert.deepEqual([L.suche(leer(), 'Karot')[0].name, L.suche(leer(), 'Karot')[0].auch], ['Möhren', 'Karotten']);
   assert.deepEqual([L.suche(leer(), 'Gurken')[0].name, L.suche(leer(), 'Gurken')[0].auch], ['Gurke', undefined]);
+});
+
+const reiheVon = (s, laden) => L.ansicht(s, laden, T0).gruppen.find((g) => g.laden === laden)?.kacheln.map((k) => k.id) || [];
+const ziehe = (s, id, laden, vor) => {
+  const reihe = reiheVon(s, laden).filter((x) => x !== id);
+  reihe.splice(vor === null ? reihe.length : reihe.indexOf(vor), 0, id);
+  const r = L.verschiebe(s, id, { reihe, laden, jetzt: T0 });
+  return { neu: L.anwenden(s, r.ops), zurueck: (x) => L.anwenden(x, r.zurueck), reihe };
+};
+
+test('Verschieben: jede Kachel landet an jeder Stelle genau da, wo sie abgelegt wird', () => {
+  const s = mit('Gurke', 'Gurkensalat', 'Hummus', 'Reis', 'Eis', 'Bier');
+  for (const id of reiheVon(s, 'lidl')) for (const vor of [...reiheVon(s, 'lidl').filter((x) => x !== id), null]) {
+    const { neu, reihe, zurueck } = ziehe(s, id, 'lidl', vor);
+    assert.deepEqual(reiheVon(neu, 'lidl'), reihe, `${id} vor ${vor}`);
+    assert.deepEqual(reiheVon(zurueck(neu), 'lidl'), reiheVon(s, 'lidl'));
+  }
+});
+
+test('Verschieben: hundertmal an dieselbe Stelle bleibt genau', () => {
+  let s = mit('Gurke', 'Hummus', 'Reis');
+  for (let i = 0; i < 100; i++) { const id = i % 2 ? 'hummus' : 'gurke', r = ziehe(s, id, 'lidl', 'reis'); s = r.neu; assert.deepEqual(reiheVon(s, 'lidl'), r.reihe, String(i)); }
+});
+
+test('Verschieben: der Platz gilt auch beim nächsten Einkauf', () => {
+  let s = ziehe(mit('Gurke', 'Hummus', 'Reis'), 'reis', 'lidl', 'gurke').neu;
+  s = rein(L.anwenden(s, L.abhaken(s, 'reis', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops), 'Reis');
+  assert.deepEqual(reiheVon(s, 'lidl'), ['reis', 'gurke', 'hummus']);
+});
+
+test('Verschieben in einen anderen Laden: Stammladen, Platz und alles wieder zurück', () => {
+  const s = weg(mit('Hummus', 'Udon', 'Tempeh'), 'hummus', 'rewe') || mit('Hummus', 'Udon', 'Tempeh');
+  const { neu, zurueck, reihe } = ziehe(s, 'hummus', 'rewe', 'udon');
+  assert.deepEqual(reiheVon(neu, 'rewe'), reihe);
+  assert.equal(L.artikelVon(neu, 'hummus').stammladen, 'rewe');
+  assert.deepEqual([planer(zurueck(neu), 'hummus'), L.artikelVon(zurueck(neu), 'hummus').stammladen], ['lidl', 'lidl']);
+  // auf den Namen des Ladens gezogen: ohne bestimmte Stelle
+  assert.equal(planer(L.anwenden(s, L.verschiebe(s, 'hummus', { laden: 'baumarkt', jetzt: T0 }).ops), 'hummus'), 'baumarkt');
+});
+
+test('Verschieben: Dringendes bleibt vorn, bis man es selbst nach hinten zieht', () => {
+  let s = mit('Gurke', 'Hummus', 'Reis');
+  s = L.anwenden(s, L.bearbeite(s, 'reis', { dringend: true }));
+  assert.deepEqual(reiheVon(s, 'lidl'), ['reis', 'gurke', 'hummus']);
+  s = ziehe(s, 'reis', 'lidl', 'hummus').neu;
+  assert.deepEqual(reiheVon(s, 'lidl'), ['gurke', 'reis', 'hummus']);
+  s = L.anwenden(L.anwenden(s, L.bearbeite(s, 'reis', { dringend: false })), L.bearbeite(s, 'reis', { dringend: true }));
+  assert.deepEqual(reiheVon(s, 'lidl'), ['reis', 'gurke', 'hummus']);
+});
+
+test('Verschieben in Listen ohne Läden wechselt die Kategorie', () => {
+  let s = L.nurListe(rein(rein(leer(), 'Dübel', { liste: 'bau' }), 'Klebefix', { liste: 'bau' }), 'bau');
+  const r = L.verschiebe(s, 'klebefix', { reihe: ['klebefix', 'duebel'], kategorie: 'Baumarkt', liste: 'bau', jetzt: T0 });
+  assert.deepEqual(L.nachKategorie(L.anwenden(s, r.ops), T0, 'bau').map((g) => [g.kategorie, g.kacheln.map((k) => k.id)]), [['Baumarkt', ['klebefix', 'duebel']]]);
+  assert.equal(kachel(L.anwenden(L.anwenden(s, r.ops), r.zurueck), 'klebefix').kategorie, 'Sonstiges');
+});
+
+test('verschachtelt: Punkte werden zu Unterfeldern, wie Firestore sie beim Zusammenführen braucht', () => {
+  assert.deepEqual(L.verschachtelt({ name: 'Reis', 'platz.lidl': 3, 'platz.rewe': null }), { name: 'Reis', platz: { lidl: 3, rewe: null } });
 });

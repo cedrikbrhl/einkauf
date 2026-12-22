@@ -4,7 +4,7 @@ import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
 import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
 test('Läden und Ketten passen zusammen', () => {
-  assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'andere', 'egal']);
+  assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'baumarkt', 'elektronik', 'andere', 'egal']);
   assert.deepEqual(KETTEN.lebensmittel, ['lidl', 'rewe', 'andere']);
   assert.deepEqual(KETTEN.drogerie, ['dm', 'rossmann', 'andere']);
   for (const id of ['lidl', 'rewe', 'dm', 'rossmann']) assert.match(LAEDEN[id].app.store, /^https:\/\/apps\.apple\.com\/de\/app\/id\d+$/);
@@ -62,10 +62,10 @@ test('Einzahl und Mehrzahl landen im selben Laden', () => {
 });
 
 test('Baumarkt und Elektronik landen in „Zuhause“ nie bei Lidl', () => {
-  for (const n of ['Schrauben', 'Wandfarbe', 'Blumenerde', 'Glühbirne', 'Dübel']) assert.deepEqual([imKatalog(n).kategorie, imKatalog(n).stammladen], ['Baumarkt', 'andere'], n);
-  for (const n of ['Ladekabel', 'Kopfhörer', 'Druckerpatronen', 'USB-Stick']) assert.deepEqual([imKatalog(n).kategorie, imKatalog(n).stammladen], ['Elektronik', 'andere'], n);
+  for (const n of ['Schrauben', 'Wandfarbe', 'Blumenerde', 'Glühbirne', 'Dübel']) assert.deepEqual([imKatalog(n).kategorie, imKatalog(n).stammladen], ['Baumarkt', 'baumarkt'], n);
+  for (const n of ['Ladekabel', 'Kopfhörer', 'Druckerpatronen', 'USB-Stick']) assert.deepEqual([imKatalog(n).kategorie, imKatalog(n).stammladen], ['Elektronik', 'elektronik'], n);
   for (const n of ['Haarcreme', 'Haarspray', 'Ariel Pods', 'Brita Filter']) assert.equal(imKatalog(n).stammladen, 'dm', n);
-  for (const n of ['Ketjap Manis', 'Laugengebäck', 'Schnitzel']) assert.equal(imKatalog(n).stammladen, 'lidl', n);
+  for (const n of ['Laugengebäck', 'Schnitzel']) assert.equal(imKatalog(n).stammladen, 'lidl', n);
   assert.equal(imKatalog('Nagellack').stammladen, 'dm');
 });
 
@@ -94,4 +94,10 @@ test('Symbole: aus der Eingabe kommt genau ein Emoji', () => {
   assert.equal(emojiAus('🇯🇵'), '🇯🇵');
   assert.equal(emojiAus('abc 12'), '');
   for (const [k, s] of Object.entries(SYMBOLE)) for (const e of s) assert.equal(emojiAus(e), e, `${k} ${e}`);
+});
+
+test('Voreinstellung: Grundbedarf bei Lidl, Besonderes bei REWE, Datteln und Hefeflocken bei dm', () => {
+  const soll = { lidl: ['Brot', 'Hafermilch', 'Nudeln', 'Bananen'], rewe: ['Burger Buns', 'Burgerbrötchen', 'Tempeh', 'Udon', 'Pak Choi'], dm: ['Zahnpasta', 'Datteln', 'Hefeflocken', 'Müllbeutel'], baumarkt: ['Schrauben'], elektronik: ['Ladekabel'] };
+  for (const [laden, namen] of Object.entries(soll)) for (const n of namen) assert.equal(imKatalog(n).stammladen, laden, n);
+  for (const a of KATALOG) assert.ok(LADEN_IDS.includes(a.stammladen), a.name);
 });

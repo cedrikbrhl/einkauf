@@ -1,0 +1,146 @@
+// Einkauf: Kacheln verschieben. Lange drücken hebt eine Kachel an; wer dann loslässt, öffnet die Details, wer zieht, verschiebt sie.
+// Ziel ist eine Stelle in einem Abschnitt (.gruppe mit data-abschnitt) oder ein Laden in der Leiste ([data-ziel]).
+// Die gedrückte Kachel bleibt bis zum Schluss im Dokument, nur unsichtbar: Verschwände sie, bräche das iPhone die Berührung ab.
+const WEIT = 8, RAND = 90, KURVE = 'cubic-bezier(.3, .7, .2, 1)';
+let zug = null;
+
+/** Solange gezogen wird, darf nichts neu gezeichnet werden. */
+export const zieht = () => !!zug;
+
+const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const kachelnIn = (ul) => [...ul.children].filter((el) => el !== zug?.li && (el.dataset.kachel || el === zug?.luecke));
+/** Ort im Dokument ohne laufende Bewegungen: Sonst hielte eine gleitende Kachel den Finger zum Narren. */
+function ortVon(el, ul) { const r = ul.getBoundingClientRect(); return { x: r.left + el.offsetLeft, y: r.top + el.offsetTop, b: el.offsetWidth, h: el.offsetHeight }; }
+const drin = (p, r) => p.x >= r.x && p.x <= r.x + r.b && p.y >= r.y && p.y <= r.y + r.h;
+
+/** Wohin gehört die Lücke? `orte` sind die Kacheln der Reihe nach, `luecke` ihre Stelle darin (-1: noch in einem anderen Abschnitt). Ergebnis: vor welche Stelle, oder null. */
+export function stelle(punkt, orte, luecke) {
+  const i = orte.findIndex((r) => drin(punkt, r));
+  if (i === luecke && i >= 0) return null;
+  if (i >= 0) return luecke >= 0 && luecke < i ? i + 1 : i;
+  const letzter = orte.at(-1);
+  if (!letzter) return 0;
+  const dahinter = punkt.y > letzter.y + letzter.h || (punkt.y >= letzter.y && punkt.x > letzter.x + letzter.b);
+  if (dahinter) return luecke === orte.length - 1 ? null : orte.length;
+  return luecke < 0 ? orte.length : null;
+}
+
+/**
+ * Hebt eine Kachel an. `jetzt`: Ereignis, bei dem die Maus schon zieht. Danach genau einer der Rückrufe:
+ * antippen() ohne Bewegung, ablegen({ laden } oder { abschnitt, reihe }), abbruch().
+ */
+export function hebeAn(li, e, { antippen, ablegen, abbruch, jetzt = null }) {
+  if (zug) return;
+  zug = { li, id: li.dataset.kachel, zeiger: e.pointerId, start: { x: e.clientX, y: e.clientY }, punkt: { x: e.clientX, y: e.clientY }, antippen, ablegen, abbruch };
+  li.classList.add('gehoben');
+  if (jetzt) { zug.punkt = { x: jetzt.clientX, y: jetzt.clientY }; beginne(); }
+}
+
+function beginne() {
+  const { li } = zug, r = li.getBoundingClientRect(), ul = li.parentElement;
+  const bild = li.cloneNode(true);
+  bild.removeAttribute('data-kachel'); bild.className = 'kachel fliegt'; bild.inert = true;
+  bild.dataset.laden = li.closest('[data-laden]').dataset.laden;
+  if (bild.dataset.laden === 'liste') bild.style.setProperty('--ton', getComputedStyle(li).getPropertyValue('--ton'));
+  Object.assign(bild.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${li.offsetWidth}px`, height: `${li.offsetHeight}px` });
+  const luecke = document.createElement('li'); luecke.className = 'luecke'; luecke.style.minHeight = `${li.offsetHeight}px`;
+  Object.assign(zug, { bild, luecke, herkunft: ul, griff: { x: zug.start.x - r.left, y: zug.start.y - r.top } });
+  li.before(luecke); li.classList.remove('gehoben'); li.classList.add('versteckt');
+  document.body.append(bild); document.documentElement.classList.add('zieht');
+  zug.takt = requestAnimationFrame(rolle);
+  bewege();
+}
+
+/** Verschiebt die Lücke. Alle anderen Kacheln und Überschriften gleiten an ihren neuen Platz. */
+function setzeLuecke(ul, vor) {
+  const teile = [...document.querySelectorAll('#liste .gruppe > *:not(ul), #liste .gruppe [data-kachel]:not(.versteckt), #liste > :not(.gruppe)')];
+  const alt = teile.map((el) => el.getBoundingClientRect());
+  ul.insertBefore(zug.luecke, vor);
+  if (ruhig()) return;
+  teile.forEach((el, i) => {
+    for (const a of el.getAnimations()) if (a.id === 'platz') a.cancel();
+    const n = el.getBoundingClientRect(), dx = alt[i].left - n.left, dy = alt[i].top - n.top;
+    if (Math.abs(dx) + Math.abs(dy) > .5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 230, easing: KURVE, id: 'platz' });
+  });
+}
+
+function bewege() {
+  const { punkt: p, bild, griff } = zug;
+  bild.style.transform = `translate(${p.x - griff.x - parseFloat(bild.style.left)}px, ${p.y - griff.y - parseFloat(bild.style.top)}px) scale(1.06)`;
+  // Die Leiste liegt über der Liste: Dort zählen nur ihre Läden.
+  const leiste = document.querySelector('.dock').getBoundingClientRect(), aufLeiste = p.y >= leiste.top;
+  const knopf = aufLeiste ? [...document.querySelectorAll('.dock [data-ziel]')].find((k) => { const r = k.getBoundingClientRect(); return p.x >= r.left && p.x <= r.right && p.y >= r.top - 6; }) : null;
+  if (zug.knopf !== knopf) { zug.knopf?.classList.remove('ziel'); knopf?.classList.add('ziel'); zug.knopf = knopf; bild.classList.toggle('klein', !!knopf); }
+  if (aufLeiste) return;
+  const gruppen = [...document.querySelectorAll('#liste .gruppe')].filter((g) => g.offsetHeight);
+  const abstand = (g) => { const r = g.getBoundingClientRect(); return p.y < r.top ? r.top - p.y : p.y > r.bottom ? p.y - r.bottom : 0; };
+  const gruppe = gruppen.reduce((a, b) => (abstand(b) < abstand(a) ? b : a));
+  const ul = gruppe.querySelector('ul'), reihe = kachelnIn(ul), vor = stelle(p, reihe.map((el) => ortVon(el, ul)), reihe.indexOf(zug.luecke));
+  if (vor !== null) setzeLuecke(ul, reihe[vor] || null);
+}
+
+/** Am oberen und unteren Rand rollt die Liste mit, in der Leiste die Reihe der Läden. */
+function rolle() {
+  if (!zug?.bild || zug.fertig) return;
+  zug.takt = requestAnimationFrame(rolle);
+  const { punkt: p } = zug, leiste = document.querySelector('.dock').getBoundingClientRect(), oben = document.getElementById('kopf').getBoundingClientRect().bottom;
+  const tempo = (naehe) => Math.min(1, naehe / RAND) * 11;
+  if (p.y >= leiste.top) {
+    const laeden = document.querySelector('.laeden');
+    const dx = p.x > leiste.right - 50 ? 7 : p.x < leiste.left + 50 ? -7 : 0;
+    if (laeden && dx) { laeden.scrollLeft += dx; bewege(); }
+    return;
+  }
+  const dy = p.y > leiste.top - RAND ? tempo(p.y - leiste.top + RAND) : p.y < oben + RAND ? -tempo(oben + RAND - p.y) : 0;
+  if (dy) { const vorher = scrollY; scrollBy(0, dy); if (scrollY !== vorher) bewege(); }
+}
+
+function raeumeAuf(z) {
+  cancelAnimationFrame(z.takt);
+  z.knopf?.classList.remove('ziel');
+  document.documentElement.classList.remove('zieht');
+  z.luecke.remove(); z.bild.remove(); z.li.classList.remove('versteckt');
+  zug = null;
+}
+
+async function lasseLos() {
+  const z = zug;
+  z.fertig = true;
+  const auf = z.knopf?.dataset.ziel, r = (auf ? z.knopf : z.luecke).getBoundingClientRect();
+  const x = r.left - parseFloat(z.bild.style.left), y = r.top - parseFloat(z.bild.style.top);
+  const ziel = auf ? { transform: `translate(${x + r.width / 2 - z.li.offsetWidth / 2}px, ${y + r.height / 2 - z.li.offsetHeight / 2}px) scale(.2)`, opacity: 0 } : { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 };
+  if (!ruhig()) await z.bild.animate([{ transform: z.bild.style.transform, opacity: 1 }, ziel], { duration: 190, easing: KURVE, fill: 'forwards' }).finished.catch(() => {});
+  if (zug !== z) return; // inzwischen abgebrochen
+  const ul = z.luecke.parentElement, abschnitt = ul.closest('.gruppe').dataset.abschnitt;
+  // Steht die Kachel schon an ihrem neuen Platz, gleitet beim Neuzeichnen nichts doppelt.
+  if (!auf) z.luecke.before(z.li);
+  const reihe = [...ul.children].filter((el) => el.dataset.kachel).map((el) => el.dataset.kachel);
+  raeumeAuf(z);
+  z.ablegen(auf ? { laden: auf } : { abschnitt, reihe });
+}
+
+function brichAb() {
+  const z = zug;
+  if (z.bild) raeumeAuf(z); else { z.li.classList.remove('gehoben'); zug = null; }
+  z.abbruch();
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointermove', (e) => {
+    if (!zug || zug.fertig || e.pointerId !== zug.zeiger) return;
+    zug.punkt = { x: e.clientX, y: e.clientY };
+    if (zug.bild) bewege();
+    else if (Math.hypot(e.clientX - zug.start.x, e.clientY - zug.start.y) > WEIT) beginne();
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!zug || zug.fertig || e.pointerId !== zug.zeiger) return;
+    if (zug.bild) { zug.punkt = { x: e.clientX, y: e.clientY }; bewege(); return lasseLos(); }
+    const z = zug;
+    zug = null; z.li.classList.remove('gehoben'); z.antippen();
+  });
+  document.addEventListener('pointercancel', (e) => { if (zug && !zug.fertig && e.pointerId === zug.zeiger) brichAb(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && zug && !zug.fertig) brichAb(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && zug && !zug.fertig) brichAb(); });
+  // Sonst rollt das iPhone die Seite, statt die Kachel ziehen zu lassen.
+  document.addEventListener('touchmove', (e) => { if (zug && e.cancelable) e.preventDefault(); }, { passive: false });
+}

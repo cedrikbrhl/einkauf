@@ -5,6 +5,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, collection, doc, query, where, onSnapshot, writeBatch, setDoc, updateDoc,
   getDocFromCache, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
 } from './firebase/firebase-firestore.js';
+import { verschachtelt } from './logic.js';
 
 /** Käufe der letzten sechs Monate reichen für Vorschläge und „Zuletzt verwendet“ und halten den Verbrauch klein. */
 const KAEUFE_DAUER = 180 * 864e5;
@@ -38,7 +39,7 @@ export function starteFirebase(config, emulator) {
         server.push(stapel.commit());
       }
       for (const o of ops) {
-        if (o.typ === 'merge') server.push(setDoc(ref(o), o.daten, { merge: true }));
+        if (o.typ === 'merge') server.push(setDoc(ref(o), verschachtelt(o.daten), { merge: true }));
         if (o.typ === 'update') server.push(updateDoc(ref(o), o.daten));
       }
       // Auf den Server wird nicht gewartet: Ohne Netz käme die Antwort nie. „not-found“ heißt, der andere hat schon abgehakt.

@@ -8,6 +8,8 @@ export const LAEDEN = {
   rewe: { name: 'REWE', app: { name: 'REWE-App', link: 'https://www.rewe.de/bonus/einloesen', store: store(714121079) } },
   dm: { name: 'dm', app: { name: 'Mein dm', link: 'https://www.dm.de/applink/payback', store: store(1186271926) } },
   rossmann: { name: 'Rossmann', app: { name: 'Rossmann-App', link: 'rossmann://', store: store(1034309353) } },
+  baumarkt: { name: 'Baumarkt' },
+  elektronik: { name: 'Elektronikmarkt' },
   andere: { name: 'Anderer Markt' },
   egal: { name: 'Egal wo' },
 };
@@ -18,4 +20,6 @@ export const LADEN_IDS = Object.keys(LAEDEN);
 export const KETTEN = {
   lebensmittel: ['lidl', 'rewe', 'andere'],
   drogerie: ['dm', 'rossmann', 'andere'],
+  baumarkt: ['baumarkt', 'andere'],
+  elektronik: ['elektronik', 'andere'],
 };

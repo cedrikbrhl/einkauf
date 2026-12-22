@@ -26,6 +26,13 @@ function mische(alt, daten) {
   return neu;
 }
 
+/** { 'platz.lidl': 3 } wird { platz: { lidl: 3 } }: Beim Zusammenführen nähme Firestore den Punkt sonst als Teil des Namens. */
+export function verschachtelt(daten) {
+  const neu = {};
+  for (const [k, v] of Object.entries(daten)) { const [feld, unter] = k.split('.'); if (unter) (neu[feld] ??= {})[unter] = v; else neu[feld] = v; }
+  return neu;
+}
+
 /** Führt Befehle auf einem Stand aus. */
 export function anwenden(stand, ops) {
   const neu = { artikel: { ...stand.artikel }, liste: { ...stand.liste }, kaeufe: { ...stand.kaeufe }, listen: { ...stand.listen } };
@@ -78,8 +85,9 @@ export function artikelId(stand, name) {
 
 export function artikelVon(stand, id) {
   const a = stand.artikel[id];
-  const name = a?.name || id;
-  return { ...imKatalog(name), lernenAb: 0, ...a, name };
+  const name = a?.name || katalogArtikel(id)?.name || id;
+  // null heißt „wieder wie in der Artikelliste“, so nimmt „Rückgängig“ etwas zurück.
+  return { ...imKatalog(name), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name };
 }
 const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
 const eintraegeVon = (stand, id) => Object.entries(stand.liste).filter(([, e]) => e.artikel === id).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -109,7 +117,7 @@ export function kacheln(stand, jetzt) {
     const laden = geplanterLaden(artikel, e, jetzt);
     return {
       id, eintragIds: eintraege.map(([k]) => k), name: artikel.name, symbol: artikel.symbol, kategorie: artikel.kategorie,
-      stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
+      stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, vorn: e.vorn, platz: artikel.platz, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
       auchIn: reihenfolge(artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
     };
   });
@@ -120,29 +128,33 @@ function zusammen(eintraege) {
   const fehltAlle = {};
   for (const e of alle) for (const [l, t] of Object.entries(e.fehlt || {})) fehltAlle[l] = Math.max(t, fehltAlle[l] ?? 0);
   return {
-    nurDiesmal: alle.find((e) => e.nurDiesmal)?.nurDiesmal, fehlt: fehltAlle, dringend: alle.some((e) => e.dringend),
+    nurDiesmal: alle.find((e) => e.nurDiesmal)?.nurDiesmal, fehlt: fehltAlle, dringend: alle.some((e) => e.dringend), vorn: alle.some((e) => e.dringend && !e.platziert),
     angebot: alle.some((e) => e.angebot), wennspasst: alle.some((e) => e.wennspasst),
     notiz: [...new Set(alle.map((e) => e.notiz).filter(Boolean))].join(', '), von: alle[0]?.von,
   };
 }
 
 const rang = (k) => { const i = KATEGORIEN.indexOf(k.kategorie); return i < 0 ? KATEGORIEN.length : i; };
-const sortiert = (ks) => [...ks].sort((a, b) => b.dringend - a.dringend || rang(a) - rang(b) || a.name.localeCompare(b.name, 'de'));
+/** Name als Zahl von 0 bis 1, damit sich Alphabet und eigene Plätze auf einer Skala vergleichen lassen. */
+const nameZahl = (name) => [...normalisiere(name).slice(0, 8)].reduce((z, c, i) => z + ((c < 'a' ? 1 : c.charCodeAt(0) - 95) / 28) * 28 ** -i, 0);
+/** Platz einer Kachel in einem Abschnitt. Ohne eigenen Platz zählen Kategorie und Alphabet. `ort` ist der Laden oder die Liste. */
+const platzVon = (k, ort) => k.platz?.[ort] ?? rang(k) * 1000 + nameZahl(k.name);
+const sortiert = (ks, ort) => [...ks].sort((a, b) => b.vorn - a.vorn || platzVon(a, ort) - platzVon(b, ort) || a.name.localeCompare(b.name, 'de'));
 
 export function ansicht(stand, laden, jetzt) {
   const alle = kacheln(stand, jetzt);
-  const gruppe = (l) => ({ laden: l, kacheln: sortiert(alle.filter((k) => k.laden === l)) });
+  const gruppe = (l) => ({ laden: l, kacheln: sortiert(alle.filter((k) => k.laden === l), l) });
   const laeden = laden === 'alle' ? LADEN_IDS : [...new Set([laden, 'egal'])];
   return {
     gruppen: laeden.map(gruppe).filter((g) => g.kacheln.length),
-    vielleicht: laden === 'alle' ? [] : sortiert(alle.filter((k) => k.laden !== laden && k.auchIn.includes(laden))),
+    vielleicht: laden === 'alle' ? [] : LADEN_IDS.flatMap((l) => sortiert(alle.filter((k) => k.laden === l && l !== laden && k.auchIn.includes(laden)), l)),
   };
 }
 
 /** Ansicht für Listen ohne Läden. */
-export function nachKategorie(stand, jetzt) {
+export function nachKategorie(stand, jetzt, liste) {
   const alle = kacheln(stand, jetzt);
-  return KATEGORIEN.map((kategorie) => ({ kategorie, kacheln: sortiert(alle.filter((k) => k.kategorie === kategorie)) })).filter((g) => g.kacheln.length);
+  return KATEGORIEN.map((kategorie) => ({ kategorie, kacheln: sortiert(alle.filter((k) => k.kategorie === kategorie), liste) })).filter((g) => g.kacheln.length);
 }
 
 /** Alle bekannten Artikel einer Kategorie zum Stöbern: erst die der Artikelliste, dann eigene. */
@@ -224,8 +236,40 @@ export function schalteNurDiesmal(stand, id, an, vorher, jetzt) {
   return [...setzeLaden(stand, id, stammladen, true, jetzt), merkeArtikel(stand, id, { stammladen: vorher })];
 }
 
+/**
+ * Kachel von Hand verschoben. `reihe`: die Kennungen des Zielabschnitts in der neuen Reihenfolge, samt `id`. Der Platz hängt am Artikel
+ * und gilt darum auch beim nächsten Einkauf. `laden` (Zuhause) oder `kategorie` (andere Listen) nennen den Zielabschnitt.
+ */
+export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE, jetzt }) {
+  const nachId = new Map(kacheln(stand, jetzt).map((k) => [k.id, k])), k = nachId.get(id), ort = laden || liste;
+  if (!k) return { ops: [], zurueck: [] };
+  const alt = stand.artikel[id] || {}, eintraege = eintraegeVon(stand, id), ops = [], zurueck = [];
+  if (laden && laden !== k.laden) {
+    ops.push(...setzeLaden(stand, id, laden, false, jetzt));
+    zurueck.push(merkeArtikel(stand, id, { stammladen: alt.stammladen ?? null, lernenAb: alt.lernenAb ?? 0 }),
+      ...eintraege.map(([e, x]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { nurDiesmal: x.nurDiesmal ?? null, [`fehlt.${laden}`]: x.fehlt?.[laden] || 0 } })));
+  }
+  if (kategorie && kategorie !== k.kategorie) { ops.push(...setzeKategorie(stand, id, kategorie)); zurueck.push(merkeArtikel(stand, id, { kategorie: k.kategorie })); }
+  // Dringendes steht vorn. Zieht man es selbst weiter nach hinten, bleibt es dort.
+  const da = (reihe || []).map((x) => nachId.get(x)).filter(Boolean), stelle = da.indexOf(k);
+  if (stelle >= 0) {
+    const bleibtVorn = k.vorn && !da.slice(0, stelle).some((x) => !x.vorn);
+    if (k.vorn && !bleibtVorn) ops.push(...eintraege.map(([e]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { platziert: true } })));
+    if (k.vorn && !bleibtVorn) zurueck.push(...eintraege.map(([e]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { platziert: false } })));
+    const gleiche = da.filter((x) => x === k || x.vorn === bleibtVorn), i = gleiche.indexOf(k);
+    const setze = (x, platz) => { ops.push(merkeArtikel(stand, x.id, { [`platz.${ort}`]: platz })); zurueck.push(merkeArtikel(stand, x.id, { [`platz.${ort}`]: x.platz?.[ort] ?? null })); };
+    // Die Kategorie kann gerade gewechselt haben: Der eigene alte Platz zählt nicht, nur die Nachbarn.
+    const davor = gleiche[i - 1] && platzVon(gleiche[i - 1], ort), danach = gleiche[i + 1] && platzVon(gleiche[i + 1], ort);
+    const mitte = davor === undefined ? danach === undefined ? null : danach - 1 : danach === undefined ? davor + 1 : (davor + danach) / 2;
+    if (mitte !== null && (davor === undefined || mitte > davor) && (danach === undefined || mitte < danach)) setze(k, mitte);
+    else if (mitte !== null) gleiche.forEach((x, n) => setze(x, (davor ?? danach) + n)); // kein Platz mehr dazwischen: neu durchzählen
+  }
+  return { ops, zurueck };
+}
+
 /** Notiz, „Dringend“, „Angebot“ oder „Wenn's passt“. Bei doppelten Einträgen bekommen alle denselben Wert. */
 export function bearbeite(stand, id, daten) {
+  if (daten.dringend) daten = { ...daten, platziert: false }; // neu dringend: wieder nach vorn
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
 }
 
@@ -267,7 +311,7 @@ export function benenneUm(stand, id, eingabe) {
   else {
     // Von Hand Eingestelltes zieht mit. Kennt die Liste den neuen Namen gar nicht, auch der Rest.
     const quelle = imKatalog(name).symbol ? alt : artikelVon(stand, id);
-    for (const feld of ['symbol', 'kategorie', 'stammladen', 'lernenAb']) if (quelle[feld]) daten[feld] = quelle[feld];
+    for (const feld of ['symbol', 'kategorie', 'stammladen', 'lernenAb', 'platz']) if (quelle[feld]) daten[feld] = quelle[feld];
     if (alt.symbol === '') daten.symbol = '';
   }
   const ops = [{ typ: 'merge', sammlung: 'artikel', id: neu, daten }];
