@@ -277,3 +277,21 @@ test('anwenden verändert den alten Stand nicht', () => {
   L.anwenden(s, L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops);
   assert.deepEqual(s, kopie);
 });
+
+test('Unbekanntes in einer Laden-Ansicht eingetragen gehört in diesen Laden, Bekanntes nicht', () => {
+  let s = rein(leer(), 'Zauberbalsam', { ansicht: 'dm' });
+  assert.equal(planer(s, 'zauberbalsam'), 'dm');
+  s = rein(s, 'Hummus', { ansicht: 'dm' });
+  assert.equal(planer(s, 'hummus'), 'lidl');
+  assert.equal(planer(rein(leer(), 'Zauberbalsam', { ansicht: 'alle' }), 'zauberbalsam'), 'lidl');
+});
+
+test('Menge in der Notiz: setzen, ersetzen, wegnehmen, Text bleibt', () => {
+  assert.equal(L.mitMenge('', 2), '2');
+  assert.equal(L.mitMenge('2', 3), '3');
+  assert.equal(L.mitMenge('2', 2), '');
+  assert.equal(L.mitMenge('Paprika', 2), '2 Paprika');
+  assert.equal(L.mitMenge('2 Paprika', 1), '1 Paprika');
+  assert.equal(L.mitMenge('2 Paprika', 2), 'Paprika');
+  assert.equal(L.mitMenge('500 g', 2), '2 × 500 g');
+});

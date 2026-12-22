@@ -8,7 +8,7 @@ const LISTE = {
     🧅 Zwiebeln, Rote Zwiebeln, Frühlingszwiebeln, Schalotten; 🧄 Knoblauch; 🫚 Ingwer; 🍆 Aubergine; 🎃 Kürbis, Hokkaido; 🍄 Champignons, Pilze, Kräuterseitlinge, Shiitake; 🌽 Mais, Maiskolben;
     🫛 Erbsen, Zuckerschoten, Grüne Bohnen, Edamame; 🌿 Basilikum, Petersilie, Schnittlauch, Koriander, Minze, Rosmarin, Thymian, Dill; 🌱 Sprossen, Kresse`,
   Brot: `🍞 Brot, Toast, Toastbrot, Knäckebrot, Pumpernickel; 🥖 Baguette; 🥯 Brötchen, Bagels, Burgerbrötchen; 🫓 Wraps, Fladenbrot, Naan, Pita; 🥐 Croissants; 🥨 Laugenbrezeln, Brezeln; 🍰 Kuchen`,
-  Kühlregal: `🥛 Sojamilch, Hafermilch, Mandelmilch, Milch, Haferdrink, Sojadrink, Pflanzendrink; 🥣 Hummus, Sojajoghurt, Joghurt, Skyr, Aufstrich, Pudding, Guacamole; 🧈 Margarine, Butter; 🧀 Veganer Käse, Käse, Räuchertofu, Tofu, Tempeh, Seidentofu, Feta;
+  Kühlregal: `🥛 Sojamilch, Hafermilch, Mandelmilch, Milch, Haferdrink, Sojadrink, Pflanzendrink; 🥣 Hummus, Sojajoghurt, Joghurt, Skyr, Aufstrich, Pudding, Guacamole; 🧈 Margarine, Butter; 🧀 Veganer Käse, Käse, Feta; 🍢 Räuchertofu, Tofu, Tempeh, Seidentofu;
     🌭 Vegane Würstchen, Würstchen; 🥩 Veganer Aufschnitt, Aufschnitt, Veganes Hack, Seitan; 🍝 Gnocchi, Frische Pasta, Tortellini; 🥧 Blätterteig, Pizzateig, Flammkuchenteig; 🍦 Sojasahne, Hafersahne, Kochcreme, Sahne; 🥚 Eier`,
   Vorrat: `🍝 Nudeln, Spaghetti, Penne, Lasagneplatten; 🍜 Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln; 🍚 Reis, Basmatireis, Risottoreis, Couscous, Bulgur, Quinoa, Hirse, Polenta;
     🥣 Haferflocken, Müsli, Granola, Cornflakes, Grieß; 🫘 Kichererbsen, Linsen, Rote Linsen, Kidneybohnen, Schwarze Bohnen, Weiße Bohnen, Sojaschnetzel;

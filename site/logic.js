@@ -84,13 +84,18 @@ export function zaehler(stand, jetzt) {
   return z;
 }
 
-export function eintragen(stand, eingabe, { jetzt, ich, neueId }) {
+export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo }) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
   const id = normalisiere(name);
   if (!id) return null;
   if (eintraegeVon(stand, id).length) return { ops: [], id, schonDa: true };
   const ops = [];
-  if (!stand.artikel[id]) ops.push({ typ: 'set', sammlung: 'artikel', id, daten: { name, ...imKatalog(name), lernenAb: 0 } });
+  if (!stand.artikel[id]) {
+    const daten = { name, ...imKatalog(name), lernenAb: 0 };
+    // Kennt die Liste den Namen nicht, zählt der Laden, in dessen Ansicht er eingetragen wird.
+    if (!daten.symbol && wo && wo !== 'alle') daten.stammladen = wo;
+    ops.push({ typ: 'set', sammlung: 'artikel', id, daten });
+  }
   ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { artikel: id, nurDiesmal: null, fehlt: {}, notiz: '', dringend: false, von: ich, seit: jetzt } });
   return { ops, id, schonDa: false };
 }
@@ -139,6 +144,14 @@ export function setzeLaden(stand, id, laden, nurDiesmal, jetzt) {
 /** Notiz oder „Dringend“. Bei doppelten Einträgen bekommen alle denselben Wert. */
 export function bearbeite(stand, id, daten) {
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
+}
+
+/** Schnellknöpfe 1, 2, 3: Menge vor die Notiz setzen, tauschen oder wegnehmen. „500 g“ bleibt eine Angabe. */
+export function mitMenge(notiz, zahl) {
+  const m = /^(\d+)(?:\s*×\s*|\s+|$)(?!(?:g|kg|ml|l|cm|m)\b)(.*)$/i.exec(notiz.trim());
+  const text = m ? m[2] : notiz.trim();
+  if (m && Number(m[1]) === zahl) return text;
+  return !text ? String(zahl) : /^\d/.test(text) ? `${zahl} × ${text}` : `${zahl} ${text}`;
 }
 
 export const setzeKategorie = (id, kategorie) => [{ typ: 'update', sammlung: 'artikel', id, daten: { kategorie } }];
