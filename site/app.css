@@ -41,6 +41,10 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 12px; border-radius: 22px; background: var(--kachel); color: var(--name); font-size: 15px; font-weight: 600; text-decoration: none; }
 .haendler svg { width: 19px; height: 19px; }
 
+/* Anmeldung und Lage */
+.anmeldung { display: grid; gap: 10px; margin-top: 26px; } .fehler { color: var(--warn) !important; font-size: 16px; } .fehler:empty { display: none; } .start .chip.voll { background: var(--tinte); color: var(--grund); }
+.lage { padding-block: 2px 4px; font-size: 15px; color: var(--warn); }
+
 /* Liste */
 #liste { padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 200px); }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }

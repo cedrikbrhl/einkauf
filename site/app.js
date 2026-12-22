@@ -4,6 +4,8 @@ import { KATEGORIEN, normalisiere, detailsVon, listenZeichen } from './katalog.j
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
+import { abgleichSpeicher } from './abgleich.js';
+import { FIREBASE } from './zugang.js';
 
 const RUECKGAENGIG_MS = 5000, LANG_MS = 430, RUHE_MS = 900, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -15,7 +17,12 @@ const gesperrt = { getItem() { throw new Error('kein Speicher'); }, setItem() { 
 let ablage = gesperrt;
 try { ablage = window.localStorage; } catch { /* gesperrt */ }
 
-const speicher = lokalerSpeicher({ ablage, start: () => beispiel(Date.now()) });
+// Nur zum Entwickeln: ?emulator auf diesem Rechner spricht mit einer Test-Datenbank statt mit der echten.
+const emulator = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulator') ? location.hostname : null;
+const zugang = emulator ? { apiKey: 'demo', projectId: 'demo-einkauf' } : FIREBASE;
+const speicher = zugang ? abgleichSpeicher({ ablage }) : lokalerSpeicher({ ablage, start: () => beispiel(Date.now()) });
+/** 'ja', 'nein' oder 'offen' (Firebase hat noch nicht geantwortet). Wer schon angemeldet war, sieht die Liste sofort. */
+let anmeldung = !zugang || merke.lies('angemeldet') ? 'ja' : 'offen', firebase = null, ohneNetz = false;
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let ich = merke.lies('ich');
 let laden = merke.lies('ansicht');
@@ -102,7 +109,9 @@ const danebengerutscht = (id) => gedrueckt.size > 0 && !gedrueckt.has(id);
 function zeichne() {
   if (finger.size) { wartet = true; return; }
   wartet = false;
+  if (anmeldung !== 'ja') return zeichneAnmeldung();
   if (!ich) return zeichneStart();
+  for (const id of ['kopf', 'leiste', 'meldungen']) $(id).hidden = false;
   const stand = sicht(), jetzt = Date.now();
   clearTimeout(ruheUhr);
   if (jetzt < ruheBis) ruheUhr = setTimeout(zeichne, ruheBis - jetzt);
@@ -114,16 +123,46 @@ function zeichne() {
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
 }
 
-function zeichneStart() {
+function nurInhalt() {
   document.body.dataset.laden = 'alle';
   for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
+}
+
+const ANMELDEFEHLER = {
+  'auth/invalid-credential': 'E-Mail oder Passwort stimmt nicht.', 'auth/wrong-password': 'E-Mail oder Passwort stimmt nicht.', 'auth/user-not-found': 'E-Mail oder Passwort stimmt nicht.', 'auth/invalid-email': 'Diese E-Mail-Adresse ist unvollständig.',
+  'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten.', 'auth/network-request-failed': 'Keine Verbindung. Zum Anmelden brauchst du einmal Netz.', 'auth/user-disabled': 'Dieser Zugang ist gesperrt.',
+};
+function zeichneAnmeldung() {
+  if ($('liste').querySelector(`[data-anmeldung="${anmeldung}"]`)) return; // Getipptes nicht wegwerfen
+  nurInhalt();
+  if (anmeldung === 'offen') return $('liste').replaceChildren(h('div', { class: 'start', 'data-anmeldung': 'offen' }, h('p', {}, 'Einen Moment …')));
+  const mail = h('input', { class: 'text', type: 'email', placeholder: 'E-Mail', 'aria-label': 'E-Mail', autocomplete: 'username', autocapitalize: 'none', required: true });
+  const wort = h('input', { class: 'text', type: 'password', placeholder: 'Passwort', 'aria-label': 'Passwort', autocomplete: 'current-password', required: true });
+  const fehler = h('p', { class: 'fehler', role: 'alert' }), knopf = h('button', { class: 'chip voll' }, 'Anmelden');
+  const los = async (e) => {
+    e.preventDefault(); fehler.textContent = ''; knopf.disabled = true; knopf.textContent = 'Anmelden …';
+    try { await firebase.anmelden(mail.value.trim(), wort.value); } catch (f) { fehler.textContent = ANMELDEFEHLER[f.code] || `Das hat nicht geklappt (${f.code || 'unbekannt'}).`; }
+    knopf.disabled = false; knopf.textContent = 'Anmelden';
+  };
+  $('liste').replaceChildren(h('div', { class: 'start', 'data-anmeldung': 'nein' }, h('h1', {}, 'Einkauf'), h('p', {}, 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.'), h('form', { class: 'anmeldung', onsubmit: los }, mail, wort, fehler, knopf)));
+}
+
+/** Eine Zeile unter dem Titel, nur wenn etwas nicht stimmt. */
+function lage() {
+  if (!zugang) return null;
+  const { fehler } = speicher.status();
+  if (fehler === 'permission-denied') return 'Dieser Zugang ist nicht freigeschaltet. Es wird nichts abgeglichen.';
+  if (fehler) return 'Der Abgleich ist unterbrochen. Es wird weiter versucht.';
+  return ohneNetz ? 'Ohne Netz. Änderungen werden nachgeholt.' : null;
+}
+
+function zeichneStart() {
+  nurInhalt();
   $('liste').replaceChildren(h('div', { class: 'start' },
     h('h1', {}, 'Wer kauft ein?'),
     h('p', {}, 'Die App merkt sich das auf diesem Gerät. So weiß sie, wer etwas eingetragen hat und in welchem Laden du gerade bist.'),
     h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', onclick: () => {
-      ich = n.toLowerCase(); merke.setze('ich', ich);
-      for (const id of ['kopf', 'leiste', 'meldungen']) $(id).hidden = false;
-      zeichne();
+      ich = n.toLowerCase(); merke.setze('ich', ich); zeichne();
     } }, n)))));
 }
 
@@ -134,11 +173,13 @@ function zeichneKopf(stand, jetzt) {
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
     app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), app.name),
-    h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))));
+    h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
+  lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor;
 }
 
 function zeichneListe(stand, jetzt) {
+  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
   const teile = zuhause() ? teileLaeden(stand, jetzt) : teileFrei(stand, jetzt);
   const letzte = L.zuletzt(stand);
   if (letzte.length) teile.push(h('section', { class: 'zuletzt', 'data-anker': 'zuletzt' }, h('h2', {}, 'Zuletzt verwendet'),
@@ -473,13 +514,58 @@ function zeigeEinstellungen() {
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Händler-Apps'), h('a', { href: 'check.html' }, 'Prüfen, ob sich die Apps öffnen')),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
+    zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
       h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen')))));
   male(); $('blatt').showModal();
 }
 
+/* ---------- Abgleich ---------- */
+let abmeldenSicher = false;
+async function meldeAb(e) {
+  const knopf = e.currentTarget;
+  if (!firebase) return;
+  if (!abmeldenSicher) {
+    knopf.textContent = 'Einen Moment …';
+    const alles = await firebase.allesGesendet(3000);
+    abmeldenSicher = true;
+    knopf.textContent = alles ? 'Wirklich abmelden?' : 'Noch nicht alles gesendet. Trotzdem abmelden und diese Änderungen verlieren?';
+    return;
+  }
+  merke.setze('angemeldet', ''); speicher.leeren();
+  await firebase.abmelden();
+  location.reload();
+}
+async function verbinde() {
+  let netzUhr = 0, wegSeit = 0;
+  speicher.beiStatus((s) => {
+    clearTimeout(netzUhr);
+    // Beim Öffnen dauert die Verbindung immer kurz: erst nach fünf Sekunden davon reden.
+    if (s.verbunden) ohneNetz = false; else netzUhr = setTimeout(() => { ohneNetz = true; zeichne(); }, 5000);
+    zeichne();
+  });
+  netzUhr = setTimeout(() => { ohneNetz = !speicher.status().verbunden; zeichne(); }, 5000);
+  const { starteFirebase } = await import('./verbindung.js');
+  firebase = starteFirebase(zugang, emulator);
+  let da = false;
+  firebase.beiAnmeldung((angemeldet) => {
+    da = angemeldet; anmeldung = angemeldet ? 'ja' : 'nein';
+    merke.setze('angemeldet', angemeldet ? 'ja' : '');
+    if (angemeldet) speicher.verbinde(firebase.tor); else speicher.trenne();
+    zeichne();
+  });
+  const nochmal = () => { if (da && speicher.status().fehler) speicher.verbinde(firebase.tor); };
+  setInterval(() => { if (!document.hidden) nochmal(); }, 60e3);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { wegSeit = Date.now(); speicher.sichere(); return; }
+    if (da && Date.now() - wegSeit > 30e3) firebase.aufwecken();
+    nochmal();
+  });
+  window.addEventListener('pagehide', () => speicher.sichere());
+}
+
 /* ---------- Start ---------- */
+if (zugang) verbinde();
 for (const id of ['blatt', 'eingabe']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) { const r = $(id).getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) $(id).close(); } });
 $('blatt').addEventListener('close', () => { blattSichere?.(); blattSichere = null; blattId = null; });
 speicher.beiAenderung(() => {

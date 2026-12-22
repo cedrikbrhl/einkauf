@@ -23,7 +23,7 @@ function starte({ vorrat = {}, netz }) {
 }
 
 test('alle Dateien der App sind für den Start ohne Netz vorgemerkt', () => {
-  for (const f of readdirSync(new URL('../site/', import.meta.url))) {
+  for (const f of readdirSync(new URL('../site/', import.meta.url), { recursive: true })) {
     if (/\.(js|css|png|webmanifest)$/.test(f) && f !== 'sw.js') assert.ok(quelle.includes(`'${f}'`), f);
   }
 });

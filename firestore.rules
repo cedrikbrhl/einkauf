@@ -1,0 +1,13 @@
+rules_version = '2';
+// Nur die zwei Zugänge dürfen lesen und schreiben, und nur in den vier Sammlungen der App.
+// UID-CEDRIK und UID-LAURA vor dem Einfügen in der Firebase-Konsole ersetzen.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function wir() {
+      return request.auth != null && request.auth.uid in ['UID-CEDRIK', 'UID-LAURA'];
+    }
+    match /{sammlung}/{id} {
+      allow read, write: if wir() && sammlung in ['artikel', 'liste', 'kaeufe', 'listen'];
+    }
+  }
+}

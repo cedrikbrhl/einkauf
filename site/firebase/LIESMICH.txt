@@ -1,0 +1,3 @@
+Firebase JavaScript SDK 13.5.1 (Google, Apache-Lizenz 2.0), unverändert von
+https://www.gstatic.com/firebasejs/13.5.1/ bis auf den Verweis auf firebase-app.js,
+der hier auf die Datei daneben zeigt, damit die App ohne Netz startet.
