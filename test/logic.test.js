@@ -580,6 +580,8 @@ test('Listen bearbeiten: Farbe, Name und Reihenfolge, auch für „Zuhause“', 
   const tue = (ops) => { s = L.anwenden(s, ops); };
   tue(L.aendereListe(s, 'u', { farbe: 4 })); tue(L.aendereListe(s, 'zuhause', { farbe: 3 }));
   assert.deepEqual(L.listen(s).map((l) => [l.id, l.name, l.farbe]), [['zuhause', 'Zuhause', 3], ['u', 'Urlaub', 4], ['b', 'Baumarkt', 2]]);
+  assert.equal(L.listen(s)[1].symbol, undefined); tue(L.aendereListe(s, 'u', { symbol: '⛺' })); tue(L.aendereListe(s, 'zuhause', { symbol: '' }));
+  assert.deepEqual(L.listen(s).map((l) => l.symbol), ['', '⛺', undefined]);
   tue(L.ordneListen(s, ['b', 'zuhause', 'u']));
   assert.deepEqual(L.listen(s).map((l) => l.id), ['b', 'zuhause', 'u']);
   assert.deepEqual(L.ordneListen(s, ['b', 'zuhause', 'u']), []);

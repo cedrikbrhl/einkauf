@@ -86,7 +86,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { margin-left: 7px; font-size: 17px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
 .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 9px; position: relative; }
 .kachel { position: relative; }
-.kachel > .haupt { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 12px 6px 8px; /* immer quadratisch, oben beginnen: So stehen Bilder und Namen einer Reihe auf einer Höhe */ border-radius: var(--taste); background: var(--kachel); color: var(--name); text-align: center;
+.kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 9px 6px 12px; /* immer quadratisch, Bild und Text zusammen in der (optischen) Mitte */ border-radius: var(--taste); background: var(--kachel); color: var(--name); text-align: center;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kachel.weg > .haupt { transform: scale(.8); opacity: 0; }
 /* Abgehakt: An der Stelle der Kachel springt kurz ein Haken auf. */
@@ -154,6 +154,7 @@ body[data-laden="liste"] #meldungen { bottom: calc(var(--fuss) + 81px); }
 /* Blätter */
 dialog { border: 0; padding: 0; color: var(--tinte); background: var(--blatt); width: 100%; max-width: 640px; }
 dialog::backdrop { background: rgb(10 10 12 / .38); }
+#blatt.wandelt { overflow: hidden; } .geist { position: absolute; z-index: 3; inset: 0 0 auto; min-height: 100%; padding: 0 18px; background: var(--blatt); pointer-events: none; }
 #blatt { margin: auto auto 0; max-height: calc(100dvh - var(--frei)); border-radius: var(--blattecke) var(--blattecke) 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(env(safe-area-inset-bottom) + 18px); }
 /* Am Mac wächst das Blatt aus der Mitte, auf dem Handy gleitet es von unten herauf. Safari kann ein schließendes <dialog> nicht selbst ausblenden:
    schliesse() in app.js lässt es dafür mit .geht noch kurz stehen, .schleier ersetzt so lange den abgedunkelten Hintergrund. */

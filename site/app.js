@@ -1,6 +1,6 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { LAEDEN, LADEN_IDS } from './laeden.js';
-import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen } from './katalog.js';
+import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
@@ -80,6 +80,8 @@ function sicht() {
   if (!zuhause() && !speicher.stand().listen[listeId]) listeId = L.ZUHAUSE;
   return L.nurListe(speicher.stand(), listeId);
 }
+/** Selbst gewählt, sonst passend zum Namen. */
+const zeichenVon = (l) => l.symbol ?? listenZeichen(l.name);
 const dieseListe = () => L.listen(speicher.stand()).find((l) => l.id === listeId);
 const ladenName = (l) => LAEDEN[l].name;
 const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : l === 'baumarkt' || l === 'elektronik' ? `im ${ladenName(l)}` : `bei ${ladenName(l)}`);
@@ -253,7 +255,7 @@ function teileLaeden(stand, jetzt) {
 
 function teileFrei(stand, jetzt) {
   const gruppen = L.nachKategorie(stand, jetzt, listeId);
-  if (!gruppen.length) return [leer('Noch nichts drauf', '', listenZeichen(dieseListe().name) || '📝')];
+  if (!gruppen.length) return [leer('Noch nichts drauf', '', zeichenVon(dieseListe()) || '📝')];
   return gruppen.map((g) => h('section', { class: 'gruppe', 'data-laden': 'liste', 'data-abschnitt': g.kategorie }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel))));
 }
 
@@ -570,7 +572,7 @@ function zeichneBlatt() {
   const merkmal = (feld, text) => h('button', { class: 'chip', 'data-f': feld, 'aria-pressed': String(k[feld]), onclick: () => schreibe((s) => L.bearbeite(s, id, { [feld]: !k[feld] })) }, text);
   ersetze($('blatt'),
     h('div', { class: 'blattkopf' }, bild(k), h('h2', { tabindex: -1, autofocus: true }, k.name),
-      h('button', { class: 'rund', 'data-f': 'benennen', 'aria-label': 'Artikel bearbeiten: Name, Symbol, Kategorie', onclick: () => { sichere(); zeigeBenennen(); } }, zeichen('stift')), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+      h('button', { class: 'rund', 'data-f': 'benennen', 'aria-label': 'Artikel bearbeiten: Name, Symbol, Kategorie', onclick: () => { sichere(); wandle(zeigeBenennen); } }, zeichen('stift')), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     drauf && h('div', { class: 'feld' }, h('div', { class: 'textzeile' }, notiz, h('button', { class: 'leeren', 'aria-label': 'Beschreibung leeren', onclick: () => { notiz.value = ''; schreibe(() => []); } }, zeichen('zu'))),
       h('div', { class: 'wahl notizzeile' }, [1, 2, 3].map((n) => h('button', { class: 'chip', 'data-f': `menge-${n}`, 'aria-pressed': String(L.mengeVon(k.notiz) === n), onclick: () => { notiz.value = L.mitMenge(notiz.value, n); schreibe(() => []); } }, String(n))),
         detailsVon(k.name, k.kategorie).map((d) => h('button', { class: 'chip', 'data-f': `detail-${d}`, 'aria-pressed': String(L.hatDetail(k.notiz, d)), onclick: () => { notiz.value = L.mitDetail(notiz.value, d); schreibe(() => []); } }, d))),
@@ -619,7 +621,7 @@ function zeigeBenennen() {
     blattRuht = false;
     blattVorher = L.artikelVon(speicher.stand(), r.id).stammladen;
   };
-  const zurueck = (e) => { e.preventDefault(); blattSichere?.(); zeichneBlatt(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2')?.focus(); };
+  const zurueck = (e) => { e.preventDefault(); blattSichere?.(); wandle(zeichneBlatt); $('blatt').scrollTop = 0; $('blatt').querySelector('h2')?.focus(); };
   $('blatt').replaceChildren(h('form', { onsubmit: zurueck },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Artikel bearbeiten'), h('button', { class: 'fertig' }, 'Fertig')),
     h('div', { class: 'feld benennen' }, vorschau, name),
@@ -647,6 +649,26 @@ function zeigeListen() {
   zeichneListen();
   oeffneBlatt();
 }
+/** Wechselt den Inhalt des offenen Blatts weich: Die Höhe gleitet, das Alte liegt noch kurz darüber und blendet aus. Was gleich bleibt, etwa „Fertig“, steht dabei still. */
+let gleitet = null;
+function wandle(tue) {
+  const blatt = $('blatt');
+  if (!blatt.open || matchMedia('(prefers-reduced-motion: reduce)').matches) return tue();
+  const vorher = blatt.getBoundingClientRect().height, geist = h('div', { class: 'geist', inert: true, 'aria-hidden': 'true' }), oben = blatt.scrollTop;
+  gleitet?.();
+  for (const el of blatt.children) if (!el.hidden) geist.append(el.cloneNode(true));
+  const felder = [...blatt.querySelectorAll('input, select')].filter((el) => !el.closest('[hidden]'));
+  geist.querySelectorAll('input, select').forEach((el, i) => { el.value = felder[i].value; el.checked = felder[i].checked; });
+  for (const el of geist.querySelectorAll('[id]')) el.removeAttribute('id');
+  geist.style.top = `${-oben}px`;
+  tue();
+  const nachher = blatt.offsetHeight;
+  blatt.classList.add('wandelt'); blatt.append(geist);
+  const lauf = [blatt.animate([{ height: `${vorher}px` }, { height: `${nachher}px` }], { duration: 480, easing: kurve() }),
+    geist.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' })];
+  gleitet = () => { gleitet = null; for (const a of lauf) a.cancel(); geist.remove(); blatt.classList.remove('wandelt'); };
+  lauf[0].onfinish = gleitet;
+}
 /** Neuer Inhalt fürs offene Blatt. Liegt noch ein Finger darauf, bleibt der alte bis zum Loslassen unsichtbar im Dokument: Sonst bräche das iPhone die Berührung ab. */
 function fuelleBlatt(...teile) {
   const blatt = $('blatt'), alt = finger.size ? [...blatt.children] : [];
@@ -672,23 +694,27 @@ function zeichneListen() {
   fuelleBlatt(
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Meine Listen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('ul', { class: 'listen' }, L.listen(speicher.stand()).map((l) => h('li', { class: 'listenplatz', 'data-kachel': `l-${l.id}` },
-      h('button', { class: 'karte', 'data-laden': 'liste', 'data-f': `liste-${l.id}`, style: `--ton:${tonVon(l)}`, 'aria-current': l.id === listeId ? 'true' : null, ...tippbar(`l-${l.id}`, () => waehleListe(l.id), () => zeigeListe(l.id), ordne) },
-        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: listenZeichen(l.name) }))))),
+      h('button', { class: 'karte', 'data-laden': 'liste', 'data-f': `liste-${l.id}`, style: `--ton:${tonVon(l)}`, 'aria-current': l.id === listeId ? 'true' : null, ...tippbar(`l-${l.id}`, () => waehleListe(l.id), () => wandle(() => zeigeListe(l.id)), ordne) },
+        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) }))))),
     h('form', { class: 'neueliste', onsubmit: lege }, neu, h('button', { class: 'rundvoll', 'aria-label': 'Liste anlegen' }, zeichen('plus'))));
 }
-/** Details einer Liste: Name, Farbe, löschen. Das Symbol folgt dem Namen. */
+/** Details einer Liste: Name, Farbe, Symbol, löschen. */
 function zeigeListe(id) {
   const liste = () => L.listen(speicher.stand()).find((l) => l.id === id), l = liste();
   if (!l) return zeichneListen();
-  let sicher = false;
+  let sicher = false, { symbol } = l;
+  const eigenes = h('input', { class: 'text', type: 'text', placeholder: 'Anderes Emoji', 'aria-label': 'Anderes Emoji eintippen', autocomplete: 'off', enterkeyhint: 'done' });
   const name = h('input', { class: 'text', type: 'text', value: l.name, 'aria-label': 'Name der Liste', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 30 });
   const hinweis = h('p', { class: 'fehler', role: 'alert' }), vorschau = h('div', { class: 'vorschau', 'data-laden': 'liste', style: `--ton:${tonVon(l)}` });
-  const male = () => { const n = name.value.trim() || l.name; vorschau.replaceChildren(bild({ name: n, symbol: listenZeichen(n) })); };
+  const male = () => { const n = name.value.trim() || l.name; const s = zeichenVon({ name: n, symbol }); vorschau.replaceChildren(bild({ name: n, symbol: s })); for (const el of raster.children) el.setAttribute('aria-pressed', String(el.dataset.symbol === s)); };
+  const waehle = (s) => { symbol = s; speicher.schreibe(L.aendereListe(speicher.stand(), id, { symbol })); male(); };
+  const raster = h('div', { class: 'symbole', role: 'group', 'aria-label': 'Symbol' }, [...new Set([zeichenVon(l), ...LISTENSYMBOLE].filter(Boolean)), ''].map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': s || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, s || 'Aa')));
+  eigenes.addEventListener('input', () => { const e = emojiAus(eigenes.value); if (e) waehle(e); });
   // Ein leerer oder schon vergebener Name wird nicht übernommen.
   const sichere = () => { const ops = liste() && L.benenneListe(speicher.stand(), id, name.value); if (ops?.length) speicher.schreibe(ops); };
   name.addEventListener('input', () => { male(); hinweis.textContent = name.value.trim() && !L.benenneListe(speicher.stand(), id, name.value) ? 'Diesen Namen hat schon eine andere Liste.' : ''; });
   name.addEventListener('change', sichere);
-  const zurueck = (e) => { e?.preventDefault(); sichere(); zeichneListen(); $('blatt').querySelector('h2').focus(); };
+  const zurueck = (e) => { e?.preventDefault(); sichere(); wandle(zeichneListen); $('blatt').querySelector('h2').focus(); };
   const farben = h('div', { class: 'farben', role: 'group', 'aria-label': 'Farbe' }, TOENE.map((ton, i) => h('button', { type: 'button', style: `--ton:${ton}`, 'data-f': `farbe-${i}`, 'aria-label': FARBNAMEN[i], 'aria-pressed': String(i === l.farbe % TOENE.length), onclick: () => {
     speicher.schreibe(L.aendereListe(speicher.stand(), id, { farbe: i }));
     [...farben.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
@@ -698,6 +724,7 @@ function zeigeListe(id) {
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Bearbeiten'), h('button', { type: 'button', class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld benennen' }, vorschau, name), hinweis,
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Farbe'), farben),
+    h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster,
     id !== L.ZUHAUSE && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
       if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? „${liste()?.name || l.name}“ verschwindet für euch beide`; return; }
       const ops = L.loescheListe(speicher.stand(), id), offen = id === listeId;
@@ -733,7 +760,7 @@ const TIPPS = [
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
-  ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name und Farbe zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
+  ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
   ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App.'],
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];

@@ -53,12 +53,13 @@ export function nurListe(stand, liste) {
   return { ...stand, liste: nur(stand.liste), kaeufe: nur(stand.kaeufe) };
 }
 
-/** Die Reihenfolge bestimmt `platz`, sobald einmal sortiert wurde. Neue Listen kommen ans Ende. „Zuhause“ steht anfangs vorn. */
+/** `symbol` fehlt, solange keins gewählt ist: Dann folgt es dem Namen. Leer heißt Anfangsbuchstabe.
+ *  Die Reihenfolge bestimmt `platz`, sobald einmal sortiert wurde. Neue Listen kommen ans Ende. „Zuhause“ steht anfangs vorn. */
 export function listen(stand) {
   const anzahl = (id) => new Set(Object.values(stand.liste).filter((e) => gehoert(e) === id).map((e) => e.artikel)).size;
   return Object.entries({ [ZUHAUSE]: { name: 'Zuhause', seit: 0 }, ...stand.listen })
     .sort(([, a], [, b]) => (a.platz ?? 1e6) - (b.platz ?? 1e6) || (a.seit || 0) - (b.seit || 0))
-    .map(([id, l]) => ({ id, name: l.name, farbe: l.farbe || 0, anzahl: anzahl(id) }));
+    .map(([id, l]) => ({ id, name: l.name, farbe: l.farbe || 0, symbol: l.symbol, anzahl: anzahl(id) }));
 }
 
 const listenName = (eingabe) => String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 30);
@@ -73,7 +74,7 @@ export function neueListe(stand, eingabe, { jetzt, neueId }) {
   return { ops: [{ typ: 'set', sammlung: 'listen', id, daten: { name, farbe: listen(stand).length, seit: jetzt } }], id };
 }
 
-/** Name, Farbe oder Platz. „Zuhause“ gibt es auch ohne Dokument: Es entsteht erst hier, darum gleich mit Name und `seit`. */
+/** Name, Farbe, Symbol oder Platz. „Zuhause“ gibt es auch ohne Dokument: Es entsteht erst hier, darum gleich mit Name und `seit`. */
 export function aendereListe(stand, id, daten) {
   if (id !== ZUHAUSE) return [{ typ: 'update', sammlung: 'listen', id, daten }];
   return [{ typ: 'merge', sammlung: 'listen', id, daten: { ...(!stand.listen?.[ZUHAUSE] && { name: 'Zuhause', seit: 0 }), ...daten } }];
