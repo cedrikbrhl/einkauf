@@ -546,3 +546,31 @@ test('Verschieben in Listen ohne Läden wechselt die Kategorie', () => {
 test('verschachtelt: Punkte werden zu Unterfeldern, wie Firestore sie beim Zusammenführen braucht', () => {
   assert.deepEqual(L.verschachtelt({ name: 'Reis', 'platz.lidl': 3, 'platz.rewe': null }), { name: 'Reis', platz: { lidl: 3, rewe: null } });
 });
+
+test('zerlege: Mengen vorn, hinten, mit Einheit, als Wort, mehrere mit Komma', () => {
+  const z = (t, s = leer()) => L.zerlege(s, t).map((x) => (x.notiz ? `${x.name}|${x.notiz}` : x.name));
+  const soll = {
+    '2 Gurken': ['Gurken|2'], '3x Hafermilch': ['Hafermilch|3'], '3 x Hafermilch': ['Hafermilch|3'], 'Gurken 2': ['Gurken|2'], 'Hafermilch 2x': ['Hafermilch|2'], '500 g Hackfleisch': ['Hackfleisch|500 g'], '500g Mehl': ['Mehl|500 g'], 'Mehl 500 g': ['Mehl|500 g'],
+    '1,5 l Milch': ['Milch|1,5 l'], '2 x 500 g Nudeln': ['Nudeln|2 × 500 g'], 'zwei Bananen': ['Bananen|2'], 'Eine Gurke': ['Gurke'], '2 Packungen Tofu': ['Tofu|2 Packungen'], '2 große Gläser': ['große Gläser|2'],
+    'Brot, Butter, Eier': ['Brot', 'Butter', 'Eier'], 'Brot,2 Gurken; 500 g Mehl,': ['Brot', 'Gurken|2', 'Mehl|500 g'],
+    'Vitamin B12': ['Vitamin B12'], 'Milch 1,5%': ['Milch 1,5%'], '7up': ['7up'], 'Typ 405': ['Typ 405'], 'Eintopf': ['Eintopf'], 'Glasreiniger': ['Glasreiniger'], '2 Liter Wasser': ['Wasser|2 Liter'], '3 Lauch': ['Lauch|3'], '2 Grüntee': ['Grüntee|2'], '': [], ' , ': [],
+  };
+  for (const [t, erwartet] of Object.entries(soll)) assert.deepEqual(z(t), erwartet, t);
+  assert.deepEqual(z('3 Wetter Taft', { ...leer(), artikel: { '3-wetter-taft': { name: '3 Wetter Taft' } } }), ['3 Wetter Taft']);
+});
+
+test('Eintragen mit Menge: neu als Notiz, schon da ändert nur die Menge', () => {
+  let s = leer();
+  const r = L.eintragen(s, 'Gurken', { jetzt: T0, ich: 'laura', neueId, notiz: '2' });
+  s = L.anwenden(s, r.ops); assert.equal(kachel(s, 'gurke').notiz, '2');
+  const trage = (notiz) => { const x = L.eintragen(s, 'Gurke', { jetzt: T0, ich: 'laura', neueId, notiz }); s = L.anwenden(s, x.ops); return [x.schonDa, kachel(s, 'gurke').notiz]; };
+  assert.deepEqual(trage('3'), [true, '3']); assert.deepEqual(trage('3'), [true, '3']); assert.deepEqual(trage(''), [true, '3']); assert.deepEqual(trage('1 kg'), [true, '1 kg']);
+  s = L.anwenden(s, L.bearbeite(s, 'gurke', { notiz: 'klein' })); assert.deepEqual(trage('2'), [true, '2 klein']);
+});
+
+test('Suche verzeiht einen Tippfehler, aber nur dann', () => {
+  const namen = (t) => L.suche(leer(), t).map((a) => a.name);
+  for (const [t, n] of [['Brokoli', 'Brokkoli'], ['Zuchini', 'Zucchini'], ['Avokado', 'Avocado'], ['Spagetti', 'Spaghetti'], ['Jogurt', 'Joghurt'], ['Toliettenpapier', 'Toilettenpapier']]) assert.ok(namen(t).includes(n), t);
+  assert.deepEqual(namen('Quatschding'), []);
+  assert.equal(namen('Reis')[0], 'Reis');
+});

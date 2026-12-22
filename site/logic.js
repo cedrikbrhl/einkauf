@@ -173,11 +173,44 @@ export function zaehler(stand, jetzt) {
   return z;
 }
 
+const EINHEITEN = 'gramm|gr|g|kilo|kg|ml|cl|liter|l|packungen|packung|pack|pck|pkg|dosen|dose|flaschen|flasche|stück|stk|bund|gläser|glas|beutel|kästen|kasten|kisten|kiste|tüten|tüte|becher|tafeln|tafel|rollen|rolle|scheiben|netze|netz|tuben|tube|säcke|sack';
+const ZAHLWORT = { ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12 };
+const VORN = new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})\\.?|x|×|mal)?\\s+(.*\\p{L}.*)$`, 'iu');
+const HINTEN = new RegExp(`^(.*\\p{L}.*?)\\s+(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})|x|×)?$`, 'iu');
+const angabe = (zahl, einheit) => (einheit ? `${zahl} ${einheit}` : zahl);
+function mengeUndName(stand, text) {
+  const kennt = (t) => !!stand.artikel[artikelId(stand, t)] || !!katalogArtikel(t);
+  if (kennt(text)) return { name: text, notiz: '' }; // „Vitamin B12“
+  const wort = /^(\p{L}+)\s+(.+)$/u.exec(text), zahl = wort && ZAHLWORT[wort[1].toLowerCase()];
+  const vorn = VORN.exec(zahl ? `${zahl} ${wort[2]}` : text);
+  if (vorn) {
+    const rest = mengeUndName(stand, vorn[3]);
+    if (zahl === 1 && !vorn[2]) return rest; // „eine Gurke“
+    return { name: rest.name, notiz: !rest.notiz ? angabe(vorn[1], vorn[2]) : vorn[2] ? `${angabe(vorn[1], vorn[2])}, ${rest.notiz}` : mitMenge(rest.notiz, vorn[1]) };
+  }
+  // Hinten zählt eine Zahl nur bei bekannten Artikeln als Menge, sonst gehört sie wohl zum Namen.
+  const hinten = HINTEN.exec(text);
+  return hinten && kennt(hinten[1]) ? { name: hinten[1], notiz: angabe(hinten[2], hinten[3]) } : { name: text, notiz: '' };
+}
+/** „2 Gurken, 500 g Mehl, Brot“ → drei Artikel, die Menge steht als Notiz dabei. Auch so, wie das iPhone Diktiertes schreibt. */
+export const zerlege = (stand, eingabe) => String(eingabe).split(/,(?!\d)|(?<!\d),|;|\n/).map((t) => t.trim().replace(/\s+/g, ' ')).filter((t) => normalisiere(t)).map((t) => mengeUndName(stand, t));
+
+/** Neue Mengenangabe für etwas, das schon auf der Liste steht. */
+function neueNotiz(alt, neu) {
+  if (!neu || alt === neu) return alt;
+  if (/^\d+$/.test(neu)) return mengeVon(alt) === Number(neu) ? alt : mitMenge(alt, Number(neu));
+  return !alt || /^\d/.test(alt) ? neu : `${neu}, ${alt}`;
+}
+
 export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, liste = ZUHAUSE, notiz = '' }) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
   const id = artikelId(stand, name);
   if (!id) return null;
-  if (eintraegeVon(stand, id).length) return { ops: [], id, schonDa: true };
+  const da = eintraegeVon(stand, id);
+  if (da.length) {
+    const alt = zusammen(da).notiz, neu = neueNotiz(alt, notiz);
+    return { ops: neu === alt ? [] : bearbeite(stand, id, { notiz: neu }), id, schonDa: true };
+  }
   const ops = [];
   if (!stand.artikel[id]) {
     const daten = { name: katalogArtikel(name)?.name || name };
@@ -384,10 +417,23 @@ export function suche(stand, text, anzahl = 8) {
   const bewertet = [...eigene, ...rest].map((a) => {
     const wert = Math.min(passt(a.id), passt(normalisiere(a.name)));
     const andere = wert < 9 ? null : (auch.get(a.id) || []).find((n) => passt(normalisiere(n)) < 9);
-    if (wert === 9 && !andere && a.id !== gemeint) return null;
+    if (wert === 9 && !andere && a.id !== gemeint) return vertippt(q, a.id) ? { ...a, wert: 5 } : null; // „Brokoli“
     return { ...a, wert: andere ? passt(normalisiere(andere)) : wert, ...(andere && !gleichesWort(normalisiere(andere), a.id) && { auch: andere }) };
   });
   return bewertet.filter(Boolean)
     .sort((a, b) => (a.id !== gemeint) - (b.id !== gemeint) || b.eigen - a.eigen || a.wert - b.wert || a.name.length - b.name.length)
     .slice(0, anzahl).map(({ wert, ...a }) => a);
 }
+
+/** Höchstens `grenze` Buchstaben falsch, zu viel, zu wenig oder mit dem Nachbarn vertauscht? */
+function aehnlich(a, b, grenze) {
+  if (Math.abs(a.length - b.length) > grenze) return false;
+  const z = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) z[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    z[i][j] = Math.min(z[i - 1][j] + 1, z[i][j - 1] + 1, z[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) z[i][j] = Math.min(z[i][j], z[i - 2][j - 2] + 1);
+  }
+  return z[a.length][b.length] <= grenze;
+}
+const vertippt = (q, id) => q.length >= 5 && aehnlich(q, id, q.length >= 9 ? 2 : 1);

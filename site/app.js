@@ -10,7 +10,7 @@ import { aufnahme, gleite } from './gleiten.js';
 import { wacheFassung } from './fassung.js';
 import { hebeAn, zieht } from './ziehen.js';
 
-const RUECKGAENGIG_MS = 5000, LANG_MS = 430, RUHE_MS = 700, KLICK_MS = 120;
+const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
 const merke = {
   lies(k) { try { return localStorage.getItem(`einkauf-${k}`); } catch { return null; } },
@@ -33,7 +33,8 @@ if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
 let listeId = merke.lies('liste') || L.ZUHAUSE;
 /** Farbtöne für weitere Listen, der Reihe nach. */
 const TOENE = [256, 145, 85, 305, 200, 24, 175, 340];
-let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false, blattOhne = false;
+let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false, blattOhne = false, alleLetzten = false;
+const LETZTE = 12, NEUANFANG_MS = 4 * 3600e3;
 
 /* ---------- Bausteine ---------- */
 function h(tag, eig = {}, ...kinder) {
@@ -95,6 +96,9 @@ function losgelassen(id) {
   if (blattWartet) zeichneBlatt();
 }
 for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => setTimeout(losgelassen, KLICK_MS, e.pointerId), true);
+// Lange drücken öffnet ein Blatt unter dem Finger. Das Loslassen gehört noch zur Kachel (e.target) und darf im Blatt nichts treffen:
+// Sonst springt bei Kacheln der ersten Reihe die Tastatur auf, weil dort das Textfeld erscheint.
+document.addEventListener('touchend', (e) => { if (e.cancelable && document.querySelector('dialog[open]') && !e.target.closest?.('dialog')) e.preventDefault(); }, { passive: false });
 // Bei schnellen Tipps nacheinander meldet das iPhone keinen Klick, nur „Finger hoch“. Darum hakt bei Berührung schon das
 // Loslassen ab. Kommt der Klick doch noch, wird er verschluckt: Er könnte sonst die neue Meldung an derselben Stelle treffen.
 let letzterScroll = 0, erledigt = null, ruhtBis = 0; // ruhtBis: Während die Tastatur wegklappt, rutscht die Liste noch
@@ -180,10 +184,12 @@ function zeichneStart() {
 function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
   const app = hier && LAEDEN[hier].app;
+  // Steht der Laden schon im Titel, reicht „App“. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
+  const appName = app && (laden === hier ? app.name.replace(/^.*-App$/, 'App') : app.name);
   const titel = zuhause() && laden !== 'alle' ? h('h1', {}, ladenName(laden))
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
-    app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), app.name),
+    app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), appName),
     h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor;
@@ -192,11 +198,11 @@ function zeichneKopf(stand, jetzt) {
 function zeichneListe(stand, jetzt) {
   if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
   const teile = zuhause() ? teileLaeden(stand, jetzt) : teileFrei(stand, jetzt);
-  const letzte = L.zuletzt(stand);
+  const letzte = L.zuletzt(stand), gezeigte = alleLetzten || letzte.length <= LETZTE + 2 ? letzte : letzte.slice(0, LETZTE);
   if (letzte.length) teile.push(h('section', { class: 'zuletzt', 'data-anker': 'zuletzt' }, h('h2', {}, 'Zuletzt verwendet'),
-    h('ul', { class: 'schnell', lang: 'de' }, letzte.map((a) => vorratKachel(a, `z-${a.id}`, (li) => {
+    h('ul', { class: 'schnell', lang: 'de' }, gezeigte.map((a) => vorratKachel(a, `z-${a.id}`, (li) => {
       li.classList.add('weg'); ruheBis = Date.now() + RUHE_MS; trageEin(a.name, a.notiz);
-    }, false, 'kurz')))));
+    }, false, 'kurz')), gezeigte.length < letzte.length && h('li', {}, h('button', { class: 'weitere', 'data-f': 'weitere', onclick: () => { alleLetzten = true; zeichne(); } }, `${letzte.length - gezeigte.length} weitere`)))));
   if (!zuhause() || laden === 'alle') teile.push(stoebern(stand));
   // Beim Eintragen wächst die Liste oben. Damit nichts wegrutscht, bleibt der angetippte Abschnitt an seinem Platz.
   const wo = () => anker && $('liste').querySelector(`[data-anker="${CSS.escape(anker)}"]`)?.getBoundingClientRect().top;
@@ -317,7 +323,7 @@ function zeichneLeiste(stand, jetzt) {
 }
 
 function wechsle(l) {
-  ruheBis = 0; laden = l; falteOffen = false; merke.setze('ansicht', l);
+  ruheBis = 0; laden = l; falteOffen = false; alleLetzten = false; merke.setze('ansicht', l);
   zeichne(); window.scrollTo(0, 0);
   $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -366,7 +372,11 @@ function hakeAb(k, li) {
   ruheBis = Date.now() + RUHE_MS;
   speicher.schreibe(r.ops);
   const neu = zuhause() && L.lernfrage(sicht(), k.id);
-  if (neu) frage = { id: k.id, laden: neu };
+  if (neu) {
+    // Wer nicht antwortet, wird beim nächsten Kauf wieder gefragt. Die Frage soll nicht ewig über der Liste liegen.
+    const f = frage = { id: k.id, laden: neu };
+    setTimeout(() => { if (frage === f) { frage = null; zeichneMeldungen(); } }, FRAGE_MS);
+  }
   melde(`${k.name} ${zuhause() ? 'gekauft' : 'erledigt'}`, 'Rückgängig', () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); });
 }
 
@@ -384,10 +394,18 @@ function trageEin(name, notiz = '') {
   if (!r) return null;
   speicher.schreibe(r.ops);
   const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
-  const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`;
-  const text = !r.schonDa ? `${k.name} steht jetzt ${wo}` : zuhause() ? `${k.name} steht schon auf der Liste, ${wo}` : `${k.name} steht schon ${wo}`;
+  const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
+  // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
+  const text = !r.schonDa ? `${was}: jetzt ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
   if (!$('eingabe').open) melde(text);
   return text;
+}
+/** Alles aus dem Eingabefeld. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
+function trageEinText(eingabe, statt) {
+  const teile = L.zerlege(sicht(), eingabe).filter((t, i, alle) => /\p{L}/u.test(t.name) || (statt && i === alle.length - 1));
+  if (statt) teile.splice(-1, 1, { notiz: teile.at(-1)?.notiz || '', name: statt });
+  const texte = teile.map((t) => trageEin(t.name, t.notiz)).filter(Boolean);
+  return texte.length > 1 ? `${texte.length} Artikel eingetragen` : texte[0] || null;
 }
 
 function nimmHerunter(id, name) {
@@ -415,13 +433,16 @@ function vorTastatur() {
   setTimeout(() => { if ($('eingabe').open) messeTastatur(); }, 900); // keine Bildschirmtastatur: ganz nach unten
 }
 function zeigeEingabe() {
-  const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
+  const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' });
-  const nimm = (name) => { const t = trageEin(name); if (t) { dazu.textContent = t; feld.value = ''; } male(); feld.focus(); };
-  const zeile = (a, k) => h('li', {}, h('button', { class: 'zeile', onclick: () => nimm(a.name) }, bild(a), h('span', { class: 'name' }, a.text || a.name, a.auch && h('span', { class: 'auch' }, ` (${a.auch})`)),
+  const nimm = (statt) => { const t = trageEinText(feld.value, statt); if (t) { dazu.textContent = t; feld.value = ''; } male(); feld.focus(); };
+  // Getipptes geht mit diesem Knopf nie verloren: Steht etwas im Feld, trägt er es ein.
+  const knopf = h('button', { class: 'fertig' }, 'Fertig');
+  const zeile = (a, k) => h('li', {}, h('button', { class: 'zeile', onclick: () => nimm(a.alle ? undefined : a.name) }, bild(a), h('span', { class: 'name' }, a.text || a.name, a.auch && h('span', { class: 'auch' }, ` (${a.auch})`), a.menge && h('span', { class: 'auch' }, ` ${a.menge}`)),
     k && h('span', { class: 'wo', 'data-laden': zuhause() ? k.laden : 'liste' }, zuhause() ? `auf der Liste, ${ladenName(k.laden)}` : 'auf der Liste')));
   function male() {
-    const stand = sicht(), text = feld.value.trim(), id = normalisiere(text);
+    const stand = sicht(), teile = /[,;]\s*$/.test(feld.value) ? [] : L.zerlege(stand, feld.value), { name: text, notiz: menge } = teile.at(-1) || { name: '' }, id = normalisiere(text);
+    knopf.textContent = /\p{L}/u.test(feld.value) ? 'Eintragen' : 'Fertig';
     const da = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k]));
     if (!id) {
       const vor = L.vorschlaege(stand, Date.now(), { anfang: zuhause() });
@@ -430,12 +451,14 @@ function zeigeEingabe() {
     }
     const liste = L.suche(stand, text);
     const neu = liste.some((a) => a.id === L.artikelId(stand, text)) ? [] : [{ name: text, text: `„${text}“ eintragen`, symbol: '' }];
-    treffer.replaceChildren(h('ul', {}, [...neu, ...liste].map((a) => zeile(a, da.get(a.id)))));
+    if (!/\p{L}/u.test(text)) neu.length = 0;
+    if (teile.length > 1) neu.unshift({ alle: true, name: '+', symbol: '🛒', text: `Alle ${teile.length} eintragen` });
+    treffer.replaceChildren(h('ul', {}, [...neu, ...liste].map((a) => zeile(a.alle ? a : { ...a, menge }, da.get(a.id)))));
   }
   feld.addEventListener('input', () => { dazu.textContent = ''; male(); treffer.scrollTop = 0; });
   $('eingabe').replaceChildren(
-    h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (normalisiere(feld.value)) nimm(feld.value); else $('eingabe').close(); } },
-      feld, h('button', { type: 'button', class: 'fertig', onclick: () => $('eingabe').close() }, 'Fertig')));
+    h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else $('eingabe').close(); } },
+      feld, knopf));
   $('eingabe').prepend(treffer, dazu);
   male();
   const stelle = window.scrollY, seite = document.documentElement;
@@ -492,7 +515,7 @@ function zeichneBlatt() {
     zuhause() && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Laden'),
       nichts && h('button', { class: 'fehlt', 'data-laden': hier, 'data-f': 'fehlt', onclick: () => {
         sichere(); speicher.schreibe(nichts.ops); schliesseBlatt();
-        melde(nichts.ziel === k.laden ? `${k.name} bleibt ${beiLaden(nichts.ziel)}` : `${k.name} steht jetzt ${beiLaden(nichts.ziel)}`, 'Rückgängig', () => speicher.schreibe(nichts.zurueck));
+        melde(nichts.ziel === k.laden ? `${k.name}: weiter ${beiLaden(nichts.ziel)}` : `${k.name}: jetzt ${beiLaden(nichts.ziel)}`, 'Rückgängig', () => speicher.schreibe(nichts.zurueck));
       } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
       h('div', { class: 'wahl' }, LADEN_IDS.map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
       drauf && h('label', { class: 'schalter' }, 'Nur diesmal', h('input', { type: 'checkbox', 'data-f': 'nurdiesmal', checked: nurDiesmal, onchange: (e) => {
@@ -601,7 +624,7 @@ const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel kurz gedrückt und lass los: Menge, Laden, „Dringend“ und mehr.'],
   ['✏️', 'Name und Symbol', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich beides für das nächste Mal.'],
-  ['➕', 'Eintragen', 'Tippe unten auf „Ich brauche“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp auf die Kachel.'],
+  ['➕', 'Eintragen', 'Tippe unten auf „Ich brauche“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. „Gibt’s hier nicht“ schickt ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
@@ -691,10 +714,20 @@ document.addEventListener('visibilitychange', () => {
   finger.clear();
   if (document.hidden) return;
   sichtbarSeit = Date.now(); spaeter = false;
+  neuAnfangen();
   zeichne(); neueFassung(); fassung?.sucheBald();
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', zeichne);
 setInterval(() => { if (!document.hidden && ich) zeichne(); }, 60e3);
+// Wer die App Stunden später wieder öffnet, plant neu und sieht darum alles, nicht nur den Laden vom letzten Einkauf.
+function neuAnfangen() {
+  const zuletztDa = Number(merke.lies('da')); merke.setze('da', String(Date.now()));
+  if (!zuletztDa || Date.now() - zuletztDa < NEUANFANG_MS || $('blatt').open || $('eingabe').open) return;
+  laden = 'alle'; listeId = L.ZUHAUSE; merke.setze('ansicht', laden); merke.setze('liste', listeId);
+  frage = null; meldungen = []; alleLetzten = false; window.scrollTo(0, 0);
+}
+for (const art of ['visibilitychange', 'pagehide']) (art === 'pagehide' ? window : document).addEventListener(art, () => { if (art === 'pagehide' || document.hidden) merke.setze('da', String(Date.now())); });
+neuAnfangen();
 zeichne();
 // Auf diesem Rechner nur mit ?dienst, damit beim Entwickeln nie eine alte Fassung aus dem Zwischenspeicher kommt.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('dienst'))) {

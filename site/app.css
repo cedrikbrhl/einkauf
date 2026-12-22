@@ -6,7 +6,7 @@
   --glas: 66%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .08), 0 10px 30px rgb(20 22 40 / .16);
   --gl: .962; --gc: .022; --kl: .905; --kc: .062; --rl: .79; --rc: .085; --ul: .74; --uc: .1;
   --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --dl: .8; --dc: .12; --dnl: .24; --vl: .47; --vc: .15; --auf: #FFFFFF;
-  --taste: 16px; --knopf: 13px; --dock: 26px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
+  --frei: max(env(safe-area-inset-top), 40px); --taste: 16px; --knopf: 13px; --dock: 26px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
   --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light dark;
 }
@@ -50,7 +50,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 /* Kopf */
 #kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; background: color-mix(in oklab, var(--raum) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 /* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über den oberen Rand, die bis gut 30 px unter die Statusleiste reicht. Der Kopf beginnt darunter. */
-@media (display-mode: standalone) { #kopf { padding-top: calc(env(safe-area-inset-top) + 32px); } }
+@media (display-mode: standalone) { #kopf { padding-top: calc(env(safe-area-inset-top) + 32px); } :root { --frei: calc(env(safe-area-inset-top) + 36px); } } /* --frei: So weit oben beginnt auch kein Blatt. */
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
 .kopfzeile h1 { flex: 1; min-width: 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--name); }
 .titel { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; color: inherit; max-width: 100%; min-height: 44px; letter-spacing: inherit; } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -59,8 +59,8 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 11px; border-radius: var(--knopf); background: var(--voll); border-color: transparent; color: var(--auf); font-size: 15px; font-weight: 600; text-decoration: none; }
 .haendler svg { width: 19px; height: 19px; }
 /* Neben dem Händler-Knopf ist wenig Platz: Der Name der Liste geht vor. */
-.kopfzeile:has(.haendler) .titel { gap: 6px; font-size: 28px; } .kopfzeile:has(.haendler) .titel svg { width: 26px; height: 26px; }
-@media (max-width: 385px) { .kopfzeile:has(.haendler) .titel { font-size: 24px; } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
+.kopfzeile:has(.haendler) h1 { font-size: 28px; } .kopfzeile:has(.haendler) .titel { gap: 6px; } .kopfzeile:has(.haendler) .titel svg { width: 26px; height: 26px; }
+@media (max-width: 385px) { .kopfzeile:has(.haendler) h1 { font-size: 24px; } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
 @media (max-width: 350px) { .kopfzeile .haendler { font-size: 0; gap: 0; padding: 0 12px; } }
 
 /* Anmeldung und Lage */
@@ -98,6 +98,8 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .kurz .haupt { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 10px 0 11px; border-radius: 22px; background: color-mix(in oklab, var(--tinte) 5.5%, transparent); font-size: 15px; text-align: left; -webkit-touch-callout: none; }
 .kurz .haupt:active { background: color-mix(in oklab, var(--tinte) 13%, transparent); }
 .kurz .bild { font-size: 19px; line-height: 1; } .kurz .buchstabe { font-size: 15px; font-weight: 700; } .kurz .name { font-weight: 500; overflow-wrap: anywhere; } .kurz .notiz { color: var(--leise); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kurz svg { flex: none; width: 15px; height: 15px; color: var(--leise); }
+
+.weitere { min-height: 44px; padding: 0 12px; color: var(--leise); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Verschieben */
 .kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), 0 12px 26px rgb(20 22 40 / .28); }
@@ -137,11 +139,11 @@ body[data-laden="liste"] #meldungen { bottom: calc(var(--fuss) + 81px); }
 /* Blätter */
 dialog { border: 0; padding: 0; color: var(--tinte); background: var(--blatt); width: 100%; max-width: 640px; }
 dialog::backdrop { background: rgb(10 10 12 / .38); }
-#blatt { margin: auto auto 0; max-height: 92dvh; border-radius: 30px 30px 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px calc(env(safe-area-inset-bottom) + 18px); }
+#blatt { margin: auto auto 0; max-height: calc(100dvh - var(--frei)); border-radius: 30px 30px 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(env(safe-area-inset-bottom) + 18px); }
 #blatt[open] { animation: hoch .2s ease-out; } @keyframes hoch { from { transform: translateY(40px); opacity: 0; } }
-.blattkopf { display: flex; align-items: center; gap: 10px; min-height: 48px; } .blattkopf h2 { flex: 1; font-size: 25px; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; } .blattkopf h2:focus { outline: none; } .blattkopf .bild { font-size: 30px; }
+.blattkopf { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0 -18px; padding: 14px 18px 8px; background: var(--blatt); } .blattkopf h2 { flex: 1; font-size: 25px; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; } .blattkopf h2:focus { outline: none; } .blattkopf .bild { font-size: 30px; }
 .fertig { min-height: 44px; padding: 0 15px; border-color: transparent; border-radius: var(--knopf); background: var(--voll); color: var(--auf); font-weight: 600; }
-.feld { margin-top: 22px; } .blattkopf + .feld { margin-top: 10px; } .ueber { display: block; font-weight: 600; margin: 0 2px 9px; }
+.feld { margin-top: 22px; } .blattkopf + .feld { margin-top: 2px; } .ueber { display: block; font-weight: 600; margin: 0 2px 9px; }
 .text, select { width: 100%; min-height: 54px; padding: 0 17px; border: 1px solid var(--rand); border-radius: var(--taste); background: var(--kapsel); appearance: none; -webkit-appearance: none; } .text::placeholder { color: var(--leise); opacity: 1; }
 select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888A92' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9.500l5-5 5 5M7 14.500l5 5 5-5'/%3E%3C/svg%3E") right 14px center / 20px no-repeat; }
 .textzeile { position: relative; } .textzeile .text { padding-right: 52px; } .textzeile .leeren { position: absolute; right: 5px; top: 5px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--leise); } .leeren svg { width: 18px; height: 18px; } .text:placeholder-shown + .leeren { display: none; }
@@ -175,7 +177,7 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .neueliste { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .neueliste .text { flex: 1; min-width: 0; } .rundvoll { width: 54px; height: 54px; }
 
 /* Eintragen: wie bei Bring! liegt das Feld direkt über der Tastatur, die Vorschläge darüber. --unten hält app.js auf Höhe der Tastatur. */
-#eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - 40px); border-radius: 30px 30px 0 0; overflow: hidden;
+#eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - var(--frei)); border-radius: 30px 30px 0 0; overflow: hidden;
   box-shadow: 0 90px var(--blatt), 0 180px var(--blatt), 0 270px var(--blatt), 0 360px var(--blatt); } /* reicht bis hinter die durchsichtige Tastatur */
 /* Solange getippt wird, steht die Liste still. Sonst schiebt das iPhone sie weg und zeigt sie hinter der durchsichtigen Tastaturleiste. */
 html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
