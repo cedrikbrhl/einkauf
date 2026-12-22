@@ -1,5 +1,5 @@
 /* Einkauf: weiße Fläche, Pastellkacheln. Jeder Laden und jede Liste ist nur ein Farbton (--h), Helligkeit und Sättigung
-   sind für alle gleich. So bleibt der Kontrast überall derselbe (Namen mindestens 9:1, kleine Schrift mindestens 5,5:1). */
+   sind für alle gleich. So bleibt der Kontrast überall derselbe (Namen mindestens 6,6:1, kleine Schrift mindestens 4,7:1). */
 :root {
   --grund: #FFFFFF; --flaeche: #F3F3F5; --blatt: #FFFFFF; --tinte: #1B1C1E; --leise: #5E6066; --linie: #E4E4E8; --kapsel: #F0F0F2; --aktiv: #FFFFFF; --warn: #B3261E;
   --kl: .935; --kc: .04; --nl: .33; --nc: .085; --zl: .42; --zc: .085; --tl: .42; --tc: .11; --dl: .86; --dc: .085; --dnl: .28; --dzl: .36; --vl: .45; --vc: .12; --auf: #FFFFFF;
