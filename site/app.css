@@ -5,7 +5,7 @@
   --flaeche: #FFFFFF; --blatt: #FFFFFF; --tinte: #1B1C1E; --leise: #595B62; --linie: #E4E4E8; --rand: rgb(20 22 40 / .13); --kante: rgb(20 22 40 / .15); --glanz: rgb(255 255 255 / .75); --kapsel: #F4F4F7; --schiene: #85878F; --warn: #B3261E;
   --glas: 66%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .08), 0 10px 30px rgb(20 22 40 / .16);
   --gl: .962; --gc: .022; --kl: .905; --kc: .062; --rl: .79; --rc: .085; --ul: .74; --uc: .1;
-  --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --dl: .8; --dc: .12; --dnl: .24; --dzl: .3; --vl: .47; --vc: .15; --auf: #FFFFFF;
+  --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --dl: .8; --dc: .12; --dnl: .24; --vl: .47; --vc: .15; --auf: #FFFFFF;
   --taste: 16px; --knopf: 13px; --dock: 26px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
   --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light dark;
@@ -15,7 +15,7 @@
     --flaeche: #29292E; --blatt: #1B1B1F; --tinte: #F3F3F5; --leise: #ADAFB7; --linie: #35353B; --rand: rgb(255 255 255 / .15); --kante: rgb(0 0 0 / .5); --glanz: rgb(255 255 255 / .1); --kapsel: #29292E; --schiene: #74767E; --warn: #FF9A92;
     --glas: 64%; --glasrand: rgb(255 255 255 / .16); --schatten: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .5);
     --gl: .185; --gc: .022; --kl: .335; --kc: .065; --rl: .52; --rc: .08; --ul: .12; --uc: .02;
-    --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --dl: .47; --dc: .12; --dnl: .98; --dzl: .95; --vl: .8; --vc: .1; --auf: #111113;
+    --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --dl: .47; --dc: .12; --dnl: .98; --vl: .8; --vc: .1; --auf: #111113;
   }
 }
 @media (prefers-reduced-transparency: reduce) { :root { --glas: 100%; } }
@@ -24,7 +24,7 @@
   --raum: oklch(var(--gl) calc(var(--gc) * var(--s)) var(--h)); --rahmen: oklch(var(--rl) calc(var(--rc) * var(--s)) var(--h)); --stufe: oklch(var(--ul) calc(var(--uc) * var(--s)) var(--h));
   --kachel: oklch(var(--kl) calc(var(--kc) * var(--s)) var(--h)); --name: oklch(var(--nl) calc(var(--nc) * var(--s)) var(--h)); --zusatz: oklch(var(--zl) calc(var(--zc) * var(--s)) var(--h));
   --titel: oklch(var(--tl) calc(var(--tc) * var(--s)) var(--h)); --stark: oklch(var(--dl) calc(var(--dc) * var(--s)) var(--h)); --starkname: oklch(var(--dnl) calc(.06 * var(--s)) var(--h));
-  --starkzusatz: oklch(var(--dzl) calc(.05 * var(--s)) var(--h)); --voll: oklch(var(--vl) calc(var(--vc) * var(--s)) var(--h));
+  --voll: oklch(var(--vl) calc(var(--vc) * var(--s)) var(--h));
 }
 [data-laden="lidl"] { --h: 256; } [data-laden="rewe"] { --h: 32; } [data-laden="dm"] { --h: 312; } [data-laden="rossmann"] { --h: 0; }
 [data-laden="andere"] { --h: 85; } [data-laden="egal"] { --h: 256; --s: .2; } [data-laden="alle"] { --h: 160; } [data-laden="liste"] { --h: var(--ton, 256); }
@@ -49,15 +49,17 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 
 /* Kopf */
 #kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; background: color-mix(in oklab, var(--raum) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+/* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über den oberen Rand, die bis gut 30 px unter die Statusleiste reicht. Der Kopf beginnt darunter. */
+@media (display-mode: standalone) { #kopf { padding-top: calc(env(safe-area-inset-top) + 32px); } }
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
 .kopfzeile h1 { flex: 1; min-width: 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--name); }
 .titel { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; color: inherit; max-width: 100%; min-height: 44px; letter-spacing: inherit; } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.titel .bild { font-size: 29px; } .titel svg { flex: none; width: 28px; height: 28px; padding: 4px; margin-top: 2px; border-radius: 9px; border: 1px solid var(--rahmen); background: var(--kachel); color: var(--name); }
+.titel svg { flex: none; width: 28px; height: 28px; padding: 4px; margin-top: 2px; border-radius: 9px; border: 1px solid var(--rahmen); background: var(--kachel); color: var(--name); }
 .rund { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--knopf); background: var(--flaeche); color: var(--tinte); } .rund svg { width: 23px; height: 23px; }
 .haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 11px; border-radius: var(--knopf); background: var(--voll); border-color: transparent; color: var(--auf); font-size: 15px; font-weight: 600; text-decoration: none; }
 .haendler svg { width: 19px; height: 19px; }
 /* Neben dem Händler-Knopf ist wenig Platz: Der Name der Liste geht vor. */
-.kopfzeile:has(.haendler) .titel { gap: 6px; font-size: 28px; } .kopfzeile:has(.haendler) .titel .bild { display: none; } .kopfzeile:has(.haendler) .titel svg { width: 26px; height: 26px; }
+.kopfzeile:has(.haendler) .titel { gap: 6px; font-size: 28px; } .kopfzeile:has(.haendler) .titel svg { width: 26px; height: 26px; }
 @media (max-width: 385px) { .kopfzeile:has(.haendler) .titel { font-size: 24px; } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
 @media (max-width: 350px) { .kopfzeile .haendler { font-size: 0; gap: 0; padding: 0 12px; } }
 
@@ -74,7 +76,6 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .kachel { position: relative; }
 .kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; min-height: 116px; padding: 12px 6px 10px; border-radius: var(--taste); background: var(--kachel); color: var(--name); text-align: center;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.kachel.dringend > .haupt { background: var(--stark); color: var(--starkname); }
 .kachel.weg > .haupt { transform: scale(.8); opacity: 0; }
 /* Abgehakt: An der Stelle der Kachel springt kurz ein Haken auf. */
 .kachel.weg::after { content: ""; position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; border-radius: 50%; pointer-events: none; animation: haken .62s cubic-bezier(.3, 1.5, .5, 1) both;
@@ -84,7 +85,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .kachel .bild { font-size: 40px; line-height: 1.15; height: 47px; } .kachel .bild.buchstabe { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 5px; border-radius: 13px; background: var(--voll); color: var(--auf); font-size: 24px; font-weight: 700; }
 .kachel .name { font-size: 16px; line-height: 1.15; font-weight: 600; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
 .kachel .notiz { font-size: 14px; line-height: 1.2; color: var(--zusatz); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.kachel.dringend .notiz { color: var(--starkzusatz); }
+.kachel .notiz b { font-weight: 650; color: var(--name); }
 .kachel .mehr { position: absolute; top: 3px; right: 5px; width: 32px; height: 32px; display: none; place-items: center; color: var(--name); border-radius: 50%; } .kachel .mehr svg { width: 20px; height: 20px; }
 @media (hover: hover) { .kachel:hover .mehr, .kachel:focus-within .mehr { display: grid; } }
 .vorrat .haupt { background: var(--flaeche); color: var(--tinte); border-color: var(--rand); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante); } .vorrat .notiz { color: var(--leise); }
@@ -95,7 +96,6 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .falte summary .bild { width: 30px; font-size: 24px; text-align: center; } .falte summary svg { margin-left: auto; width: 18px; height: 18px; color: var(--leise); transition: transform .15s ease; } .falte[open] summary svg { transform: rotate(90deg); }
 .falte > .gruppe { margin-top: 16px; } .falte > .kacheln { margin: 10px 0 20px; }
 .leer { padding: 54px 10px 30px; text-align: center; } .leer .bild { display: block; font-size: 64px; line-height: 1.1; margin-bottom: 14px; } .leer .gross { font-size: 25px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; color: var(--tinte); margin-bottom: 6px; } .leer p { color: var(--leise); }
-.hinweis { margin-top: 16px; font-size: 14px; color: var(--leise); text-align: center; }
 
 /* Leiste unten: Eingabe und Läden */
 #leiste { position: fixed; inset: auto 0 0; z-index: 5; padding: 26px 0 var(--fuss); background: linear-gradient(to top, var(--raum) 20%, transparent); pointer-events: none; }
@@ -139,6 +139,18 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .schalter input:checked { background: var(--voll); border-color: transparent; } .schalter input:checked::after { transform: translateX(18px); }
 .klein { font-size: 15px; color: var(--leise); margin: 4px 2px 0; }
 .unten { display: flex; flex-wrap: wrap; gap: 10px 8px; margin: 22px 0 0; border-top: 1px solid var(--linie); padding-top: 16px; } .unten button { min-height: 44px; padding: 8px 15px; border-radius: var(--knopf); background: var(--flaeche); font-size: 16px; font-weight: 500; text-align: left; } .loeschen { color: var(--warn); }
+
+/* Name und Symbol */
+.benennen { display: flex; gap: 10px; } .benennen .text { flex: 1; min-width: 0; }
+.vorschau { flex: none; width: 54px; height: 54px; display: grid; place-items: center; border-radius: var(--taste); background: var(--kachel); border: 1px solid var(--rahmen); color: var(--name); } .vorschau .bild { font-size: 30px; line-height: 1; } .vorschau .buchstabe { font-weight: 700; }
+.symbolkopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .symbolkopf .ueber { margin-bottom: 0; } .symbolkopf .text { width: 172px; min-height: 44px; border-radius: var(--knopf); font-size: 16px; }
+.symbole { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 7px; margin-top: 11px; }
+.symbole button { min-height: 48px; border-radius: var(--knopf); border: 1px solid transparent; font-size: 28px; line-height: 1; } .symbole button[data-symbol=""] { font-size: 18px; font-weight: 700; }
+.symbole button[aria-pressed="true"] { background: var(--kachel); border-color: var(--voll); box-shadow: inset 0 0 0 1px var(--voll); color: var(--name); }
+.auch { color: var(--leise); font-weight: 400; }
+
+/* Tipps */
+.tipps { display: grid; gap: 18px; margin-top: 12px; } .tipps li { display: flex; gap: 14px; } .tipps .bild { flex: none; width: 34px; font-size: 27px; line-height: 1.2; text-align: center; } .tipps h3 { margin: 0; font-size: 17px; font-weight: 600; } .tipps p { color: var(--leise); font-size: 16px; }
 
 /* Meine Listen */
 .listen { display: grid; gap: 10px; margin-top: 8px; }

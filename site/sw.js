@@ -3,7 +3,7 @@
 // Unter derselben Adresse liegen weitere Apps: nur eigene Zwischenspeicher anfassen.
 const VORSATZ = 'einkauf-';
 const CACHE = `${VORSATZ}__FASSUNG__`; // setzt die Veröffentlichung ein
-const DATEIEN = ['./', 'index.html', 'check.html', 'app.css', 'app.js', 'logic.js', 'katalog.js', 'laeden.js', 'speicher.js', 'beispiel.js', 'abgleich.js', 'gleiten.js', 'verbindung.js', 'zugang.js', 'firebase/firebase-app.js', 'firebase/firebase-auth.js', 'firebase/firebase-firestore.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'favicon.png'];
+const DATEIEN = ['./', 'index.html', 'check.html', 'app.css', 'app.js', 'logic.js', 'katalog.js', 'laeden.js', 'speicher.js', 'beispiel.js', 'abgleich.js', 'gleiten.js', 'fassung.js', 'verbindung.js', 'zugang.js', 'firebase/firebase-app.js', 'firebase/firebase-auth.js', 'firebase/firebase-firestore.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'favicon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));

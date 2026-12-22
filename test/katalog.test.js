@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
-import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon } from '../site/katalog.js';
+import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
 test('Läden und Ketten passen zusammen', () => {
   assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'andere', 'egal']);
@@ -74,4 +74,24 @@ test('Details zum Antippen passen zum Artikel', () => {
   assert.ok(detailsVon('Batterien').includes('AA'));
   assert.ok(detailsVon('rote Paprika').includes('Bio'));
   assert.ok(detailsVon('Quatschding').length > 0);
+});
+
+test('kein Artikel steht zweimal in der Liste, auch nicht als Einzahl oder unter anderem Namen', () => {
+  const namen = KATALOG.flatMap((a) => [a.name, ...a.auch].map((n) => [normalisiere(n), a]));
+  const doppelt = namen.flatMap(([id, a], i) => namen.slice(i + 1).filter(([id2, b]) => a !== b && (id === id2 || gleichesWort(id, id2))).map(([id2]) => `${id} / ${id2}`));
+  assert.deepEqual(doppelt, []);
+});
+
+test('Einzahl, Mehrzahl und andere Namen führen zum selben Artikel', () => {
+  const name = (n) => katalogArtikel(n)?.name;
+  for (const [n, soll] of [['Apfel', 'Äpfel'], ['Gurken', 'Gurke'], ['Banane', 'Bananen'], ['Karotte', 'Möhren'], ['Klopapier', 'Toilettenpapier'], ['Taschentuch', 'Taschentücher'], ['Ei', 'Eier'], ['Eis', 'Eis']]) assert.equal(name(n), soll, n);
+  for (const n of ['Schrauber', 'rote Paprika', 'Mundkuss', '']) assert.equal(name(n), undefined, n);
+});
+
+test('Symbole: aus der Eingabe kommt genau ein Emoji', () => {
+  assert.equal(emojiAus('abc🧁🍩'), '🧁');
+  assert.equal(emojiAus('👨‍👩‍👧 x'), '👨‍👩‍👧');
+  assert.equal(emojiAus('🇯🇵'), '🇯🇵');
+  assert.equal(emojiAus('abc 12'), '');
+  for (const [k, s] of Object.entries(SYMBOLE)) for (const e of s) assert.equal(emojiAus(e), e, `${k} ${e}`);
 });

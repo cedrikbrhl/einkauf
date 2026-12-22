@@ -8,7 +8,7 @@
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
 import { LADEN_IDS, KETTEN } from './laeden.js';
-import { KATALOG, KATEGORIEN, normalisiere, imKatalog, artVon } from './katalog.js';
+import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, gleichesWort, artVon } from './katalog.js';
 
 const TAG = 864e5;
 export const FEHLT_DAUER = 3 * TAG;
@@ -66,6 +66,14 @@ export function loescheListe(stand, id) {
   if (id === ZUHAUSE) return [];
   const weg = (sammlung) => Object.entries(stand[sammlung]).filter(([, x]) => gehoert(x) === id).map(([k]) => ({ typ: 'delete', sammlung, id: k }));
   return [...weg('liste'), ...weg('kaeufe'), { typ: 'delete', sammlung: 'listen', id }];
+}
+
+/** Welcher Artikel ist gemeint? „Gurken“ führt zu „Gurke“, „Karotten“ zu „Möhren“, sonst entsteht ein eigener. */
+export function artikelId(stand, name) {
+  const id = normalisiere(name);
+  if (!id || stand.artikel[id]) return id;
+  const a = katalogArtikel(name);
+  return a ? normalisiere(a.name) : Object.keys(stand.artikel).find((k) => gleichesWort(k, id)) || id;
 }
 
 export function artikelVon(stand, id) {
@@ -155,12 +163,12 @@ export function zaehler(stand, jetzt) {
 
 export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, liste = ZUHAUSE, notiz = '' }) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
-  const id = normalisiere(name);
+  const id = artikelId(stand, name);
   if (!id) return null;
   if (eintraegeVon(stand, id).length) return { ops: [], id, schonDa: true };
   const ops = [];
   if (!stand.artikel[id]) {
-    const daten = { name };
+    const daten = { name: katalogArtikel(name)?.name || name };
     // Kennt die Liste den Namen nicht, zählt der Laden, in dessen Ansicht er eingetragen wird.
     if (!imKatalog(name).symbol && wo && wo !== 'alle') daten.stammladen = wo;
     ops.push({ typ: 'merge', sammlung: 'artikel', id, daten });
@@ -241,6 +249,34 @@ export function mitMenge(notiz, zahl) {
   return !text ? String(zahl) : /^\d/.test(text) ? `${zahl} × ${text}` : `${zahl} ${text}`;
 }
 
+/** Symbol von Hand, '' zeigt den Anfangsbuchstaben. Hängt am Artikel und gilt darum auch beim nächsten Eintragen. */
+export const setzeSymbol = (stand, id, symbol) => [merkeArtikel(stand, id, { symbol })];
+
+/**
+ * Neuer Name, für alle Listen. Meint er denselben Artikel (Möhren, Karotten), ändert sich nur die Aufschrift.
+ * Sonst ziehen die Einträge zum anderen Artikel um. Ein selbst angelegter (Tippfehler) verschwindet dabei samt seinem
+ * Namen; einer aus der Artikelliste bleibt bestehen, damit „Milch“ nach „Barista-Milch“ noch Milch ist.
+ */
+export function benenneUm(stand, id, eingabe) {
+  const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
+  const neu = artikelId(stand, name);
+  if (!neu || name === artikelVon(stand, id).name) return { ops: [], id };
+  if (neu === id) return { ops: [merkeArtikel(stand, id, { name })], id };
+  const alt = stand.artikel[id] || {}, daten = { name };
+  if (stand.artikel[neu]) daten.name = stand.artikel[neu].name;
+  else {
+    // Von Hand Eingestelltes zieht mit. Kennt die Liste den neuen Namen gar nicht, auch der Rest.
+    const quelle = imKatalog(name).symbol ? alt : artikelVon(stand, id);
+    for (const feld of ['symbol', 'kategorie', 'stammladen', 'lernenAb']) if (quelle[feld]) daten[feld] = quelle[feld];
+    if (alt.symbol === '') daten.symbol = '';
+  }
+  const ops = [{ typ: 'merge', sammlung: 'artikel', id: neu, daten }];
+  const ziehe = (sammlung) => Object.entries(stand[sammlung]).filter(([, x]) => x.artikel === id).map(([k]) => ({ typ: 'update', sammlung, id: k, daten: { artikel: neu } }));
+  ops.push(...ziehe('liste'));
+  if (!katalogArtikel(id)) ops.push(...ziehe('kaeufe'), { typ: 'delete', sammlung: 'artikel', id });
+  return { ops, id: neu };
+}
+
 export const setzeKategorie = (stand, id, kategorie) => [merkeArtikel(stand, id, { kategorie })];
 export const vonDerListe = (stand, id) => loesche(eintraegeVon(stand, id));
 export const loescheArtikel = (stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }];
@@ -294,11 +330,20 @@ export function vorschlaege(stand, jetzt, { anfang = true } = {}) {
 export function suche(stand, text, anzahl = 8) {
   const q = normalisiere(text);
   if (!q) return [];
+  const gemeint = artikelId(stand, text);
   const eigene = Object.keys(stand.artikel).map((id) => { const { name, symbol } = artikelVon(stand, id); return { id, name, symbol, eigen: true }; });
   const kennt = new Set(eigene.map((a) => a.id));
   const rest = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name, symbol: a.symbol, eigen: false })).filter((a) => !kennt.has(a.id));
-  const wert = (a) => (a.id.startsWith(q) ? 0 : a.id.includes(`-${q}`) ? 1 : a.id.includes(q) ? 2 : 9);
-  return [...eigene, ...rest].filter((a) => wert(a) < 9)
-    .sort((a, b) => (a.id !== q) - (b.id !== q) || b.eigen - a.eigen || wert(a) - wert(b) || a.name.length - b.name.length)
-    .slice(0, anzahl);
+  const auch = new Map(KATALOG.map((a) => [normalisiere(a.name), a.auch]));
+  const passt = (id) => (id.startsWith(q) ? 0 : id.includes(`-${q}`) ? 1 : id.includes(q) ? 2 : 9);
+  // Trifft nur ein anderer Name („Karotten“), steht er dabei. Bei Einzahl und Mehrzahl versteht sich das von selbst.
+  const bewertet = [...eigene, ...rest].map((a) => {
+    const wert = Math.min(passt(a.id), passt(normalisiere(a.name)));
+    const andere = wert < 9 ? null : (auch.get(a.id) || []).find((n) => passt(normalisiere(n)) < 9);
+    if (wert === 9 && !andere && a.id !== gemeint) return null;
+    return { ...a, wert: andere ? passt(normalisiere(andere)) : wert, ...(andere && !gleichesWort(normalisiere(andere), a.id) && { auch: andere }) };
+  });
+  return bewertet.filter(Boolean)
+    .sort((a, b) => (a.id !== gemeint) - (b.id !== gemeint) || b.eigen - a.eigen || a.wert - b.wert || a.name.length - b.name.length)
+    .slice(0, anzahl).map(({ wert, ...a }) => a);
 }

@@ -1,12 +1,13 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { LAEDEN, LADEN_IDS } from './laeden.js';
-import { KATEGORIEN, KATEGORIEZEICHEN, normalisiere, detailsVon, listenZeichen } from './katalog.js';
+import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen } from './katalog.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
 import { aufnahme, gleite } from './gleiten.js';
+import { wacheFassung } from './fassung.js';
 
 const RUECKGAENGIG_MS = 5000, LANG_MS = 430, RUHE_MS = 700, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -31,7 +32,7 @@ if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
 let listeId = merke.lies('liste') || L.ZUHAUSE;
 /** Farbtöne für weitere Listen, der Reihe nach. */
 const TOENE = [256, 145, 85, 305, 200, 24, 175, 340];
-let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false;
+let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false;
 
 /* ---------- Bausteine ---------- */
 function h(tag, eig = {}, ...kinder) {
@@ -48,7 +49,7 @@ function h(tag, eig = {}, ...kinder) {
 const PFADE = {
   plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', mehr: 'M6 12h.01M12 12h.01M18 12h.01', zu: 'M6 6l12 12M18 6L6 18',
   karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
-  runter: 'M6 9.500l6 6 6-6',
+  runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
 };
 function zeichen(name) {
@@ -179,7 +180,7 @@ function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
   const app = hier && LAEDEN[hier].app;
   const titel = zuhause() && laden !== 'alle' ? h('h1', {}, ladenName(laden))
-    : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, bild({ name: dieseListe().name, symbol: listenZeichen(dieseListe().name) || '📝' }), h('span', {}, dieseListe().name), zeichen('runter')));
+    : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
     app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), app.name),
     h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
@@ -205,28 +206,24 @@ function zeichneListe(stand, jetzt) {
   anker = null;
 }
 
-const leer = (titel, text, symbol) => h('div', { class: 'leer' }, symbol && bild({ symbol }), h('p', { class: 'gross' }, titel), h('p', {}, text));
-const hinweis = (text) => h('p', { class: 'hinweis' }, text);
+const leer = (titel, text, symbol) => h('div', { class: 'leer' }, symbol && bild({ symbol }), h('p', { class: 'gross' }, titel), text && h('p', {}, text));
 
 function teileLaeden(stand, jetzt) {
   const { gruppen, vielleicht } = L.ansicht(stand, laden, jetzt);
   const nachLaden = LADEN_IDS.map((l) => ({ laden: l, kacheln: vielleicht.filter((k) => k.laden === l) })).filter((g) => g.kacheln.length);
   const teile = [];
-  if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `Nichts mehr ${beiLaden(laden)}`,
-    laden !== 'alle' && vielleicht.length ? 'Unten steht, was es hier sonst noch geben könnte.' : 'Fehlt etwas? Tippe unten auf „Ich brauche“.', laden === 'alle' ? '🎉' : '👌'));
+  if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `Nichts mehr ${beiLaden(laden)}`, '', laden === 'alle' ? '🎉' : '👌'));
   for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { falteOffen = e.currentTarget.open; } },
     h('summary', {}, bild({ symbol: '🔎' }), `Vielleicht auch hier (${vielleicht.length})`, zeichen('pfeil')),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
-  if (gruppen.length) teile.push(hinweis('Tippen: gekauft. Lange drücken: Details.'));
   return teile;
 }
 
 function teileFrei(stand, jetzt) {
   const gruppen = L.nachKategorie(stand, jetzt);
-  if (!gruppen.length) return [leer('Noch nichts drauf', 'Tippe unten auf „Ich brauche“ oder stöbere hier.', listenZeichen(dieseListe().name) || '📝')];
-  return [...gruppen.map((g) => h('section', { class: 'gruppe' }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)))),
-    hinweis('Tippen: erledigt. Lange drücken: Details.')];
+  if (!gruppen.length) return [leer('Noch nichts drauf', '', listenZeichen(dieseListe().name) || '📝')];
+  return gruppen.map((g) => h('section', { class: 'gruppe' }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel))));
 }
 
 const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class: 'gruppe', 'data-laden': g.laden },
@@ -255,12 +252,12 @@ function tippbar(id, tippen, lange) {
   };
 }
 
-const zusatz = (k) => [k.dringend && 'Dringend', k.notiz, k.angebot && 'Angebot', k.wennspasst && 'Wenn’s passt'].filter(Boolean).join(', ');
+const zusatz = (k) => [k.notiz, k.angebot && 'Angebot', k.wennspasst && 'Wenn’s passt'].filter(Boolean).join(', ');
 
 function kachel(k) {
-  const li = h('li', { class: `kachel${k.dringend ? ' dringend' : ''}`, 'data-kachel': k.id }), text = zusatz(k);
+  const li = h('li', { class: 'kachel', 'data-kachel': k.id }), mehr = zusatz(k), text = [k.dringend && 'Dringend', mehr].filter(Boolean).join(', ');
   li.append(h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${text ? `, ${text}` : ''}: ${zuhause() ? 'gekauft' : 'erledigt'}`, ...tippbar(k.id, () => hakeAb(k, li), () => zeigeBlatt(k.id)) },
-    bild(k), h('span', { class: 'name' }, k.name), text && h('span', { class: 'notiz' }, text)),
+    bild(k), h('span', { class: 'name' }, k.name), text && h('span', { class: 'notiz' }, k.dringend && h('b', {}, 'Dringend'), k.dringend && mehr && ', ', mehr)),
   h('button', { class: 'mehr', 'data-f': `mehr-${k.id}`, 'aria-label': `${k.name} bearbeiten`, onclick: () => zeigeBlatt(k.id) }, zeichen('mehr')));
   return li;
 }
@@ -331,6 +328,8 @@ function zeichneMeldungen() {
   const m = meldungen.at(-1);
   if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text' }, h('p', {}, m.text),
     m.knopf && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); } }, m.knopf)));
+  if (fassungDa && !spaeter && !teile.length) teile.push(h('div', { class: 'meldung', 'data-art': 'fassung' }, h('p', {}, 'Neue Fassung ist da'),
+    h('button', { 'data-f': 'spaeter', onclick: () => { spaeter = true; zeichneMeldungen(); } }, 'Später'), h('button', { class: 'ja', 'data-f': 'neuladen', onclick: ladeNeu }, 'Laden')));
   // Steht schon eine Meldung da, wechselt nur ihr Text. Nur eine neue kommt hereingefahren.
   const da = new Set([...$('meldungen').children].map((el) => el.dataset.art));
   for (const el of teile) if (da.has(el.dataset.art)) el.classList.add('steht');
@@ -394,7 +393,7 @@ function zeigeEingabe() {
   const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' });
   const nimm = (name) => { const t = trageEin(name); if (t) { dazu.textContent = t; feld.value = ''; } male(); feld.focus(); };
-  const zeile = (a, k) => h('li', {}, h('button', { class: 'zeile', onclick: () => nimm(a.name) }, bild(a), h('span', { class: 'name' }, a.text || a.name),
+  const zeile = (a, k) => h('li', {}, h('button', { class: 'zeile', onclick: () => nimm(a.name) }, bild(a), h('span', { class: 'name' }, a.text || a.name, a.auch && h('span', { class: 'auch' }, ` (${a.auch})`)),
     k && h('span', { class: 'wo', 'data-laden': zuhause() ? k.laden : 'liste' }, zuhause() ? `auf der Liste, ${ladenName(k.laden)}` : 'auf der Liste')));
   function male() {
     const stand = sicht(), text = feld.value.trim(), id = normalisiere(text);
@@ -405,7 +404,7 @@ function zeigeEingabe() {
       return;
     }
     const liste = L.suche(stand, text);
-    const neu = liste.some((a) => a.id === id) ? [] : [{ name: text, text: `„${text}“ eintragen`, symbol: '' }];
+    const neu = liste.some((a) => a.id === L.artikelId(stand, text)) ? [] : [{ name: text, text: `„${text}“ eintragen`, symbol: '' }];
     treffer.replaceChildren(h('ul', {}, [...neu, ...liste].map((a) => zeile(a, da.get(a.id)))));
   }
   feld.addEventListener('input', () => { dazu.textContent = ''; male(); treffer.scrollTop = 0; });
@@ -422,7 +421,7 @@ function zeigeEingabe() {
 
 /* ---------- Artikelblatt ---------- */
 function zeigeBlatt(id) {
-  blattId = id;
+  blattId = id; benennt = false;
   blattVorher = L.artikelVon(sicht(), id).stammladen;
   nurDiesmal = !!L.kacheln(sicht(), Date.now()).find((k) => k.id === id)?.nurDiesmal;
   zeichneBlatt();
@@ -432,6 +431,7 @@ const schliesseBlatt = () => $('blatt').close();
 
 function zeichneBlatt() {
   blattWartet = false;
+  if (benennt) return; // Getipptes nicht wegwerfen
   const stand = sicht(), jetzt = Date.now(), id = blattId;
   const k = L.kacheln(stand, jetzt).find((x) => x.id === id);
   if (!k) { if ($('blatt').open) schliesseBlatt(); blattId = null; return; }
@@ -456,7 +456,8 @@ function zeichneBlatt() {
   let loeschenSicher = false;
   const merkmal = (feld, text) => h('button', { class: 'chip', 'data-f': feld, 'aria-pressed': String(k[feld]), onclick: () => schreibe((s) => L.bearbeite(s, id, { [feld]: !k[feld] })) }, text);
   ersetze($('blatt'),
-    h('div', { class: 'blattkopf' }, bild(k), h('h2', { tabindex: -1, autofocus: true }, k.name), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'blattkopf' }, bild(k), h('h2', { tabindex: -1, autofocus: true }, k.name),
+      h('button', { class: 'rund', 'data-f': 'benennen', 'aria-label': 'Name und Symbol ändern', onclick: () => { sichere(); zeigeBenennen(); } }, zeichen('stift')), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('div', { class: 'textzeile' }, notiz, h('button', { class: 'leeren', 'aria-label': 'Beschreibung leeren', onclick: () => { notiz.value = ''; schreibe(() => []); } }, zeichen('zu'))),
       h('div', { class: 'wahl notizzeile' }, [1, 2, 3].map((n) => h('button', { class: 'chip', 'data-f': `menge-${n}`, 'aria-pressed': String(L.mengeVon(k.notiz) === n), onclick: () => { notiz.value = L.mitMenge(notiz.value, n); schreibe(() => []); } }, String(n))),
         detailsVon(k.name, k.kategorie).map((d) => h('button', { class: 'chip', 'data-f': `detail-${d}`, 'aria-pressed': String(L.hatDetail(k.notiz, d)), onclick: () => { notiz.value = L.mitDetail(notiz.value, d); schreibe(() => []); } }, d))),
@@ -477,10 +478,45 @@ function zeichneBlatt() {
     h('div', { class: 'unten' },
       h('button', { onclick: () => { sichere(); nimmHerunter(id, k.name); } }, 'Von der Liste nehmen'),
       h('button', { class: 'loeschen', onclick: (e) => {
-        if (!loeschenSicher) { loeschenSicher = true; e.currentTarget.textContent = 'Wirklich löschen? Laden und Kategorie gehen verloren'; return; }
+        if (!loeschenSicher) { loeschenSicher = true; e.currentTarget.textContent = 'Wirklich löschen? Name, Symbol und Laden gehen verloren'; return; }
         if (frage?.id === id) frage = null;
         speicher.schreibe(L.loescheArtikel(speicher.stand(), id));
       } }, 'Artikel löschen')));
+}
+
+/** Name und Symbol, im selben Blatt. Gespeichert wird einmal: bei „Fertig“ oder wenn das Blatt zugeht. */
+function zeigeBenennen() {
+  benennt = true;
+  const id = blattId, a = L.artikelVon(speicher.stand(), id);
+  let symbol = a.symbol;
+  const name = h('input', { class: 'text', type: 'text', value: a.name, 'aria-label': 'Name', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
+  const eigenes = h('input', { class: 'text', type: 'text', placeholder: 'Anderes Emoji', 'aria-label': 'Anderes Emoji eintippen', autocomplete: 'off', enterkeyhint: 'done' });
+  const vorschau = h('div', { class: 'vorschau' }), raster = h('div', { class: 'symbole', role: 'group', 'aria-label': 'Symbol' });
+  const male = () => {
+    vorschau.replaceChildren(bild({ name: name.value.trim() || a.name, symbol }));
+    for (const el of raster.children) el.setAttribute('aria-pressed', String(el.dataset.symbol === symbol));
+  };
+  const waehle = (s) => { symbol = s; male(); };
+  const auswahl = new Set([a.symbol, imKatalog(a.name).symbol, ...(SYMBOLE[a.kategorie] || []), ...Object.values(SYMBOLE).flat()].filter(Boolean));
+  raster.append(...['', ...auswahl].map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': s || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, s || 'Aa')));
+  name.addEventListener('input', male);
+  eigenes.addEventListener('input', () => { const e = emojiAus(eigenes.value); if (e) waehle(e); });
+  blattSichere = () => {
+    benennt = false; blattSichere = null;
+    const r = L.benenneUm(speicher.stand(), id, name.value);
+    if (frage?.id === id && r.id !== id) frage = null;
+    if (blattId) { blattId = r.id; blattRuht = true; }
+    speicher.schreibe(r.ops);
+    if (symbol !== a.symbol) speicher.schreibe(L.setzeSymbol(speicher.stand(), r.id, symbol));
+    blattRuht = false;
+    blattVorher = L.artikelVon(speicher.stand(), r.id).stammladen;
+  };
+  const zurueck = (e) => { e.preventDefault(); blattSichere?.(); zeichneBlatt(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2')?.focus(); };
+  $('blatt').replaceChildren(h('form', { onsubmit: zurueck },
+    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Name und Symbol'), h('button', { class: 'fertig' }, 'Fertig')),
+    h('div', { class: 'feld benennen' }, vorschau, name),
+    h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster));
+  male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus();
 }
 
 /* ---------- Meine Listen ---------- */
@@ -526,11 +562,48 @@ function zeigeEinstellungen() {
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Händler-Apps'), h('a', { href: 'check.html' }, 'Prüfen, ob sich die Apps öffnen')),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => zeigeTipps(male) }, 'Tipps zur Bedienung'), h('a', { href: 'check.html' }, 'Händler-Apps prüfen'))),
+    fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Neue Fassung'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Jetzt suchen und laden'))),
     zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
       h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen')))));
   male(); $('blatt').showModal();
+}
+
+const TIPPS = [
+  ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
+  ['✋', 'Details', 'Halte eine Kachel gedrückt: Menge, Laden, „Dringend“ und mehr.'],
+  ['✏️', 'Name und Symbol', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich beides für das nächste Mal.'],
+  ['➕', 'Eintragen', 'Tippe unten auf „Ich brauche“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp auf die Kachel.'],
+  ['🏪', 'Anderer Laden', 'Halte die Kachel gedrückt und wähle den Laden. „Gibt’s hier nicht“ schickt den Artikel zum nächsten.'],
+  ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
+  ['📝', 'Andere Liste', 'Tippe oben auf den Namen der Liste.'],
+  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App.'],
+  ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
+];
+function zeigeTipps(zurueck) {
+  $('blatt').replaceChildren(h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Tipps'), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('ul', { class: 'tipps' }, TIPPS.map(([symbol, titel, text]) => h('li', {}, bild({ symbol }), h('div', {}, h('h3', {}, titel), h('p', {}, text))))));
+  $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus();
+}
+
+/* ---------- Neue Fassung ---------- */
+// Wer die App gerade erst geöffnet und noch nichts angefasst hat, bekommt die neue Fassung ohne Zutun. Sonst fragt eine Meldung.
+let fassung = null, fassungDa = false, spaeter = false, sichtbarSeit = Date.now(), letzteTat = 0;
+for (const art of ['pointerdown', 'keydown']) document.addEventListener(art, () => { letzteTat = Date.now(); }, true);
+const ladeNeu = () => { speicher.sichere?.(); location.reload(); };
+function neueFassung() {
+  if (!fassungDa) return;
+  const frisch = letzteTat < sichtbarSeit && Date.now() - sichtbarSeit < 15e3 && !document.hidden;
+  if (frisch && !$('blatt').open && !$('eingabe').open) return ladeNeu();
+  zeichneMeldungen();
+}
+async function sucheFassung(e) {
+  const knopf = e.currentTarget;
+  knopf.disabled = true; knopf.textContent = 'Wird gesucht …';
+  const r = await fassung.suche();
+  if (r === 'neu') return ladeNeu();
+  knopf.disabled = false; knopf.textContent = r === 'aktuell' ? 'Du hast die neueste Fassung' : 'Keine Verbindung. Nochmal versuchen';
 }
 
 /* ---------- Abgleich ---------- */
@@ -580,14 +653,23 @@ async function verbinde() {
 /* ---------- Start ---------- */
 if (zugang) verbinde();
 for (const id of ['blatt', 'eingabe']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) { const r = $(id).getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) $(id).close(); } });
-$('blatt').addEventListener('close', () => { blattSichere?.(); blattSichere = null; blattId = null; });
+$('blatt').addEventListener('close', () => { blattSichere?.(); blattSichere = null; blattId = null; benennt = false; });
 speicher.beiAenderung(() => {
   zeichne();
   if (!blattId || blattRuht || document.activeElement?.id === 'notiz') return;
   if (finger.size) blattWartet = true; else zeichneBlatt();
 });
-document.addEventListener('visibilitychange', () => { finger.clear(); if (!document.hidden) zeichne(); });
+document.addEventListener('visibilitychange', () => {
+  finger.clear();
+  if (document.hidden) return;
+  sichtbarSeit = Date.now(); spaeter = false;
+  zeichne(); neueFassung(); fassung?.sucheBald();
+});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', zeichne);
 setInterval(() => { if (!document.hidden && ich) zeichne(); }, 60e3);
 zeichne();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Auf diesem Rechner nur mit ?dienst, damit beim Entwickeln nie eine alte Fassung aus dem Zwischenspeicher kommt.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('dienst'))) {
+  fassung = wacheFassung({ dienst: navigator.serviceWorker, neu: () => { fassungDa = true; neueFassung(); } });
+  setInterval(() => { if (!document.hidden) fassung.sucheBald(); }, 15 * 60e3);
+}

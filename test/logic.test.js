@@ -424,3 +424,65 @@ test('Zuletzt verwendet merkt sich die Notiz', () => {
   s = L.anwenden(s, L.eintragen(s, a.name, { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle', notiz: a.notiz }).ops);
   assert.equal(kachel(s, 'linsen').notiz, 'rote');
 });
+
+test('Eintragen: Einzahl, Mehrzahl und andere Namen ergeben eine Kachel', () => {
+  const s = mit('Gurken', 'Gurke', 'Apfel', 'Äpfel', 'Karotten', 'Möhre', 'Mundkuss', 'Mundküsse');
+  assert.deepEqual(L.kacheln(s, T0).map((k) => k.name).sort(), ['Gurke', 'Mundkuss', 'Möhren', 'Äpfel'].sort());
+});
+
+test('Symbol von Hand bleibt am Artikel, auch beim nächsten Eintragen', () => {
+  let s = mit('Mundkuss');
+  s = L.anwenden(s, L.setzeSymbol(s, 'mundkuss', '🧁'));
+  s = L.anwenden(s, L.abhaken(s, 'mundkuss', { ansicht: 'lidl', jetzt: T0, ich: 'cedrik' }).ops);
+  s = rein(s, 'mundkuss');
+  assert.equal(kachel(s, 'mundkuss').symbol, '🧁');
+  s = L.anwenden(s, L.setzeSymbol(s, 'mundkuss', ''));
+  assert.equal(kachel(s, 'mundkuss').symbol, '');
+});
+
+const benenne = (s, id, name) => { const r = L.benenneUm(s, id, name); return [L.anwenden(s, r.ops), r.id]; };
+
+test('Umbenennen: eigener Artikel zieht mit Symbol, Laden, Notiz und Käufen um, in allen Listen', () => {
+  let s = kaufe(leer(), 'Munkuss', 'rewe', T0 - TAG);
+  s = rein(rein(s, 'Munkuss', { notiz: '2' }), 'Munkuss', { liste: 'urlaub' });
+  s = rein(L.nurListe(s, 'urlaub'), 'Munkuss', { liste: 'urlaub' }) && { ...s, liste: { ...s.liste, x: { ...Object.values(s.liste)[0], liste: 'urlaub' } } };
+  s = L.anwenden(s, [...L.setzeSymbol(s, 'munkuss', '🧁'), ...L.setzeLaden(s, 'munkuss', 'rewe', false, T0)]);
+  const [t, id] = benenne(s, 'munkuss', ' Mundkuss ');
+  assert.equal(id, 'mundkuss');
+  assert.equal(t.artikel.munkuss, undefined);
+  assert.ok(Object.values(t.liste).every((e) => e.artikel === 'mundkuss') && Object.keys(t.liste).length === 2);
+  assert.ok(Object.values(t.kaeufe).every((k) => k.artikel === 'mundkuss'));
+  assert.deepEqual([kachel(t, id).name, kachel(t, id).symbol, kachel(t, id).stammladen, kachel(t, id).notiz], ['Mundkuss', '🧁', 'rewe', '2']);
+});
+
+test('Umbenennen: derselbe Artikel bekommt nur eine andere Aufschrift und wird weiter gefunden', () => {
+  const [s, id] = benenne(mit('Möhren'), 'moehren', 'Karotten');
+  assert.equal(id, 'moehren');
+  assert.equal(kachel(s, id).name, 'Karotten');
+  for (const n of ['Karotten', 'Möhren', 'Möhre']) assert.equal(L.eintragen(s, n, { jetzt: T0, ich: 'laura', neueId }).schonDa, true, n);
+});
+
+test('Umbenennen: ein Artikel der Liste bleibt daneben bestehen', () => {
+  const [s, id] = benenne(mit('Hummus'), 'hummus', 'Lieblingsdip');
+  assert.equal(id, 'lieblingsdip');
+  assert.deepEqual([kachel(s, id).symbol, kachel(s, id).kategorie], ['🥣', 'Kühlregal']);
+  assert.equal(L.artikelVon(s, 'hummus').name, 'Hummus');
+  assert.ok(L.artikelIn(s, 'Kühlregal').some((a) => a.id === 'hummus'));
+});
+
+test('Umbenennen auf einen vorhandenen Artikel legt beide zusammen', () => {
+  let s = mit('Gurkke', 'Gurke');
+  s = L.anwenden(s, L.setzeSymbol(s, 'gurke', '🥗'));
+  const [t] = benenne(s, 'gurkke', 'Gurken');
+  assert.deepEqual(L.kacheln(t, T0).map((k) => [k.name, k.symbol]), [['Gurke', '🥗']]);
+});
+
+test('Umbenennen: leer oder unverändert tut nichts', () => {
+  const s = mit('Hummus');
+  for (const n of ['', '  ', 'Hummus', '🍞']) assert.deepEqual(L.benenneUm(s, 'hummus', n), { ops: [], id: 'hummus' }, n);
+});
+
+test('Suche findet andere Namen und zeigt, warum', () => {
+  assert.deepEqual([L.suche(leer(), 'Karot')[0].name, L.suche(leer(), 'Karot')[0].auch], ['Möhren', 'Karotten']);
+  assert.deepEqual([L.suche(leer(), 'Gurken')[0].name, L.suche(leer(), 'Gurken')[0].auch], ['Gurke', undefined]);
+});

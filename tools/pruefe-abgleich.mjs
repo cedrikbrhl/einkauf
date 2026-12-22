@@ -109,6 +109,14 @@ try {
   pruefe('ändern, was der andere abgehakt hat: bleibt abgehakt', await a.bis(`!${a.kachel('gurke')}`, 30000) !== null);
   await warte(800); pruefe('… und kommt nicht zurück', !(await b.js(`!!${b.kachel('gurke')}`)) && !(await a.js(`!!${a.kachel('gurke')}`)) && !(await server('liste')).some((e) => e.artikel?.stringValue === 'gurke'));
 
+  await a.eintragen('Munkuss'); await b.bis(b.kachel('munkuss'));
+  await a.js(`${a.kachel('munkuss')}.querySelector('.mehr').click()`); await a.bis(`document.querySelector('#blatt[open] [data-f=benennen]')`); await a.js(`document.querySelector('[data-f=benennen]').click()`);
+  await a.js(`document.querySelector('.benennen input').value='Mundkuss';document.querySelector('[data-symbol="🧁"]').click();document.querySelector('#blatt').close()`);
+  pruefe('neuer Name und neues Symbol kommen beim anderen an', await b.bis(`/🧁/.test(${b.kachel('mundkuss')}?.innerText) && !${b.kachel('munkuss')}`) !== null);
+  await b.abhaken('mundkuss'); await a.bis(`!${a.kachel('mundkuss')}`); await warte(1200); await a.eintragen('mundküsse');
+  pruefe('die App merkt sich das Symbol', await b.bis(`/🧁/.test(${b.kachel('mundkuss')}?.innerText)`) !== null);
+  await b.abhaken('mundkuss'); await a.bis(`!${a.kachel('mundkuss')}`);
+
   await a.netz(false); await a.eintragen('Tomaten'); await warte(700); await a.ende(true);
   a = await geraet('Cedrik', a.profil, true); alle.push(a);
   const t5 = await a.bis(a.kachel('tomaten'), 8000);
