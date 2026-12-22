@@ -55,3 +55,8 @@ test('Art folgt der Kategorie, bei Sonstiges dem Stammladen', () => {
   assert.equal(artVon('Sonstiges', 'rossmann'), 'drogerie');
   assert.equal(artVon('Sonstiges', 'rewe'), 'lebensmittel');
 });
+
+test('Einzahl und Mehrzahl landen im selben Laden', () => {
+  for (const n of ['Zahnbürste', 'Tampon', 'Rasierklinge', 'Taschentuch', 'neue Zahnbürste']) assert.equal(imKatalog(n).stammladen, 'dm', n);
+  for (const n of ['Banane', 'Kartoffel', 'Zwiebel', 'rote Zwiebel', 'Zitrone']) assert.equal(imKatalog(n).kategorie, 'Obst und Gemüse', n);
+});

@@ -124,3 +124,8 @@ dialog::backdrop { background: rgb(5 12 10 / .5); }
 /* Die Tastatur liegt auf dem iPhone über der Seite: Platz lassen, damit man die unteren Treffer hochschieben kann. */
 @media (hover: none) { .treffer { padding-bottom: 52dvh; } }
 .text:focus-visible { outline-width: 2px; outline-offset: 0; }
+
+/* Langes Drücken öffnet das Blatt, während der Finger noch liegt: Dabei soll kein Text markiert werden. */
+body, dialog { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, select { -webkit-user-select: text; user-select: text; }
+#meldungen.frisch, #meldungen.frisch * { pointer-events: none; }

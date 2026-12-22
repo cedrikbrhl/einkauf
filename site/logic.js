@@ -1,5 +1,11 @@
 // Einkauf: die Laden-Logik. Alles reine Funktionen über den Stand {artikel, liste, kaeufe}.
-// Änderungen kommen als Schreibbefehle zurück: {typ: 'set'|'update'|'delete', sammlung, id, daten?}.
+// Änderungen kommen als Schreibbefehle zurück: {typ, sammlung, id, daten?}.
+//   set, delete  ganzes Dokument. Alle zusammen in einem Schreibvorgang.
+//   merge        nur die genannten Felder, legt das Dokument bei Bedarf an. Für Artikel.
+//   update       nur die genannten Felder, wirkungslos, wenn es das Dokument nicht mehr gibt. Für Listeneinträge.
+//                Jedes update einzeln schreiben: In einem Firestore-Batch würde ein fehlendes Dokument alles verwerfen.
+// Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
+// Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
 import { LADEN_IDS, KETTEN } from './laeden.js';
 import { KATALOG, KATEGORIEN, normalisiere, imKatalog, artVon } from './katalog.js';
 
@@ -10,18 +16,32 @@ const VORSCHLAEGE = 8;
 /** Vorschläge, solange es noch keine Käufe gibt. */
 const ANFANG = ['Hafermilch', 'Gurke', 'Haferflocken', 'Möhren', 'Brokkoli', 'Kartoffeln', 'Bananen', 'Brot', 'Tomaten', 'Nudeln', 'Zwiebeln', 'Toilettenpapier'];
 
-/** Führt Befehle auf einem Stand aus. „update“ wirkt nur, wenn es den Eintrag noch gibt. */
+function mische(alt, daten) {
+  const neu = { ...alt };
+  for (const [k, v] of Object.entries(daten)) {
+    const [feld, unter] = k.split('.');
+    neu[feld] = unter ? { ...neu[feld], [unter]: v } : v;
+  }
+  return neu;
+}
+
+/** Führt Befehle auf einem Stand aus. */
 export function anwenden(stand, ops) {
   const neu = { artikel: { ...stand.artikel }, liste: { ...stand.liste }, kaeufe: { ...stand.kaeufe } };
   for (const { typ, sammlung, id, daten } of ops) {
     if (typ === 'delete') delete neu[sammlung][id];
     else if (typ === 'set') neu[sammlung][id] = daten;
-    else if (neu[sammlung][id]) neu[sammlung][id] = { ...neu[sammlung][id], ...daten };
+    else if (typ === 'merge' || neu[sammlung][id]) neu[sammlung][id] = mische(neu[sammlung][id], daten);
   }
   return neu;
 }
 
-const artikelVon = (stand, id) => stand.artikel[id] || { name: id, ...imKatalog(id) };
+export function artikelVon(stand, id) {
+  const a = stand.artikel[id];
+  const name = a?.name || id;
+  return { ...imKatalog(name), lernenAb: 0, ...a, name };
+}
+const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
 const eintraegeVon = (stand, id) => Object.entries(stand.liste).filter(([, e]) => e.artikel === id).sort(([a], [b]) => (a < b ? -1 : 1));
 
 export function reihenfolge(artikel, eintrag) {
@@ -33,7 +53,7 @@ export function reihenfolge(artikel, eintrag) {
   return eintrag.nurDiesmal === 'andere' ? ['andere'] : [...ohneEnde, 'andere'];
 }
 
-const fehlt = (eintrag, laden, jetzt) => laden !== 'andere' && laden !== 'egal' && jetzt - (eintrag.fehlt?.[laden] ?? -Infinity) < FEHLT_DAUER;
+const fehlt = (eintrag, laden, jetzt) => laden !== 'andere' && laden !== 'egal' && jetzt - (eintrag.fehlt?.[laden] || 0) < FEHLT_DAUER;
 
 export function geplanterLaden(artikel, eintrag, jetzt) {
   return reihenfolge(artikel, eintrag).find((l) => !fehlt(eintrag, l, jetzt));
@@ -91,10 +111,10 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo }) {
   if (eintraegeVon(stand, id).length) return { ops: [], id, schonDa: true };
   const ops = [];
   if (!stand.artikel[id]) {
-    const daten = { name, ...imKatalog(name), lernenAb: 0 };
+    const daten = { name };
     // Kennt die Liste den Namen nicht, zählt der Laden, in dessen Ansicht er eingetragen wird.
-    if (!daten.symbol && wo && wo !== 'alle') daten.stammladen = wo;
-    ops.push({ typ: 'set', sammlung: 'artikel', id, daten });
+    if (!imKatalog(name).symbol && wo && wo !== 'alle') daten.stammladen = wo;
+    ops.push({ typ: 'merge', sammlung: 'artikel', id, daten });
   }
   ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { artikel: id, nurDiesmal: null, fehlt: {}, notiz: '', dringend: false, von: ich, seit: jetzt } });
   return { ops, id, schonDa: false };
@@ -125,20 +145,26 @@ export function gibtsNicht(stand, id, { ansicht: wo, jetzt }) {
   if (geplant === 'egal' || hier === 'andere' || hier === 'egal') return null;
   const neu = { ...e.fehlt, [hier]: jetzt };
   return {
-    ops: eintraege.map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { fehlt: neu } })),
-    zurueck: eintraege.map(([k, alt]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { fehlt: alt.fehlt || {} } })),
+    ops: eintraege.map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { [`fehlt.${hier}`]: jetzt } })),
+    zurueck: eintraege.map(([k, alt]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { [`fehlt.${hier}`]: alt.fehlt?.[hier] || 0 } })),
     ziel: geplanterLaden(artikel, { ...e, fehlt: neu }, jetzt),
   };
 }
 
 /** Laden von Hand. Hebt „fehlt“ für diesen Laden auf: Wer ihn wählt, meint ihn. */
 export function setzeLaden(stand, id, laden, nurDiesmal, jetzt) {
-  const ops = eintraegeVon(stand, id).map(([k, e]) => {
-    const { [laden]: _, ...rest } = e.fehlt || {};
-    return { typ: 'update', sammlung: 'liste', id: k, daten: { nurDiesmal: nurDiesmal ? laden : null, fehlt: rest } };
-  });
-  if (!nurDiesmal) ops.push({ typ: 'update', sammlung: 'artikel', id, daten: { stammladen: laden, lernenAb: jetzt } });
+  const ops = eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { nurDiesmal: nurDiesmal ? laden : null, [`fehlt.${laden}`]: 0 } }));
+  if (!nurDiesmal) ops.push(merkeArtikel(stand, id, { stammladen: laden, lernenAb: jetzt }));
   return ops;
+}
+
+/** Schalter „Nur diesmal“ nach der Wahl umgelegt: Der gewählte Laden bleibt, seine Geltung ändert sich. `vorher` ist der Stammladen beim Öffnen. */
+export function schalteNurDiesmal(stand, id, an, vorher, jetzt) {
+  const { stammladen } = artikelVon(stand, id);
+  const nurJetzt = zusammen(eintraegeVon(stand, id)).nurDiesmal;
+  if (!an) return nurJetzt ? setzeLaden(stand, id, nurJetzt, false, jetzt) : [];
+  if (stammladen === vorher) return [];
+  return [...setzeLaden(stand, id, stammladen, true, jetzt), merkeArtikel(stand, id, { stammladen: vorher })];
 }
 
 /** Notiz oder „Dringend“. Bei doppelten Einträgen bekommen alle denselben Wert. */
@@ -146,15 +172,18 @@ export function bearbeite(stand, id, daten) {
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
 }
 
+const teileMenge = (notiz) => /^(\d+)(?:\s*[x×](?!\p{L})\s*|\s+|$)(?!(?:g|kg|ml|l|cm|m)(?!\p{L}))(.*)$/iu.exec(notiz.trim().replace(/\s+/g, ' '));
+export const mengeVon = (notiz) => { const m = teileMenge(notiz); return m ? Number(m[1]) : null; };
+
 /** Schnellknöpfe 1, 2, 3: Menge vor die Notiz setzen, tauschen oder wegnehmen. „500 g“ bleibt eine Angabe. */
 export function mitMenge(notiz, zahl) {
-  const m = /^(\d+)(?:\s*×\s*|\s+|$)(?!(?:g|kg|ml|l|cm|m)\b)(.*)$/i.exec(notiz.trim());
-  const text = m ? m[2] : notiz.trim();
+  const m = teileMenge(notiz);
+  const text = m ? m[2] : notiz.trim().replace(/\s+/g, ' ');
   if (m && Number(m[1]) === zahl) return text;
   return !text ? String(zahl) : /^\d/.test(text) ? `${zahl} × ${text}` : `${zahl} ${text}`;
 }
 
-export const setzeKategorie = (id, kategorie) => [{ typ: 'update', sammlung: 'artikel', id, daten: { kategorie } }];
+export const setzeKategorie = (stand, id, kategorie) => [merkeArtikel(stand, id, { kategorie })];
 export const vonDerListe = (stand, id) => loesche(eintraegeVon(stand, id));
 export const loescheArtikel = (stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }];
 
@@ -162,14 +191,14 @@ const neueste = (stand) => Object.values(stand.kaeufe).sort((a, b) => b.am - a.a
 
 /** Laden, nach dem gefragt werden soll: „künftig gleich bei …?“ */
 export function lernfrage(stand, id) {
-  const artikel = stand.artikel[id];
-  if (!artikel || artikel.stammladen === 'egal') return null;
+  const artikel = artikelVon(stand, id);
+  if (artikel.stammladen === 'egal') return null;
   const [a, b] = neueste(stand).filter((k) => k.artikel === id && k.sicher && k.laden !== 'egal' && k.am > (artikel.lernenAb || 0));
   return a && b && a.laden === b.laden && a.laden !== artikel.stammladen ? a.laden : null;
 }
 
-export const lernantwort = (id, laden, ja, jetzt) =>
-  [{ typ: 'update', sammlung: 'artikel', id, daten: ja ? { stammladen: laden, lernenAb: jetzt } : { lernenAb: jetzt } }];
+export const lernantwort = (stand, id, laden, ja, jetzt) =>
+  [merkeArtikel(stand, id, ja ? { stammladen: laden, lernenAb: jetzt } : { lernenAb: jetzt })];
 
 /** Wo ich gerade einkaufe: der Laden meines letzten Abhakens, höchstens 45 Minuten her. */
 export function standort(stand, ich, jetzt) {
@@ -180,7 +209,7 @@ export function standort(stand, ich, jetzt) {
 export function zuletzt(stand, anzahl = 12) {
   const aufListe = new Set(Object.values(stand.liste).map((e) => e.artikel));
   const ids = [...new Set(neueste(stand).map((k) => k.artikel))].filter((id) => stand.artikel[id] && !aufListe.has(id));
-  return ids.slice(0, anzahl).map((id) => ({ id, ...stand.artikel[id] }));
+  return ids.slice(0, anzahl).map((id) => ({ id, ...artikelVon(stand, id) }));
 }
 
 export function vorschlaege(stand, jetzt) {
@@ -193,7 +222,7 @@ export function vorschlaege(stand, jetzt) {
   });
   // Wer einen bekannten Abstand hat und noch nicht dran ist, wird nicht vorgeschlagen; der Rest erst nach zwei Tagen.
   const passend = kandidaten.filter((k) => k.faellig || (!k.bekannt && k.her > 2 * TAG)).sort((a, b) => b.faellig - a.faellig || b.anzahl - a.anzahl || b.her - a.her);
-  const aus = passend.slice(0, VORSCHLAEGE).map((k) => ({ id: k.id, name: stand.artikel[k.id].name, symbol: stand.artikel[k.id].symbol }));
+  const aus = passend.slice(0, VORSCHLAEGE).map((k) => { const { name, symbol } = artikelVon(stand, k.id); return { id: k.id, name, symbol }; });
   for (const name of ANFANG) {
     const id = normalisiere(name);
     if (aus.length >= VORSCHLAEGE) break;
@@ -205,7 +234,7 @@ export function vorschlaege(stand, jetzt) {
 export function suche(stand, text, anzahl = 8) {
   const q = normalisiere(text);
   if (!q) return [];
-  const eigene = Object.entries(stand.artikel).map(([id, a]) => ({ id, name: a.name, symbol: a.symbol, eigen: true }));
+  const eigene = Object.keys(stand.artikel).map((id) => { const { name, symbol } = artikelVon(stand, id); return { id, name, symbol, eigen: true }; });
   const kennt = new Set(eigene.map((a) => a.id));
   const rest = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name, symbol: a.symbol, eigen: false })).filter((a) => !kennt.has(a.id));
   const wert = (a) => (a.id.startsWith(q) ? 0 : a.id.includes(`-${q}`) ? 1 : a.id.includes(q) ? 2 : 9);

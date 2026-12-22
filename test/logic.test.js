@@ -21,7 +21,7 @@ const kaufe = (s, name, ansicht, jetzt, ich = 'cedrik') => {
 
 test('Reihenfolge wie in der Tabelle: Hummus, Zahnpasta, Datteln', () => {
   const s = mit('Hummus', 'Zahnpasta', 'Datteln');
-  const r = (id) => L.reihenfolge(s.artikel[id], {});
+  const r = (id) => L.reihenfolge(L.artikelVon(s, id), {});
   assert.deepEqual(r('hummus'), ['lidl', 'rewe', 'andere']);
   assert.deepEqual(r('zahnpasta'), ['dm', 'rossmann', 'andere']);
   assert.deepEqual(r('datteln'), ['dm', 'lidl', 'rewe', 'andere']);
@@ -33,7 +33,7 @@ test('„Gibt\'s hier nicht“ wandert die Reihenfolge entlang und endet beim an
   assert.equal(r.ziel, 'rewe');
   s = L.anwenden(s, r.ops);
   assert.equal(planer(s, 'hummus'), 'rewe');
-  assert.equal(s.artikel.hummus.stammladen, 'lidl');
+  assert.equal(L.artikelVon(s, 'hummus').stammladen, 'lidl');
   s = weg(s, 'hummus', 'rewe');
   assert.equal(planer(s, 'hummus'), 'andere');
   assert.equal(L.gibtsNicht(s, 'hummus', { ansicht: 'andere', jetzt: T0 }), null);
@@ -53,7 +53,7 @@ test('bei REWE gedrückt, bevor man bei Lidl war: bleibt bei Lidl, verschwindet 
 test('Rückgängig stellt „Gibt\'s hier nicht“ genau zurück', () => {
   const s = mit('Hummus');
   const r = L.gibtsNicht(s, 'hummus', { ansicht: 'lidl', jetzt: T0 });
-  assert.deepEqual(L.anwenden(L.anwenden(s, r.ops), r.zurueck), s);
+  assert.deepEqual(L.kacheln(L.anwenden(L.anwenden(s, r.ops), r.zurueck), T0), L.kacheln(s, T0));
 });
 
 test('der Vermerk gilt drei Tage', () => {
@@ -66,13 +66,13 @@ test('Laden von Hand: dauerhaft oder nur diesmal', () => {
   let s = mit('Hummus');
   s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'dm', true, T0));
   assert.equal(planer(s, 'hummus'), 'dm');
-  assert.equal(s.artikel.hummus.stammladen, 'lidl');
+  assert.equal(L.artikelVon(s, 'hummus').stammladen, 'lidl');
   s = weg(s, 'hummus', 'dm');
   assert.equal(planer(s, 'hummus'), 'lidl');
   s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'rewe', false, T0));
   assert.equal(planer(s, 'hummus'), 'rewe');
-  assert.equal(s.artikel.hummus.stammladen, 'rewe');
-  assert.equal(L.reihenfolge(s.artikel.hummus, {}).join(), 'rewe,lidl,andere');
+  assert.equal(L.artikelVon(s, 'hummus').stammladen, 'rewe');
+  assert.equal(L.reihenfolge(L.artikelVon(s, 'hummus'), {}).join(), 'rewe,lidl,andere');
 });
 
 test('ein von Hand gewählter Laden gilt auch, wenn der Artikel dort als fehlend vermerkt war', () => {
@@ -85,7 +85,7 @@ test('Stammladen „Anderer Markt“ und „Egal wo“', () => {
   let s = mit('Hummus', 'Udon');
   s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'andere', false, T0));
   s = L.anwenden(s, L.setzeLaden(s, 'udon', 'egal', false, T0));
-  assert.deepEqual(L.reihenfolge(s.artikel.hummus, {}), ['andere']);
+  assert.deepEqual(L.reihenfolge(L.artikelVon(s, 'hummus'), {}), ['andere']);
   assert.equal(L.gibtsNicht(s, 'udon', { ansicht: 'lidl', jetzt: T0 }), null);
   for (const laden of ['lidl', 'dm', 'andere']) {
     assert.ok(L.ansicht(s, laden, T0).gruppen.some((g) => g.laden === 'egal' && g.kacheln[0].id === 'udon'), laden);
@@ -195,11 +195,11 @@ test('Lernen: nach zwei Käufen im selben anderen Laden wird gefragt', () => {
   assert.equal(L.lernfrage(s, 'hummus'), null);
   s = kaufe(s, 'Hummus', 'rewe', T0 + TAG);
   assert.equal(L.lernfrage(s, 'hummus'), 'rewe');
-  const ja = L.anwenden(s, L.lernantwort('hummus', 'rewe', true, T0 + TAG));
-  assert.equal(ja.artikel.hummus.stammladen, 'rewe');
+  const ja = L.anwenden(s, L.lernantwort(s, 'hummus', 'rewe', true, T0 + TAG));
+  assert.equal(L.artikelVon(ja, 'hummus').stammladen, 'rewe');
   assert.equal(L.lernfrage(ja, 'hummus'), null);
-  let nein = L.anwenden(s, L.lernantwort('hummus', 'rewe', false, T0 + TAG));
-  assert.equal(nein.artikel.hummus.stammladen, 'lidl');
+  let nein = L.anwenden(s, L.lernantwort(s, 'hummus', 'rewe', false, T0 + TAG));
+  assert.equal(L.artikelVon(nein, 'hummus').stammladen, 'lidl');
   nein = kaufe(nein, 'Hummus', 'rewe', T0 + 2 * TAG);
   assert.equal(L.lernfrage(nein, 'hummus'), null);
   assert.equal(L.lernfrage(kaufe(nein, 'Hummus', 'rewe', T0 + 3 * TAG), 'hummus'), 'rewe');
@@ -266,7 +266,7 @@ test('Zuletzt gekauft: neueste zuerst, jeder Artikel einmal, nicht was wieder au
 
 test('Artikel löschen, Kategorie ändern', () => {
   let s = mit('Zauberbalsam');
-  s = L.anwenden(s, L.setzeKategorie('zauberbalsam', 'Drogerie'));
+  s = L.anwenden(s, L.setzeKategorie(s, 'zauberbalsam', 'Drogerie'));
   assert.equal(kachel(s, 'zauberbalsam').kategorie, 'Drogerie');
   s = L.anwenden(s, L.loescheArtikel(s, 'zauberbalsam'));
   assert.deepEqual(s, leer());
@@ -294,4 +294,54 @@ test('Menge in der Notiz: setzen, ersetzen, wegnehmen, Text bleibt', () => {
   assert.equal(L.mitMenge('2 Paprika', 1), '1 Paprika');
   assert.equal(L.mitMenge('2 Paprika', 2), 'Paprika');
   assert.equal(L.mitMenge('500 g', 2), '2 × 500 g');
+});
+
+test('gleichzeitig: zwei „Gibt\'s hier nicht“ in verschiedenen Läden bleiben beide erhalten', () => {
+  const s = mit('Hummus');
+  const a = L.gibtsNicht(s, 'hummus', { ansicht: 'lidl', jetzt: T0 }), b = L.gibtsNicht(s, 'hummus', { ansicht: 'rewe', jetzt: T0 });
+  assert.equal(planer(L.anwenden(L.anwenden(s, a.ops), b.ops), 'hummus'), 'andere');
+});
+
+test('gleichzeitig: spätes Anlegen überschreibt den schon geänderten Artikel nicht', () => {
+  const spaet = L.eintragen(leer(), 'Zauberbalsam', { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle' });
+  let s = mit('Zauberbalsam');
+  s = L.anwenden(s, L.setzeLaden(s, 'zauberbalsam', 'dm', false, T0));
+  assert.equal(planer(L.anwenden(s, spaet.ops), 'zauberbalsam'), 'dm');
+});
+
+test('Laden wählen wirkt auch, wenn der Artikel noch nicht angekommen ist', () => {
+  const s = { ...leer(), liste: { x: { artikel: 'geheimzutat', seit: T0 } } };
+  assert.equal(planer(L.anwenden(s, L.setzeLaden(s, 'geheimzutat', 'dm', false, T0)), 'geheimzutat'), 'dm');
+});
+
+test('Artikel gehen einzeln durch: „merge“ legt an, „update“ nur an Vorhandenem', () => {
+  const s = mit('Hummus');
+  for (const op of [...L.setzeLaden(s, 'hummus', 'dm', false, T0), ...L.lernantwort(s, 'hummus', 'dm', true, T0), ...L.setzeKategorie(s, 'hummus', 'Vorrat')]) {
+    assert.equal(op.typ, op.sammlung === 'artikel' ? 'merge' : 'update');
+    if (op.typ === 'merge') assert.equal(op.daten.name, 'Hummus');
+  }
+});
+
+test('„Nur diesmal“ nachträglich: der alte Stammladen kommt zurück', () => {
+  let s = mit('Hummus');
+  const vorher = L.artikelVon(s, 'hummus').stammladen;
+  s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'dm', false, T0));
+  s = L.anwenden(s, L.schalteNurDiesmal(s, 'hummus', true, vorher, T0));
+  assert.equal(L.artikelVon(s, 'hummus').stammladen, 'lidl');
+  assert.equal(planer(s, 'hummus'), 'dm');
+  s = L.anwenden(s, L.schalteNurDiesmal(s, 'hummus', false, vorher, T0));
+  assert.equal(L.artikelVon(s, 'hummus').stammladen, 'dm');
+  assert.equal(kachel(s, 'hummus').nurDiesmal, null);
+  assert.deepEqual(L.schalteNurDiesmal(mit('Hummus'), 'hummus', true, 'lidl', T0), []);
+});
+
+test('Menge: „2x“ und Wörter mit Umlaut', () => {
+  assert.equal(L.mitMenge('2x', 3), '3');
+  assert.equal(L.mitMenge('2 Möhren', 3), '3 Möhren');
+  assert.equal(L.mitMenge('2x Möhren', 3), '3 Möhren');
+  assert.equal(L.mitMenge('500  g', 2), '2 × 500 g');
+  assert.equal(L.mitMenge('2 × 500 g', 3), '3 × 500 g');
+  assert.equal(L.mengeVon('2 Paprika'), 2);
+  assert.equal(L.mengeVon('500 g'), null);
+  assert.equal(L.mengeVon(''), null);
 });

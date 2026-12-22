@@ -47,15 +47,19 @@ export const KATALOG = Object.entries(LISTE).flatMap(([kategorie, text]) =>
   }));
 
 const nachId = new Map(KATALOG.map((a) => [normalisiere(a.name), a]));
+/** Einzahl und Mehrzahl auf einen Stamm bringen: Zahnbürste/Zahnbürsten, Taschentuch/Taschentücher. */
+const stamm = (id) => id.replace(/(en|er|n|e|s)$/, '').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+const nachStamm = new Map([...nachId].reverse().map(([id, a]) => [stamm(id), a]).filter(([s]) => s.length >= 4));
+const ausStamm = (id) => nachStamm.get(stamm(id)) || nachStamm.get(id);
 const nachLaenge = [...nachId.entries()].sort((a, b) => b[0].length - a[0].length);
 
-/** Erst der ganze Name, dann ein enthaltenes Wort. Mitten im Wort trifft nichts, damit „Preiselbeere“ kein „Eis“ wird. */
+/** Erst der ganze Name (auch Einzahl), dann ein enthaltenes Wort. Mitten im Wort trifft nichts, damit „Preiselbeere“ kein „Eis“ wird. */
 export function imKatalog(name) {
   const id = normalisiere(name);
-  let a = nachId.get(id);
+  let a = nachId.get(id) || ausStamm(id);
   if (!a && id) {
     const treffer = nachLaenge.find(([k]) => `-${id}-`.includes(`-${k}-`)) || nachLaenge.find(([k]) => k.length >= 4 && id.endsWith(k));
-    a = treffer && treffer[1];
+    a = treffer ? treffer[1] : ausStamm(id.split('-').at(-1));
   }
   return a ? { kategorie: a.kategorie, symbol: a.symbol, stammladen: a.stammladen } : { kategorie: 'Sonstiges', symbol: '', stammladen: 'lidl' };
 }

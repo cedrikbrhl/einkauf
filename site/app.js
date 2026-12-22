@@ -5,7 +5,7 @@ import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 
-const RUECKGAENGIG_MS = 5000, LANG_MS = 430;
+const RUECKGAENGIG_MS = 5000, LANG_MS = 430, RUHE_MS = 900, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
 const merke = {
   lies(k) { try { return localStorage.getItem(`einkauf-${k}`); } catch { return null; } },
@@ -20,7 +20,7 @@ const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(
 let ich = merke.lies('ich');
 let laden = merke.lies('ansicht');
 if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
-let falteOffen = false, frage = null, meldung = null, uhr = 0, blattId = null, nurDiesmal = false;
+let falteOffen = false, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false;
 
 /* ---------- Bausteine ---------- */
 function h(tag, eig = {}, ...kinder) {
@@ -46,23 +46,60 @@ function zeichen(name) {
   p.setAttribute('d', PFADE[name]); svg.append(p);
   return svg;
 }
+/** Inhalt austauschen und den Fokus (Tastatur, VoiceOver) auf demselben Knopf lassen. */
+function ersetze(el, ...teile) {
+  const f = el.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+  el.replaceChildren(...teile.filter(Boolean));
+  if (f) el.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
+}
 const bild = (a) => (a.symbol ? h('span', { class: 'bild', 'aria-hidden': 'true' }, a.symbol) : h('span', { class: 'bild buchstabe', 'aria-hidden': 'true' }, [...a.name][0].toUpperCase()));
 const ladenName = (l) => LAEDEN[l].name;
 const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : `bei ${ladenName(l)}`);
 
 /* ---------- Hauptansicht ---------- */
-let finger = false, wartet = false;
-/** Solange ein Finger drückt, bleibt die Liste stehen: Sonst ginge der Tipp verloren, wenn gerade eine Änderung ankommt. */
-document.addEventListener('pointerdown', () => { finger = true; }, true);
-for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, () => setTimeout(() => { finger = false; if (wartet) zeichne(); }, 0), true);
+// Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt
+// an der Stelle kurz eine Lücke, damit der nächste schnelle Tipp die Kachel trifft, die man gesehen hat.
+const finger = new Set(), gedrueckt = new Set();
+let wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0;
+document.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) { finger.clear(); gedrueckt.clear(); }
+  finger.add(e.pointerId);
+  gedrueckt.add(e.target.closest?.('[data-kachel]')?.dataset.kachel ?? '');
+}, true);
+function losgelassen(id) {
+  finger.delete(id);
+  if (finger.size) return;
+  gedrueckt.clear();
+  if (wartet) zeichne();
+  if (blattWartet) zeichneBlatt();
+}
+for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => setTimeout(losgelassen, KLICK_MS, e.pointerId), true);
+// Bei schnellen Tipps nacheinander meldet das iPhone keinen Klick, nur „Finger hoch“. Darum hakt bei Berührung schon das
+// Loslassen ab. Kommt der Klick doch noch, wird er verschluckt: Er könnte sonst die neue Meldung an derselben Stelle treffen.
+let letzterScroll = 0, erledigt = null;
+const nah = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 12;
+document.addEventListener('scroll', () => { letzterScroll = Date.now(); }, { capture: true, passive: true });
+document.addEventListener('click', (e) => {
+  finger.clear();
+  const doppelt = erledigt && Date.now() - erledigt.am < 500 && nah(erledigt, { x: e.clientX, y: e.clientY });
+  erledigt = null;
+  if (doppelt) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+/** Gehört dieser Klick zu einer anderen Kachel als der, die gedrückt wurde? */
+const danebengerutscht = (id) => gedrueckt.size > 0 && !gedrueckt.has(id);
 
 function zeichne() {
-  if (finger) { wartet = true; return; }
+  if (finger.size) { wartet = true; return; }
   wartet = false;
   if (!ich) return zeichneStart();
   const stand = speicher.stand(), jetzt = Date.now();
-  document.body.dataset.laden = laden;
-  zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt); zeichneLeiste(stand, jetzt); zeichneMeldungen();
+  clearTimeout(ruheUhr);
+  if (jetzt < ruheBis) ruheUhr = setTimeout(zeichne, ruheBis - jetzt);
+  else {
+    document.body.dataset.laden = laden;
+    zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
+  }
+  zeichneLeiste(stand, jetzt); zeichneMeldungen();
 }
 
 function zeichneStart() {
@@ -81,11 +118,11 @@ function zeichneStart() {
 function zeichneKopf(stand, jetzt) {
   const hier = laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
   const app = hier && LAEDEN[hier].app;
-  $('kopf').replaceChildren(h('div', { class: 'spalte' },
+  ersetze($('kopf'), h('div', { class: 'spalte' },
     h('div', { class: 'kopfzeile' },
       h('h1', { class: 'eng' }, laden === 'alle' ? 'Einkauf' : ladenName(laden)),
-      h('button', { class: 'rund', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
-    app && h('a', { class: 'haendler', href: app.link, style: `--app: var(--${hier})` }, zeichen('karte'), `${app.name} öffnen`)));
+      h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
+    app && h('a', { class: 'haendler', 'data-f': 'app', href: app.link, style: `--app: var(--${hier})` }, zeichen('karte'), `${app.name} öffnen`)));
   const farbe = getComputedStyle(document.body).getPropertyValue(laden === 'alle' ? '--grund' : `--${laden}`).trim();
   document.querySelector('meta[name="theme-color"]').content = farbe;
 }
@@ -105,25 +142,35 @@ function zeichneListe(stand, jetzt) {
   if (gruppen.length) teile.push(h('p', { class: 'hinweis' }, 'Tippen: gekauft. Lange drücken: Menge, Laden und mehr.'));
   if (letzte.length) teile.push(h('section', { class: 'zuletzt' }, h('h2', { class: 'eng' }, 'Zuletzt gekauft'),
     h('ul', { class: 'kacheln gekauft', lang: 'de' }, letzte.map((a) => h('li', { class: 'kachel' },
-      h('button', { class: 'haupt', 'aria-label': `${a.name} wieder auf die Liste`, onclick: () => trageEin(a.name) }, bild(a), h('span', { class: 'name eng' }, a.name)))))));
+      h('button', { class: 'haupt', 'data-f': `zuletzt-${a.id}`, 'aria-label': `${a.name} wieder auf die Liste`, onclick: () => trageEin(a.name) }, bild(a), h('span', { class: 'name eng' }, a.name)))))));
   $('liste').className = 'spalte';
-  $('liste').replaceChildren(...teile);
+  ersetze($('liste'), ...teile);
 }
 
 const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class: 'gruppe', 'data-laden': g.laden },
   mitTitel && h('h2', { class: 'eng' }, titel), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)));
 
 function kachel(k) {
-  const li = h('li', { class: `kachel${k.dringend ? ' dringend' : ''}` });
-  let lang = 0, warLang = false;
+  const li = h('li', { class: `kachel${k.dringend ? ' dringend' : ''}`, 'data-kachel': k.id });
+  let lang = 0, warLang = false, start = null;
   const stopp = () => clearTimeout(lang);
-  const haupt = h('button', { class: 'haupt', 'aria-label': `${k.name}${k.notiz ? `, ${k.notiz}` : ''}${k.dringend ? ', dringend' : ''}: gekauft`,
-    onpointerdown: (e) => { warLang = false; if (e.button === 0) lang = setTimeout(() => { warLang = true; zeigeBlatt(k.id); }, LANG_MS); },
-    onpointerup: stopp, onpointercancel: stopp, onpointerleave: stopp,
+  const haupt = h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${k.notiz ? `, ${k.notiz}` : ''}${k.dringend ? ', dringend' : ''}: gekauft`,
+    onpointerdown: (e) => {
+      warLang = false;
+      start = e.pointerType === 'touch' && Date.now() - letzterScroll > 150 ? { x: e.clientX, y: e.clientY } : null; // rollt die Liste noch, hält der Finger sie nur an
+      if (e.button === 0) lang = setTimeout(() => { warLang = true; zeigeBlatt(k.id); }, LANG_MS);
+    },
+    onpointerup: (e) => {
+      stopp();
+      const ort = { x: e.clientX, y: e.clientY };
+      if (start && !warLang && nah(start, ort)) { erledigt = { ...ort, am: Date.now() }; hakeAb(k, li); }
+      start = null;
+    },
+    onpointercancel: () => { stopp(); start = null; }, onpointerleave: stopp,
     oncontextmenu: (e) => { e.preventDefault(); stopp(); if (!warLang) { warLang = true; zeigeBlatt(k.id); } },
-    onclick: () => { stopp(); if (warLang) { warLang = false; return; } hakeAb(k, li); } },
+    onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(k.id)) hakeAb(k, li); } },
   bild(k), h('span', { class: 'name eng' }, k.name), k.notiz && h('span', { class: 'notiz' }, k.notiz));
-  li.append(haupt, h('button', { class: 'mehr', 'aria-label': `${k.name} bearbeiten`, onclick: () => zeigeBlatt(k.id) }, zeichen('mehr')));
+  li.append(haupt, h('button', { class: 'mehr', 'data-f': `mehr-${k.id}`, 'aria-label': `${k.name} bearbeiten`, onclick: () => zeigeBlatt(k.id) }, zeichen('mehr')));
   return li;
 }
 
@@ -132,57 +179,62 @@ function zeichneLeiste(stand, jetzt) {
   const alt = $('leiste').querySelector('.laeden')?.scrollLeft ?? 0;
   const knoepfe = ['alle', ...LADEN_IDS.filter((l) => l !== 'egal')].map((l) => {
     const zahl = l === 'alle' ? z.alle : z[l];
-    return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'aria-pressed': String(l === laden), onclick: () => wechsle(l) },
+    return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), onclick: () => wechsle(l) },
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
-  $('leiste').replaceChildren(
-    h('div', { class: 'spalte' }, h('button', { class: 'brauche', onclick: zeigeEingabe }, 'Ich brauche …', h('span', { class: 'plus' }, zeichen('plus')))),
+  ersetze($('leiste'),
+    h('div', { class: 'spalte' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: zeigeEingabe }, 'Ich brauche …', h('span', { class: 'plus' }, zeichen('plus')))),
     h('div', { class: 'laeden' }, knoepfe));
   $('leiste').querySelector('.laeden').scrollLeft = alt;
 }
 
 function wechsle(l) {
-  laden = l; falteOffen = false; merke.setze('ansicht', l);
+  ruheBis = 0; laden = l; falteOffen = false; merke.setze('ansicht', l);
   zeichne(); window.scrollTo(0, 0);
   $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /* ---------- Meldungen ---------- */
 function melde(text, knopf, tat) {
+  // Rücknehmbares stapelt sich: Nach „Rückgängig“ erscheint der Schritt davor. Ein bloßer Hinweis beendet den Stapel.
+  meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat }] : [{ text }];
+  zeigeMeldungen();
+}
+function zeigeMeldungen() {
   clearTimeout(uhr);
-  meldung = { text, knopf, tat };
-  uhr = setTimeout(() => { meldung = null; zeichneMeldungen(); }, RUECKGAENGIG_MS);
+  if (meldungen.length) uhr = setTimeout(() => { meldungen = []; zeichneMeldungen(); }, RUECKGAENGIG_MS);
   zeichneMeldungen();
 }
 function zeichneMeldungen() {
   const teile = [];
   if (frage) {
-    const a = speicher.stand().artikel[frage.id];
-    if (!a) frage = null;
-    else {
-      const antwort = (ja) => () => { const f = frage; frage = null; speicher.schreibe(L.lernantwort(f.id, f.laden, ja, Date.now())); };
-      teile.push(h('div', { class: 'meldung' }, h('p', {}, `${a.name} künftig gleich ${beiLaden(frage.laden)}?`),
-        h('button', { onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', onclick: antwort(true) }, 'Ja')));
-    }
+    const f = frage;
+    const antwort = (ja) => () => { frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(speicher.stand(), f.id, f.laden, ja, Date.now())); };
+    teile.push(h('div', { class: 'meldung' }, h('p', {}, `${L.artikelVon(speicher.stand(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
+      h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
-  if (meldung) teile.push(h('div', { class: 'meldung' }, h('p', {}, meldung.text),
-    meldung.knopf && h('button', { onclick: () => { const t = meldung.tat; clearTimeout(uhr); meldung = null; t(); zeichneMeldungen(); } }, meldung.knopf)));
-  $('meldungen').replaceChildren(...teile);
+  const m = meldungen.at(-1);
+  if (m) teile.push(h('div', { class: 'meldung' }, h('p', {}, m.text),
+    m.knopf && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); } }, m.knopf)));
+  // Taucht eine Meldung unter einem schnellen Finger auf, gilt der Tipp noch der Kachel darunter.
+  if (teile.length && !$('meldungen').childElementCount) {
+    $('meldungen').classList.add('frisch');
+    setTimeout(() => $('meldungen').classList.remove('frisch'), 500);
+  }
+  ersetze($('meldungen'), ...teile);
 }
 
 /* ---------- Handlungen ---------- */
 function hakeAb(k, li) {
   if (li.classList.contains('weg')) return;
+  const r = L.abhaken(speicher.stand(), k.id, { ansicht: laden, jetzt: Date.now(), ich });
+  if (!r) return zeichne();
   li.classList.add('weg');
-  const wo = laden;
-  setTimeout(() => {
-    const r = L.abhaken(speicher.stand(), k.id, { ansicht: wo, jetzt: Date.now(), ich });
-    if (!r) return zeichne();
-    speicher.schreibe(r.ops);
-    const neu = L.lernfrage(speicher.stand(), k.id);
-    if (neu) frage = { id: k.id, laden: neu };
-    melde(`${k.name} gekauft`, 'Rückgängig', () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); });
-  }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 130);
+  ruheBis = Date.now() + RUHE_MS;
+  speicher.schreibe(r.ops);
+  const neu = L.lernfrage(speicher.stand(), k.id);
+  if (neu) frage = { id: k.id, laden: neu };
+  melde(`${k.name} gekauft`, 'Rückgängig', () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); });
 }
 
 function trageEin(name) {
@@ -224,6 +276,7 @@ function zeigeEingabe() {
 /* ---------- Artikelblatt ---------- */
 function zeigeBlatt(id) {
   blattId = id;
+  blattVorher = L.artikelVon(speicher.stand(), id).stammladen;
   nurDiesmal = !!L.kacheln(speicher.stand(), Date.now()).find((k) => k.id === id)?.nurDiesmal;
   zeichneBlatt();
   if (blattId && !$('blatt').open) $('blatt').showModal();
@@ -231,50 +284,63 @@ function zeigeBlatt(id) {
 const schliesseBlatt = () => $('blatt').close();
 
 function zeichneBlatt() {
+  blattWartet = false;
   const stand = speicher.stand(), jetzt = Date.now(), id = blattId;
   const k = L.kacheln(stand, jetzt).find((x) => x.id === id);
   if (!k) { if ($('blatt').open) schliesseBlatt(); blattId = null; return; }
-  const schreibe = (ops) => { speicher.schreibe(ops); zeichneBlatt(); };
+  /** Eine getippte Notiz geht nie verloren, egal welcher Knopf als Nächstes kommt. */
+  const schreibe = (aendere) => { sichere(); speicher.schreibe(aendere(speicher.stand())); zeichneBlatt(); };
   const nichts = L.gibtsNicht(stand, id, { ansicht: laden, jetzt });
   const hier = laden === 'alle' ? k.laden : laden;
   const gewaehlt = k.nurDiesmal || k.stammladen;
   const notiz = h('input', { id: 'notiz', class: 'text', type: 'text', value: k.notiz, placeholder: 'Menge, Sorte …', autocomplete: 'off', enterkeyhint: 'done', maxlength: 80 });
-  const sichere = () => { if (notiz.value.trim() !== k.notiz) speicher.schreibe(L.bearbeite(speicher.stand(), id, { notiz: notiz.value.trim() })); };
-  notiz.addEventListener('change', () => { sichere(); zeichneBlatt(); });
+  let gesichert = k.notiz;
+  const sichere = () => {
+    const text = notiz.value.trim();
+    if (text === gesichert) return;
+    gesichert = text; blattRuht = true;
+    speicher.schreibe(L.bearbeite(speicher.stand(), id, { notiz: text }));
+    blattRuht = false;
+  };
+  blattSichere = sichere;
+  // Hier nicht neu zeichnen: Der Tipp, der das Feld verlässt, soll seinen Knopf noch treffen.
+  notiz.addEventListener('change', sichere);
   notiz.addEventListener('keydown', (e) => { if (e.key === 'Enter') { sichere(); schliesseBlatt(); } });
   let loeschenSicher = false;
   $('blatt').replaceChildren(
     h('div', { class: 'blattkopf' }, bild(k), h('h2', { class: 'eng', tabindex: -1, autofocus: true }, k.name), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    nichts && h('button', { class: 'fehlt', 'data-laden': hier, onclick: () => {
-      speicher.schreibe(nichts.ops); schliesseBlatt();
+    nichts && h('button', { class: 'fehlt', 'data-laden': hier, 'data-f': 'fehlt', onclick: () => {
+      sichere(); speicher.schreibe(nichts.ops); schliesseBlatt();
       melde(nichts.ziel === k.laden ? `${k.name} bleibt ${beiLaden(nichts.ziel)}` : `${k.name} steht jetzt ${beiLaden(nichts.ziel)}`, 'Rückgängig', () => speicher.schreibe(nichts.zurueck));
     } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
     h('div', { class: 'feld' }, h('label', { for: 'notiz' }, 'Menge und Notiz'), notiz,
-      h('div', { class: 'wahl notizzeile' }, [1, 2, 3].map((n) => h('button', { class: 'chip zahl', 'aria-pressed': String(new RegExp(`^${n}( |$)`).test(k.notiz)), onclick: () => schreibe(L.bearbeite(stand, id, { notiz: L.mitMenge(notiz.value, n) })) }, String(n))),
-        h('button', { class: 'chip gelb', 'aria-pressed': String(k.dringend), onclick: () => schreibe(L.bearbeite(stand, id, { dringend: !k.dringend })) }, 'Dringend'))),
+      h('div', { class: 'wahl notizzeile' }, [1, 2, 3].map((n) => h('button', { class: 'chip zahl', 'data-f': `menge-${n}`, 'aria-pressed': String(L.mengeVon(k.notiz) === n), onclick: () => { notiz.value = L.mitMenge(notiz.value, n); schreibe(() => []); } }, String(n))),
+        h('button', { class: 'chip gelb', 'data-f': 'dringend', 'aria-pressed': String(k.dringend), onclick: () => schreibe((s) => L.bearbeite(s, id, { dringend: !k.dringend })) }, 'Dringend'))),
     h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Laden'),
-      h('div', { class: 'wahl' }, LADEN_IDS.map((l) => h('button', { class: 'chip', 'data-laden': l, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe(L.setzeLaden(stand, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
-      h('label', { class: 'schalter' }, 'Nur diesmal', h('input', { type: 'checkbox', checked: nurDiesmal, onchange: (e) => {
+      h('div', { class: 'wahl' }, LADEN_IDS.map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
+      h('label', { class: 'schalter' }, 'Nur diesmal', h('input', { type: 'checkbox', 'data-f': 'nurdiesmal', checked: nurDiesmal, onchange: (e) => {
         nurDiesmal = e.currentTarget.checked;
-        if (!nurDiesmal && k.nurDiesmal) schreibe(L.setzeLaden(stand, id, k.stammladen, false, Date.now()));
+        schreibe((s) => L.schalteNurDiesmal(s, id, nurDiesmal, blattVorher, Date.now()));
       } })),
       k.laden !== gewaehlt && h('p', { class: 'klein' }, `Steht gerade ${beiLaden(k.laden)}, weil es ${beiLaden(gewaehlt)} nicht da war.`)),
     h('div', { class: 'feld' }, h('label', { for: 'kategorie' }, 'Kategorie'),
-      h('select', { id: 'kategorie', onchange: (e) => schreibe(L.setzeKategorie(id, e.currentTarget.value)) }, KATEGORIEN.map((c) => h('option', { value: c, selected: c === k.kategorie }, c)))),
+      h('select', { id: 'kategorie', 'data-f': 'kategorie', onchange: (e) => { const c = e.currentTarget.value; schreibe((s) => L.setzeKategorie(s, id, c)); } }, KATEGORIEN.map((c) => h('option', { value: c, selected: c === k.kategorie }, c)))),
     h('div', { class: 'unten' },
       h('button', { onclick: () => {
+        sichere();
         const vorher = speicher.stand(), weg = k.eintragIds.map((e) => ({ typ: 'set', sammlung: 'liste', id: e, daten: vorher.liste[e] }));
         speicher.schreibe(L.vonDerListe(vorher, id)); melde(`${k.name} von der Liste genommen`, 'Rückgängig', () => speicher.schreibe(weg));
       } }, 'Von der Liste nehmen'),
       h('button', { class: 'loeschen', onclick: (e) => {
         if (!loeschenSicher) { loeschenSicher = true; e.currentTarget.textContent = 'Wirklich löschen? Laden und Kategorie gehen verloren'; return; }
+        if (frage?.id === id) frage = null;
         speicher.schreibe(L.loescheArtikel(speicher.stand(), id));
       } }, 'Artikel löschen')));
 }
 
 /* ---------- Einstellungen ---------- */
 function zeigeEinstellungen() {
-  blattId = null;
+  blattId = null; blattSichere = null;
   const male = () => $('blatt').replaceChildren(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { class: 'eng', tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Wer bist du?'),
@@ -288,9 +354,13 @@ function zeigeEinstellungen() {
 
 /* ---------- Start ---------- */
 for (const id of ['blatt', 'eingabe']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) { const r = $(id).getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) $(id).close(); } });
-$('blatt').addEventListener('close', () => { blattId = null; });
-speicher.beiAenderung(() => { zeichne(); if (blattId && !$('blatt').contains(document.activeElement?.closest('#notiz'))) zeichneBlatt(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichne(); });
+$('blatt').addEventListener('close', () => { blattSichere?.(); blattSichere = null; blattId = null; });
+speicher.beiAenderung(() => {
+  zeichne();
+  if (!blattId || blattRuht || document.activeElement?.id === 'notiz') return;
+  if (finger.size) blattWartet = true; else zeichneBlatt();
+});
+document.addEventListener('visibilitychange', () => { finger.clear(); if (!document.hidden) zeichne(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', zeichne);
 setInterval(() => { if (!document.hidden && ich) zeichne(); }, 60e3);
 zeichne();
