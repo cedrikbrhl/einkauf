@@ -1,6 +1,7 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { LAEDEN, LADEN_IDS } from './laeden.js';
 import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
+import { bildAdresse, istBild } from './bilder.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
@@ -70,9 +71,11 @@ function ersetze(el, ...teile) {
   el.replaceChildren(...teile.filter(Boolean));
   if (f) el.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
 }
-const bild = (a) => (a.symbol ? h('span', { class: 'bild', 'aria-hidden': 'true' }, a.symbol) : h('span', { class: 'bild buchstabe', 'aria-hidden': 'true' }, [...a.name][0].toUpperCase()));
-/** Lange Wörter an der richtigen Stelle trennen: „Toiletten-papier“ statt „Toilettenpa-pier“. Nur für die Anzeige. */
-const trenne = (name) => name.replace(/(?<=\p{L}{3})(?=(papier|kartoffeln|zwiebeln|drink|adapter)$)/u, '\u00AD');
+/** Emoji als Text oder ein eigenes Bild. Kennt diese Version ein Bild noch nicht, bleibt der Anfangsbuchstabe. */
+const symbolTeil = (symbol) => { const adresse = bildAdresse(symbol); return adresse ? h('img', { src: adresse, alt: '', draggable: 'false' }) : istBild(symbol) ? '' : symbol; };
+const bild = (a) => (symbolTeil(a.symbol || '') ? h('span', { class: 'bild', 'aria-hidden': 'true' }, symbolTeil(a.symbol)) : h('span', { class: 'bild buchstabe', 'aria-hidden': 'true' }, [...a.name][0].toUpperCase()));
+/** Lange Wörter an der richtigen Stelle trennen: „Toiletten-papier“ statt „Toilettenpa-pier“. Nur für die Anzeige, und nur wenn der erste Teil in eine Zeile passt. */
+const trenne = (name) => name.replace(/(?<=(?:^|[\s-])\p{L}{3,9})(?=(papier|kartoffeln|zwiebeln|drink|adapter|melone|beeren|tomaten|erbsen|bohnen|schnetzel|soße|gurken|pulver|schoten|brühe|zucker|sellerie|seitlinge|creme|entferner|tücher|klingen|spülung|kümmel|stäbchen|raspeln|blumenöl|blumenkerne|dicksaft|platten)$)/u, '\u00AD');
 const imPlatz = (a) => h('span', { class: 'platz' }, bild(a));
 const nameVon = (name) => { const t = trenne(name); return h('span', { class: t === name ? 'name' : 'name getrennt' }, t); };
 const zuhause = () => listeId === L.ZUHAUSE;
@@ -351,7 +354,7 @@ function vorratKachel(a, schluessel, tippen, drauf = false, art = '') {
   const li = h('li', { class: art || `kachel${drauf ? ' drauf' : ''}`, 'data-kachel': schluessel, 'data-laden': drauf && zuhause() && a.laden });
   li.append(h('button', { class: 'haupt', 'data-f': schluessel, 'aria-pressed': String(drauf), 'aria-label': `${a.name}${a.notiz ? `, ${a.notiz}` : ''} auf die Liste`,
     ...tippbar(schluessel, () => { if (li.classList.contains('weg')) return; anker = li.closest('[data-anker]').dataset.anker; tippen(li); }, () => zeigeBlatt(a.id)) },
-  art ? bild(a) : imPlatz(a), h('span', { class: 'name' }, a.name), a.notiz && h('span', { class: 'notiz' }, a.notiz), a.wo && h('span', { class: 'notiz' }, a.wo), art && zeichen('plus')));
+  art ? bild(a) : imPlatz(a), art ? h('span', { class: 'name' }, a.name) : nameVon(a.name), a.notiz && h('span', { class: 'notiz' }, a.notiz), a.wo && h('span', { class: 'notiz' }, a.wo), art && zeichen('plus')));
   return li;
 }
 
@@ -657,7 +660,7 @@ function zeigeBenennen() {
   };
   const waehle = (s) => { symbol = s; male(); };
   const auswahl = new Set([a.symbol, imKatalog(a.name).symbol, ...(SYMBOLE[a.kategorie] || []), ...Object.values(SYMBOLE).flat()].filter(Boolean));
-  raster.append(...['', ...auswahl].map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': s || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, s || 'Aa')));
+  raster.append(...['', ...auswahl].map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': s.replace('bild:', '') || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, symbolTeil(s) || 'Aa')));
   name.addEventListener('input', male);
   eigenes.addEventListener('input', () => { const e = emojiAus(eigenes.value); if (e) waehle(e); });
   blattSichere = () => {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BILDER, bildAdresse, istBild } from '../site/bilder.js';
 import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
 import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
@@ -93,7 +94,21 @@ test('Symbole: aus der Eingabe kommt genau ein Emoji', () => {
   assert.equal(emojiAus('👨‍👩‍👧 x'), '👨‍👩‍👧');
   assert.equal(emojiAus('🇯🇵'), '🇯🇵');
   assert.equal(emojiAus('abc 12'), '');
-  for (const [k, s] of Object.entries(SYMBOLE)) for (const e of s) assert.equal(emojiAus(e), e, `${k} ${e}`);
+  for (const [k, s] of Object.entries(SYMBOLE)) for (const e of s) if (!istBild(e)) assert.equal(emojiAus(e), e, `${k} ${e}`);
+});
+
+test('eigene Bilder: jedes genannte gibt es, jedes gezeichnete wird gebraucht', () => {
+  const genannt = new Set(KATALOG.map((a) => a.symbol).filter(istBild));
+  assert.deepEqual([...genannt].sort(), [...BILDER].sort());
+  for (const b of BILDER) assert.match(bildAdresse(b), /^data:image\/svg/);
+  assert.equal(bildAdresse('bild:gibtsnicht'), null); assert.equal(bildAdresse('🍎'), null); assert.equal(bildAdresse('bild:constructor'), null);
+  assert.equal(imKatalog('Frühlingszwiebel').symbol, 'bild:fruehlingszwiebel');
+  assert.equal(imKatalog('Zwiebel').symbol, '🧅');
+});
+
+test('häufig Vermisstes ist da', () => {
+  for (const n of ['Sriracha', 'Currypaste', 'Reispapier', 'Kimchi', 'Gochujang', 'Mirin', 'Sambal Oelek', 'Panko', 'Falafel', 'Kokosöl', 'Apfelmus', 'Radieschen', 'Oregano', 'Kala Namak', 'Kondome', 'Abschminktücher']) assert.equal(katalogArtikel(n)?.name, n);
+  assert.equal(imKatalog('Kondome').stammladen, 'dm');
 });
 
 test('Voreinstellung: Grundbedarf bei Lidl, Besonderes bei REWE, Datteln und Hefeflocken bei dm', () => {

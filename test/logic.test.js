@@ -466,7 +466,7 @@ test('Umbenennen: derselbe Artikel bekommt nur eine andere Aufschrift und wird w
 test('Umbenennen: ein Artikel der Liste bleibt daneben bestehen', () => {
   const [s, id] = benenne(mit('Hummus'), 'hummus', 'Lieblingsdip');
   assert.equal(id, 'lieblingsdip');
-  assert.deepEqual([kachel(s, id).symbol, kachel(s, id).kategorie], ['🥣', 'Kühlregal']);
+  assert.deepEqual([kachel(s, id).symbol, kachel(s, id).kategorie], ['bild:hummus', 'Kühlregal']);
   assert.equal(L.artikelVon(s, 'hummus').name, 'Hummus');
   assert.ok(L.artikelIn(s, 'Kühlregal').some((a) => a.id === 'hummus'));
 });

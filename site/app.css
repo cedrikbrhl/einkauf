@@ -94,6 +94,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
   background: var(--tat) var(--haken) center / 32px no-repeat; }
 @keyframes haken { 0% { transform: scale(.4); opacity: 0; } 50%, 66% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
 .bild.buchstabe { font-weight: 500; }
+:is(.bild, .symbole button) > img { display: block; width: 1.18em; height: 1.18em; margin: -.015em auto; pointer-events: none; }
 /* Das Bild bekommt, was der Text übrig lässt: Bei viel Text wird es kleiner, nie die Kachel größer. */
 .kachel .platz { flex: 1 1 0; min-height: 0; max-height: 47px; width: 100%; display: grid; place-items: center; container-type: size; }
 .kachel .bild { font-size: min(40px, 85cqh); line-height: 1.15; } .kachel .bild.buchstabe { display: grid; place-items: center; width: min(42px, 90cqh); height: min(42px, 90cqh); border-radius: calc(min(13px, 28cqh) * var(--mal)); background: var(--voll); color: var(--auf); font-size: min(24px, 52cqh); font-weight: 700; }
