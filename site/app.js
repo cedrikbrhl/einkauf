@@ -32,7 +32,7 @@ let laden = merke.lies('ansicht');
 if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
 let listeId = merke.lies('liste') || L.ZUHAUSE;
 /** Farbtöne für weitere Listen, der Reihe nach. */
-const TOENE = [256, 145, 85, 305, 200, 24, 175, 340];
+const TOENE = [160, 256, 85, 305, 200, 24, 125, 340]; // der erste gehört „Zuhause“ und ist derselbe wie bei data-laden="alle"
 let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false, blattOhne = false, alleLetzten = false;
 const LETZTE = 12, NEUANFANG_MS = 4 * 3600e3;
 
@@ -301,7 +301,7 @@ function kachel(k) {
 
 /** Kachel außerhalb der Liste: Tippen setzt den Artikel drauf (oder nimmt ihn wieder herunter). */
 function vorratKachel(a, schluessel, tippen, drauf = false, art = '') {
-  const li = h('li', { class: art || `kachel${drauf ? ' drauf' : ''}`, 'data-kachel': schluessel });
+  const li = h('li', { class: art || `kachel${drauf ? ' drauf' : ''}`, 'data-kachel': schluessel, 'data-laden': drauf && zuhause() && a.laden });
   li.append(h('button', { class: 'haupt', 'data-f': schluessel, 'aria-pressed': String(drauf), 'aria-label': `${a.name}${a.notiz ? `, ${a.notiz}` : ''} auf die Liste`,
     ...tippbar(schluessel, () => { if (li.classList.contains('weg')) return; anker = li.closest('[data-anker]').dataset.anker; tippen(li); }, () => zeigeBlatt(a.id)) },
   bild(a), h('span', { class: 'name' }, a.name), a.notiz && h('span', { class: 'notiz' }, a.notiz), a.wo && h('span', { class: 'notiz' }, a.wo), art && zeichen('plus')));
@@ -311,9 +311,9 @@ function vorratKachel(a, schluessel, tippen, drauf = false, art = '') {
 /** Offene Kategorien beim Stöbern. Auf Urlaubs- und Baumarktlisten steht das Besondere oben. */
 const offen = new Set(), BESONDERES = ['Reise', 'Baumarkt', 'Elektronik'];
 function stoebern(stand) {
-  const drauf = new Set(Object.values(stand.liste).map((e) => e.artikel));
+  const drauf = new Set(Object.values(stand.liste).map((e) => e.artikel)), laeden = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k.laden]));
   const inhalt = (kategorie) => h('ul', { class: 'kacheln vorrat', lang: 'de' }, L.artikelIn(stand, kategorie).map((a) =>
-    vorratKachel({ ...a, wo: zuhause() && ladenName(a.stammladen) }, `k-${a.id}`, () => (drauf.has(a.id) ? nimmHerunter(a.id, a.name) : trageEin(a.name)), drauf.has(a.id))));
+    vorratKachel({ ...a, laden: laeden.get(a.id), wo: zuhause() && ladenName(laeden.get(a.id) || a.stammladen) }, `k-${a.id}`, () => (drauf.has(a.id) ? nimmHerunter(a.id, a.name) : trageEin(a.name)), drauf.has(a.id))));
   return h('section', { class: 'stoebern' }, h('h2', {}, 'Alle Artikel'),
     (zuhause() ? KATEGORIEN.filter((c) => c !== 'Reise') : [...BESONDERES, ...KATEGORIEN.filter((c) => !BESONDERES.includes(c))]).map((c) => {
       const el = h('details', { class: 'falte', 'data-anker': `kat-${c}`, open: offen.has(c), ontoggle: () => {
