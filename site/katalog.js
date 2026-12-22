@@ -26,7 +26,7 @@ const LISTE = {
     bild:aufschnitt Aufschnitt; bild:salami Salami; bild:patty Burger Patties|Veggie Burger; bild:hack Veganes Hack; bild:seitan Seitan@rewe; bild:schnitzel Schnitzel; 🥩 Filet;
     bild:gnocchi Gnocchi; bild:frischepasta Frische Pasta; bild:tortellini Tortellini; bild:blaetterteig Blätterteig; bild:pizzateig Pizzateig; bild:flammkuchenteig Flammkuchenteig@rewe;
     bild:sojasahne Sojasahne; bild:hafersahne Hafersahne; bild:kochcreme Kochcreme@rewe; bild:sahne Sahne; 🥚 Eier|Ei`,
-  Vorrat: `bild:nudeln Nudeln; bild:spaghetti Spaghetti; bild:penne Penne; bild:lasagneplatten Lasagneplatten; 🍜 Udon@rewe, Ramen@rewe; bild:reisnudeln Reisnudeln@rewe; bild:mienudeln Mie-Nudeln@rewe;
+  Vorrat: `bild:nudeln Nudeln; bild:spaghetti Spaghetti; bild:penne Penne; bild:lasagneplatten Lasagneplatten; bild:udon Udon@rewe; 🍜 Ramen@rewe; bild:reisnudeln Reisnudeln@rewe; bild:mienudeln Mie-Nudeln@rewe;
     bild:glasnudeln Glasnudeln@rewe; 🍚 Reis; bild:basmati Basmatireis; bild:risottoreis Risottoreis@rewe; bild:couscous Couscous; bild:bulgur Bulgur; bild:quinoa Quinoa; bild:hirse Hirse@rewe;
     bild:polenta Polenta@rewe; bild:reispapier Reispapier@rewe; bild:haferflocken Haferflocken; bild:muesli Müsli; bild:granola Granola; bild:cornflakes Cornflakes; bild:griess Grieß;
     bild:kichererbsen Kichererbsen; bild:linsen Linsen; bild:rotelinsen Rote Linsen; 🫘 Kidneybohnen; bild:schwarzebohnen Schwarze Bohnen@rewe; bild:weissebohnen Weiße Bohnen@rewe;
@@ -50,7 +50,7 @@ const LISTE = {
     bild:tkspinat TK-Spinat|Tiefkühlspinat; bild:tkbeeren TK-Beeren|Tiefkühlbeeren; 🧊 Eiswürfel; 🥟 Gyoza@rewe; bild:fruehlingsrollen Frühlingsrollen@rewe`,
   Getränke: `bild:kaffeepackung Kaffee; bild:kaffeepads Kaffeepads; bild:espresso Espresso; bild:kaffeebohnen Kaffeebohnen; bild:teebeutel Tee; bild:kraeutertee Kräutertee; 🍵 Grüntee;
     bild:wasser Wasser|Mineralwasser|Sprudel; 🧃 Saft; bild:orangensaft Orangensaft; bild:apfelsaft Apfelsaft; bild:apfelschorle Apfelschorle; bild:cola Cola; bild:limonade Limonade;
-    bild:eistee Eistee; bild:spezi Spezi; bild:smoothie Smoothie; 🧉 Mate|Club Mate; 🍺 Bier; bild:bierflasche Alkoholfreies Bier; bild:radler Radler; 🍷 Wein, Rotwein; bild:weisswein Weißwein;
+    bild:eistee Eistee; bild:spezi Spezi; bild:smoothie Smoothie; 🧉 Mate|Club Mate; 🍺 Bier; bild:bierflasche Alkoholfreies Bier; bild:radler Radler; bild:wein Wein; bild:rotwein Rotwein; bild:weisswein Weißwein;
     bild:wein00 Alkoholfreier Wein@rewe; 🍾 Sekt; bild:rum Rum@rewe; bild:gin Gin@rewe`,
   Drogerie: `bild:zahnpasta Zahnpasta; 🪥 Zahnbürsten; bild:zahnseide Zahnseide; bild:mundspuelung Mundspülung; bild:zahngel Elmex Gelee; bild:interdental Interdentalbürsten; bild:shampoo Shampoo;
     bild:duschgel Duschgel; bild:spuelung Spülung; 🧴 Bodylotion; bild:handcreme Handcreme; bild:gesichtscreme Gesichtscreme; bild:sonnencreme Sonnencreme; bild:cremedose Creme;
@@ -198,7 +198,7 @@ export const LISTENSYMBOLE = [...new Set(['🏠', ...LISTENZEICHEN.map(([, z]) =
 export const listenZeichen = (name) => LISTENZEICHEN.find(([muster]) => muster.test(name))?.[1] || '';
 
 /** Symbole zur Auswahl, nach Kategorie: die der Artikelliste und ein paar, die dort fehlen. */
-const WEITERE = { 'Obst und Gemüse': '🥗', Brot: '🧇 🥞 🧁 🍩', Kühlregal: '🐟 🦐 🍗 🥓 🍣 🥟', Vorrat: '🥘 🍲 🍛 🍮 🍭 🥫 🫙', Tiefkühl: '🍧', Getränke: '🍹 🍸 🍾 🧋', Drogerie: '🍼 👶 🧷 💈', Haushalt: '🪣 🧤 🐱 🐶 🐟', Baumarkt: '🔧 🪚 🪜 🧰', Elektronik: '💻 📺 ⏰', Reise: '✈️ 🚗 🏕️', Sonstiges: '🧸 🎈 🎉 🎂 🪑 🛏️ 🖼️ 👗 👟 ⚽ ✉️ 🛒 ❤️ ⭐' };
+const WEITERE = { 'Obst und Gemüse': '🥗', Brot: '🧇 🥞 🧁 🍩', Kühlregal: '🐟 🦐 🍗 🥓 🍣 🥟', Vorrat: '🥘 🍲 🍛 🍮 🍭 🥫 🫙', Tiefkühl: '🍧', Getränke: '🍷 🍹 🍸 🍾 🧋', Drogerie: '🍼 👶 🧷 💈', Haushalt: '🪣 🧤 🐱 🐶 🐟', Baumarkt: '🔧 🪚 🪜 🧰', Elektronik: '💻 📺 ⏰', Reise: '✈️ 🚗 🏕️', Sonstiges: '🧸 🎈 🎉 🎂 🪑 🛏️ 🖼️ 👗 👟 ⚽ ✉️ 🛒 ❤️ ⭐' };
 export const SYMBOLE = Object.fromEntries(KATEGORIEN.map((k) => [k, [...new Set([...KATALOG.filter((a) => a.kategorie === k).map((a) => a.symbol), ...WEITERE[k].split(' ')])]]));
 const NAMEN = new Map(KATALOG.toReversed().map((a) => [a.symbol, a.name]));
 /** Wie ein eigenes Bild heißt, für die Vorlesefunktion. Emojis kennt das Gerät selbst. */
