@@ -1,0 +1,279 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../site/logic.js';
+
+const MIN = 60e3, TAG = 864e5, T0 = Date.UTC(2026, 11, 22, 10);
+const leer = () => ({ artikel: {}, liste: {}, kaeufe: {} });
+let n = 0;
+const neueId = () => `e${String(++n).padStart(4, '0')}`;
+const rein = (stand, name, extra = {}) => {
+  const r = L.eintragen(stand, name, { jetzt: T0, ich: 'cedrik', neueId, ...extra });
+  return L.anwenden(stand, r.ops);
+};
+const mit = (...namen) => namen.reduce((s, x) => rein(s, x), leer());
+const kachel = (s, id, jetzt = T0) => L.kacheln(s, jetzt).find((k) => k.id === id);
+const planer = (s, id, jetzt = T0) => kachel(s, id, jetzt)?.laden;
+const weg = (s, id, ansicht, jetzt = T0) => { const r = L.gibtsNicht(s, id, { ansicht, jetzt }); return r ? L.anwenden(s, r.ops) : null; };
+const kaufe = (s, name, ansicht, jetzt, ich = 'cedrik') => {
+  const mitEintrag = rein(s, name, { jetzt });
+  return L.anwenden(mitEintrag, L.abhaken(mitEintrag, L.kacheln(mitEintrag, jetzt).find((k) => k.name === name).id, { ansicht, jetzt, ich }).ops);
+};
+
+test('Reihenfolge wie in der Tabelle: Hummus, Zahnpasta, Datteln', () => {
+  const s = mit('Hummus', 'Zahnpasta', 'Datteln');
+  const r = (id) => L.reihenfolge(s.artikel[id], {});
+  assert.deepEqual(r('hummus'), ['lidl', 'rewe', 'andere']);
+  assert.deepEqual(r('zahnpasta'), ['dm', 'rossmann', 'andere']);
+  assert.deepEqual(r('datteln'), ['dm', 'lidl', 'rewe', 'andere']);
+});
+
+test('„Gibt\'s hier nicht“ wandert die Reihenfolge entlang und endet beim anderen Markt', () => {
+  let s = mit('Hummus');
+  const r = L.gibtsNicht(s, 'hummus', { ansicht: 'lidl', jetzt: T0 });
+  assert.equal(r.ziel, 'rewe');
+  s = L.anwenden(s, r.ops);
+  assert.equal(planer(s, 'hummus'), 'rewe');
+  assert.equal(s.artikel.hummus.stammladen, 'lidl');
+  s = weg(s, 'hummus', 'rewe');
+  assert.equal(planer(s, 'hummus'), 'andere');
+  assert.equal(L.gibtsNicht(s, 'hummus', { ansicht: 'andere', jetzt: T0 }), null);
+  assert.equal(L.gibtsNicht(s, 'hummus', { ansicht: 'alle', jetzt: T0 }), null);
+});
+
+test('„Gibt\'s hier nicht“ in der Gesamtansicht meint den geplanten Laden', () => {
+  assert.equal(planer(weg(mit('Hummus'), 'hummus', 'alle'), 'hummus'), 'rewe');
+});
+
+test('bei REWE gedrückt, bevor man bei Lidl war: bleibt bei Lidl, verschwindet bei REWE', () => {
+  const s = weg(mit('Hummus'), 'hummus', 'rewe');
+  assert.equal(planer(s, 'hummus'), 'lidl');
+  assert.deepEqual(L.ansicht(s, 'rewe', T0).vielleicht, []);
+});
+
+test('Rückgängig stellt „Gibt\'s hier nicht“ genau zurück', () => {
+  const s = mit('Hummus');
+  const r = L.gibtsNicht(s, 'hummus', { ansicht: 'lidl', jetzt: T0 });
+  assert.deepEqual(L.anwenden(L.anwenden(s, r.ops), r.zurueck), s);
+});
+
+test('der Vermerk gilt drei Tage', () => {
+  const s = weg(mit('Hummus'), 'hummus', 'lidl');
+  assert.equal(planer(s, 'hummus', T0 + 3 * TAG - 1), 'rewe');
+  assert.equal(planer(s, 'hummus', T0 + 3 * TAG), 'lidl');
+});
+
+test('Laden von Hand: dauerhaft oder nur diesmal', () => {
+  let s = mit('Hummus');
+  s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'dm', true, T0));
+  assert.equal(planer(s, 'hummus'), 'dm');
+  assert.equal(s.artikel.hummus.stammladen, 'lidl');
+  s = weg(s, 'hummus', 'dm');
+  assert.equal(planer(s, 'hummus'), 'lidl');
+  s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'rewe', false, T0));
+  assert.equal(planer(s, 'hummus'), 'rewe');
+  assert.equal(s.artikel.hummus.stammladen, 'rewe');
+  assert.equal(L.reihenfolge(s.artikel.hummus, {}).join(), 'rewe,lidl,andere');
+});
+
+test('ein von Hand gewählter Laden gilt auch, wenn der Artikel dort als fehlend vermerkt war', () => {
+  let s = weg(mit('Hummus'), 'hummus', 'lidl');
+  s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'lidl', false, T0 + 1));
+  assert.equal(planer(s, 'hummus'), 'lidl');
+});
+
+test('Stammladen „Anderer Markt“ und „Egal wo“', () => {
+  let s = mit('Hummus', 'Udon');
+  s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'andere', false, T0));
+  s = L.anwenden(s, L.setzeLaden(s, 'udon', 'egal', false, T0));
+  assert.deepEqual(L.reihenfolge(s.artikel.hummus, {}), ['andere']);
+  assert.equal(L.gibtsNicht(s, 'udon', { ansicht: 'lidl', jetzt: T0 }), null);
+  for (const laden of ['lidl', 'dm', 'andere']) {
+    assert.ok(L.ansicht(s, laden, T0).gruppen.some((g) => g.laden === 'egal' && g.kacheln[0].id === 'udon'), laden);
+  }
+});
+
+test('unbekannter Artikel bei dm bekommt danach Rossmann', () => {
+  let s = mit('Zauberbalsam');
+  assert.equal(planer(s, 'zauberbalsam'), 'lidl');
+  s = L.anwenden(s, L.setzeLaden(s, 'zauberbalsam', 'dm', false, T0));
+  assert.equal(planer(weg(s, 'zauberbalsam', 'dm'), 'zauberbalsam'), 'rossmann');
+});
+
+test('Ansicht im Laden: eigene Artikel, darunter „Vielleicht auch hier“', () => {
+  const s = mit('Hummus', 'Zahnpasta', 'Datteln', 'Udon');
+  const ids = (l) => L.ansicht(s, l, T0).vielleicht.map((k) => k.id).sort();
+  assert.deepEqual(ids('rewe'), ['datteln', 'hummus', 'udon']);
+  assert.deepEqual(ids('rossmann'), ['zahnpasta']);
+  assert.deepEqual(ids('lidl'), ['datteln']);
+  assert.deepEqual(L.ansicht(s, 'alle', T0).gruppen.map((g) => g.laden), ['lidl', 'dm']);
+  assert.deepEqual(L.zaehler(s, T0), { alle: 4, lidl: 2, rewe: 0, dm: 2, rossmann: 0, andere: 0, egal: 0 });
+});
+
+test('innerhalb des Ladens: Dringend zuerst, dann nach Kategorie', () => {
+  let s = mit('Udon', 'Hummus', 'Gurke', 'Bier');
+  s = L.anwenden(s, L.bearbeite(s, 'bier', { dringend: true }));
+  assert.deepEqual(L.ansicht(s, 'lidl', T0).gruppen[0].kacheln.map((k) => k.id), ['bier', 'gurke', 'hummus', 'udon']);
+});
+
+test('Eintragen: leer geht nicht, doppelt auch nicht, Schreibweise egal', () => {
+  const opt = { jetzt: T0, ich: 'laura', neueId };
+  assert.equal(L.eintragen(leer(), '', opt), null);
+  assert.equal(L.eintragen(leer(), '   ', opt), null);
+  const s = mit('Müsli');
+  const r = L.eintragen(s, 'muesli ', opt);
+  assert.deepEqual({ schonDa: r.schonDa, ops: r.ops, id: r.id }, { schonDa: true, ops: [], id: 'muesli' });
+  assert.equal(L.eintragen(leer(), '  rote   Paprika ', opt).ops[0].daten.name, 'rote Paprika');
+});
+
+test('Eintragen ändert den gelernten Stammladen nicht', () => {
+  let s = mit('Hummus');
+  s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'rewe', false, T0));
+  s = L.anwenden(s, L.vonDerListe(s, 'hummus'));
+  s = rein(s, 'Hummus');
+  assert.equal(planer(s, 'hummus'), 'rewe');
+});
+
+test('Listeneintrag ohne Artikel: Kachel mit Kennung, kein Absturz', () => {
+  const s = { ...leer(), liste: { x: { artikel: 'geheimzutat', seit: T0 } } };
+  const k = kachel(s, 'geheimzutat');
+  assert.equal(k.name, 'geheimzutat');
+  assert.equal(k.laden, 'lidl');
+  assert.ok(L.abhaken(s, 'geheimzutat', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops.length);
+});
+
+test('Abhaken und Rückgängig', () => {
+  const s = mit('Hummus');
+  const r = L.abhaken(s, 'hummus', { ansicht: 'alle', jetzt: T0, ich: 'laura' });
+  const danach = L.anwenden(s, r.ops);
+  assert.deepEqual(L.kacheln(danach, T0), []);
+  const [kauf] = Object.values(danach.kaeufe);
+  assert.deepEqual(kauf, { artikel: 'hummus', laden: 'lidl', sicher: false, am: T0, von: 'laura' });
+  assert.deepEqual(L.anwenden(danach, r.zurueck), s);
+});
+
+test('gleichzeitig: beide haken ab, ein Kauf', () => {
+  const s = mit('Hummus');
+  const a = L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'cedrik' });
+  const b = L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0 + 5, ich: 'laura' });
+  const e = L.anwenden(L.anwenden(s, a.ops), b.ops);
+  assert.equal(Object.keys(e.kaeufe).length, 1);
+  assert.deepEqual(e.liste, {});
+});
+
+test('gleichzeitig: spätes Abhaken ohne Netz löscht keinen neuen Eintrag', () => {
+  const s = mit('Hummus');
+  const spaet = L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'cedrik' });
+  let server = L.anwenden(s, L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops);
+  server = rein(server, 'Hummus');
+  server = L.anwenden(server, spaet.ops);
+  assert.ok(kachel(server, 'hummus'));
+});
+
+test('gleichzeitig: zwei Einträge desselben Artikels sind eine Kachel und ein Kauf', () => {
+  const s = mit('Hummus');
+  const eins = Object.values(s.liste)[0];
+  const doppelt = { ...s, liste: { b: { ...eins, notiz: '2' }, a: { ...eins, notiz: 'Paprika', dringend: true } } };
+  const k = L.kacheln(doppelt, T0);
+  assert.equal(k.length, 1);
+  assert.deepEqual(k[0].eintragIds, ['a', 'b']);
+  assert.equal(k[0].notiz, 'Paprika, 2');
+  assert.equal(k[0].dringend, true);
+  const danach = L.anwenden(doppelt, L.abhaken(doppelt, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops);
+  assert.deepEqual(Object.keys(danach.kaeufe), ['a']);
+  assert.deepEqual(danach.liste, {});
+});
+
+test('gleichzeitig: Bearbeiten legt Abgehaktes nicht wieder an', () => {
+  const s = mit('Hummus');
+  const spaet = L.bearbeite(s, 'hummus', { notiz: '2' });
+  const e = L.anwenden(L.anwenden(s, L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops), spaet);
+  assert.deepEqual(e.liste, {});
+});
+
+test('Lernen: nach zwei Käufen im selben anderen Laden wird gefragt', () => {
+  let s = kaufe(leer(), 'Hummus', 'rewe', T0);
+  assert.equal(L.lernfrage(s, 'hummus'), null);
+  s = kaufe(s, 'Hummus', 'rewe', T0 + TAG);
+  assert.equal(L.lernfrage(s, 'hummus'), 'rewe');
+  const ja = L.anwenden(s, L.lernantwort('hummus', 'rewe', true, T0 + TAG));
+  assert.equal(ja.artikel.hummus.stammladen, 'rewe');
+  assert.equal(L.lernfrage(ja, 'hummus'), null);
+  let nein = L.anwenden(s, L.lernantwort('hummus', 'rewe', false, T0 + TAG));
+  assert.equal(nein.artikel.hummus.stammladen, 'lidl');
+  nein = kaufe(nein, 'Hummus', 'rewe', T0 + 2 * TAG);
+  assert.equal(L.lernfrage(nein, 'hummus'), null);
+  assert.equal(L.lernfrage(kaufe(nein, 'Hummus', 'rewe', T0 + 3 * TAG), 'hummus'), 'rewe');
+});
+
+test('Lernen: Stammladen setzt zurück, „Alle“ zählt nicht, verschiedene Läden zählen nicht', () => {
+  let s = kaufe(kaufe(kaufe(leer(), 'Hummus', 'rewe', T0), 'Hummus', 'lidl', T0 + 1), 'Hummus', 'rewe', T0 + 2);
+  assert.equal(L.lernfrage(s, 'hummus'), null);
+  s = kaufe(kaufe(kaufe(leer(), 'Hummus', 'rewe', T0), 'Hummus', 'alle', T0 + 1), 'Hummus', 'rewe', T0 + 2);
+  assert.equal(L.lernfrage(s, 'hummus'), 'rewe');
+  s = kaufe(kaufe(leer(), 'Hummus', 'rewe', T0), 'Hummus', 'dm', T0 + 1);
+  assert.equal(L.lernfrage(s, 'hummus'), null);
+});
+
+test('Lernen: „Egal wo“ lernt nichts', () => {
+  let s = mit('Udon');
+  s = L.anwenden(s, L.setzeLaden(s, 'udon', 'egal', false, T0 - 1));
+  s = L.anwenden(s, L.vonDerListe(s, 'udon'));
+  s = kaufe(kaufe(s, 'Udon', 'rewe', T0), 'Udon', 'rewe', T0 + 1);
+  assert.equal(L.lernfrage(s, 'udon'), null);
+});
+
+test('erkannter Laden: nur meine Käufe, 45 Minuten, nicht „Egal wo“', () => {
+  let s = kaufe(leer(), 'Hummus', 'alle', T0, 'cedrik');
+  assert.equal(L.standort(s, 'cedrik', T0 + 44 * MIN), 'lidl');
+  assert.equal(L.standort(s, 'cedrik', T0 + 45 * MIN), null);
+  assert.equal(L.standort(s, 'laura', T0), null);
+  s = kaufe(s, 'Zahnpasta', 'alle', T0 + 5 * MIN, 'laura');
+  assert.equal(L.standort(s, 'cedrik', T0 + 6 * MIN), 'lidl');
+  assert.equal(L.standort(s, 'laura', T0 + 6 * MIN), 'dm');
+  s = kaufe(s, 'Quatsch', 'andere', T0 + 7 * MIN, 'cedrik');
+  assert.equal(L.standort(s, 'cedrik', T0 + 8 * MIN), 'lidl');
+});
+
+test('Vorschläge: fällig nach üblichem Abstand, dann häufig, nie was auf der Liste steht oder gerade gekauft ist', () => {
+  let s = leer();
+  for (const t of [0, 7, 14]) s = kaufe(s, 'Hummus', 'lidl', T0 + t * TAG);
+  for (const t of [0, 1, 2, 3, 4]) s = kaufe(s, 'Bier', 'lidl', T0 + (t * 30) * TAG / 10);
+  const am = (t) => L.vorschlaege(s, T0 + t * TAG).map((v) => v.name);
+  assert.equal(am(21)[0], 'Bier');
+  assert.ok(am(21).includes('Hummus'));
+  assert.ok(!am(15).includes('Hummus'));
+  assert.ok(!L.vorschlaege(rein(s, 'Hummus'), T0 + 21 * TAG).some((v) => v.name === 'Hummus'));
+  assert.ok(L.vorschlaege(s, T0 + 21 * TAG).length <= 8);
+  assert.equal(L.vorschlaege(leer(), T0).length, 8);
+});
+
+test('Suche: eigene Artikel zuerst, Wortanfang vor Wortmitte, ohne Doppelte', () => {
+  const s = mit('Tomatenbrot');
+  const namen = L.suche(s, 'toma').map((t) => t.name);
+  assert.equal(namen[0], 'Tomatenbrot');
+  assert.ok(namen.indexOf('Tomaten') < namen.indexOf('Passierte Tomaten'));
+  assert.equal(new Set(namen).size, namen.length);
+  assert.ok(namen.length <= 8);
+  assert.deepEqual(L.suche(s, '  '), []);
+  assert.equal(L.suche(s, 'müs')[0].name, 'Müsli');
+});
+
+test('Zuletzt gekauft: neueste zuerst, jeder Artikel einmal, nicht was wieder auf der Liste steht', () => {
+  let s = kaufe(kaufe(kaufe(leer(), 'Hummus', 'lidl', T0), 'Udon', 'lidl', T0 + 1), 'Hummus', 'lidl', T0 + 2);
+  assert.deepEqual(L.zuletzt(s).map((k) => k.id), ['hummus', 'udon']);
+  assert.deepEqual(L.zuletzt(rein(s, 'Udon')).map((k) => k.id), ['hummus']);
+});
+
+test('Artikel löschen, Kategorie ändern', () => {
+  let s = mit('Zauberbalsam');
+  s = L.anwenden(s, L.setzeKategorie('zauberbalsam', 'Drogerie'));
+  assert.equal(kachel(s, 'zauberbalsam').kategorie, 'Drogerie');
+  s = L.anwenden(s, L.loescheArtikel(s, 'zauberbalsam'));
+  assert.deepEqual(s, leer());
+});
+
+test('anwenden verändert den alten Stand nicht', () => {
+  const s = mit('Hummus'), kopie = structuredClone(s);
+  L.anwenden(s, L.abhaken(s, 'hummus', { ansicht: 'lidl', jetzt: T0, ich: 'laura' }).ops);
+  assert.deepEqual(s, kopie);
+});
