@@ -53,6 +53,13 @@ export async function geraet(name, profil = mkdtempSync(join(tmpdir(), 'einkauf-
       await mitte?.();
       await maus('mouseReleased', n); await warte(300);
     },
+    /** Mit dem Finger halten und dann zur Seite ziehen, wie beim Sortieren der Läden. */
+    halteUndZiehe: async (von, nach) => {
+      const [v, n] = await js(`[${von},${nach}].map(e=>{const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})`), finger = (type, o) => s('Input.dispatchTouchEvent', { type, touchPoints: o ? [o] : [] });
+      await finger('touchStart', v); await warte(550);
+      for (let i = 1; i <= 10; i++) { await finger('touchMove', { x: v.x + (n.x - 14 - v.x) * i / 10, y: v.y }); await warte(20); }
+      await warte(150); await finger('touchEnd'); await warte(600);
+    },
     schreibe: (text) => s('Input.insertText', { text }),
     netz: (an) => s('Network.emulateNetworkConditions', { offline: !an, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
     sperre: (an) => s('Network.setBlockedURLs', { urls: an ? ['*:8080/*', '*:9099/*'] : [] }),
@@ -93,6 +100,9 @@ try {
 
   await a.eintragen('Hafermilch');
   const t1 = await b.bis(b.kachel('hafermilch')); pruefe('Eintrag erscheint beim anderen', t1 !== null, `${t1} ms`);
+  const laden = (l) => `document.querySelector('.dock [data-ziel=${l}]')`, reihe = `[...document.querySelectorAll('.dock [data-ziel]')].slice(0,3).map(k=>k.dataset.ziel).join()`;
+  await a.halteUndZiehe(laden('dm'), laden('lidl'));
+  const tl = await b.bis(`${reihe}==='dm,lidl,rewe'`, 20000); pruefe('Läden sortiert: gilt auch beim anderen', tl !== null && await a.js(reihe) === 'dm,lidl,rewe', `${tl} ms, ${await b.js(reihe)}`);
   await a.js(`window.zurueck=0;window.weg=false;new MutationObserver(()=>{const da=!!${a.kachel('hafermilch')};if(!da)window.weg=true;else if(window.weg)window.zurueck++}).observe(document.querySelector('main'),{childList:true,subtree:true})`);
   await b.js(`document.title`); await a.abhaken('hafermilch');
   const t2 = await b.bis(`!${b.kachel('hafermilch')}`); pruefe('Abhaken wirkt beim anderen', t2 !== null, `${t2} ms`);

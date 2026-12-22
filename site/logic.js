@@ -89,6 +89,16 @@ export function benenneListe(stand, id, eingabe) {
 
 export const ordneListen = (stand, reihe) => reihe.flatMap((id, platz) => (stand.listen?.[id]?.platz === platz ? [] : aendereListe(stand, id, { platz })));
 
+/** Läden in eurer Reihenfolge: für die Leiste, die Abschnitte in „Alle“ und das Wischen. Was darin fehlt, etwa ein neuer Laden, kommt dahinter. „Egal wo“ steht immer am Ende. */
+export function laeden(stand) {
+  const eigene = stand.listen?.[ZUHAUSE]?.laeden;
+  return Array.isArray(eigene) ? [...new Set([...eigene.filter((l) => LADEN_IDS.includes(l) && l !== 'egal'), ...LADEN_IDS.filter((l) => l !== 'egal'), 'egal'])] : LADEN_IDS;
+}
+export function ordneLaeden(stand, reihe) {
+  const neu = laeden({ listen: { [ZUHAUSE]: { laeden: reihe } } });
+  return neu.join() === laeden(stand).join() ? [] : aendereListe(stand, ZUHAUSE, { laeden: neu.slice(0, -1) });
+}
+
 /** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug. */
 export function holeHeim(stand) {
   const heimlos = Object.entries(stand.liste).filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste]);
@@ -187,10 +197,10 @@ const sortiert = (ks, ort) => [...ks].sort((a, b) => b.vorn - a.vorn || platzVon
 export function ansicht(stand, laden, jetzt) {
   const alle = kacheln(stand, jetzt);
   const gruppe = (l) => ({ laden: l, kacheln: sortiert(alle.filter((k) => k.laden === l), l) });
-  const laeden = laden === 'alle' ? LADEN_IDS : [...new Set([laden, 'egal'])];
+  const reihe = laeden(stand), offen = laden === 'alle' ? reihe : [...new Set([laden, 'egal'])];
   return {
-    gruppen: laeden.map(gruppe).filter((g) => g.kacheln.length),
-    vielleicht: laden === 'alle' ? [] : LADEN_IDS.flatMap((l) => sortiert(alle.filter((k) => k.laden === l && l !== laden && k.auchIn.includes(laden)), l)),
+    gruppen: offen.map(gruppe).filter((g) => g.kacheln.length),
+    vielleicht: laden === 'alle' ? [] : reihe.flatMap((l) => sortiert(alle.filter((k) => k.laden === l && l !== laden && k.auchIn.includes(laden)), l)),
   };
 }
 

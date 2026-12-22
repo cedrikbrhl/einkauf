@@ -694,3 +694,16 @@ test('neu vom anderen: nur fremde Einträge, die dieses Gerät noch nicht gezeig
   s = L.anwenden(s, [{ typ: 'set', sammlung: 'liste', id: 'doppelt', daten: { artikel: 'tofu', von: 'laura', seit: T0 } }]);
   assert.deepEqual(neu('cedrik', id('brot'), id('reis')), []);
 });
+
+test('Läden sortieren: gilt für Leiste und „Alle“, Fehlendes kommt dahinter, „Egal wo“ bleibt am Ende', () => {
+  const s = mit('Hummus', 'Zahnpasta');
+  assert.deepEqual(L.ansicht(s, 'alle', T0).gruppen.map((g) => g.laden), ['lidl', 'dm']);
+  const ops = L.ordneLaeden(s, ['dm', 'lidl', 'gibtsnicht']);
+  assert.equal(ops[0].typ, 'merge');
+  const t = L.anwenden(s, ops);
+  assert.deepEqual(L.laeden(t), ['dm', 'lidl', 'rewe', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere', 'egal']);
+  assert.deepEqual(L.ansicht(t, 'alle', T0).gruppen.map((g) => g.laden), ['dm', 'lidl']);
+  assert.equal(L.listen(t)[0].name, 'Zuhause');
+  assert.deepEqual(L.ordneLaeden(t, ['dm', 'lidl']), []);
+  assert.deepEqual(L.laeden({ listen: { zuhause: { laeden: 'kaputt' } } }), L.laeden(leer()));
+});

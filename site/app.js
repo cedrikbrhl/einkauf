@@ -10,7 +10,8 @@ import { FIREBASE } from './zugang.js';
 import { aufnahme, gleite, kurve } from './gleiten.js';
 import { wacheFassung } from './fassung.js';
 import { leitungswache } from './leitung.js';
-import { hebeAn, zieht } from './ziehen.js';
+import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
+import { wacheWischen } from './wischen.js';
 
 const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -45,6 +46,23 @@ const TOENE = [160, 256, 85, 305, 200, 24, 125, 340], FARBNAMEN = ['Grün', 'Bla
 const tonVon = (l) => TOENE[l.farbe % TOENE.length];
 let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false, blattOhne = false, alleLetzten = false, betreten = null, hattePlan = false;
 const LETZTE = 12, NEUANFANG_MS = 4 * 3600e3;
+
+/* ---------- Eindrücken ---------- */
+// Mit dem Finger sinkt eine Taste erst ein, wenn er kurz liegen bleibt. Wer rollt oder wischt, berührt die Kacheln nur. Ein kurzer Tipp drückt sie beim Loslassen. Die Maus drückt sofort, das macht die CSS.
+{
+  const TASTE = '.haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a, .brauche', DRUCK_MS = 110;
+  let taste = null, uhrDruck = 0, von = null;
+  const auf = () => { clearTimeout(uhrDruck); taste?.classList.remove('druck'); taste = null; };
+  document.addEventListener('pointerdown', (e) => {
+    auf();
+    if (e.pointerType !== 'touch' || Date.now() - letzterScroll < 150) return;
+    taste = e.target.closest?.(TASTE); von = e;
+    if (taste) uhrDruck = setTimeout(() => taste?.classList.add('druck'), DRUCK_MS);
+  }, true);
+  document.addEventListener('pointermove', (e) => { if (taste && e.pointerId === von.pointerId && Math.hypot(e.clientX - von.clientX, e.clientY - von.clientY) > 8) auf(); }, true);
+  document.addEventListener('pointerup', () => { if (!taste) return; clearTimeout(uhrDruck); taste.classList.add('druck'); uhrDruck = setTimeout(auf, 90); }, true);
+  for (const art of ['pointercancel', 'scroll']) document.addEventListener(art, auf, true);
+}
 
 /* ---------- Bausteine ---------- */
 function h(tag, eig = {}, ...kinder) {
@@ -163,10 +181,10 @@ function feiere() {
 
 /** Kacheln sind quadratisch. Braucht der Name zwei Zeilen, bleibt für die Details nur eine. */
 function messeNamen() {
-  const namen = [...$('liste').querySelectorAll('.kachel .name:has(~ .notiz)')], hoch = namen.map((el) => el.offsetHeight > 28);
+  const namen = [...document.querySelectorAll(':is(#liste, .nebenan) .kachel .name:has(~ .notiz)')], hoch = namen.map((el) => el.offsetHeight > 28);
   namen.forEach((el, i) => el.classList.toggle('zweizeilig', hoch[i]));
 }
-window.addEventListener('resize', messeNamen); document.addEventListener('toggle', messeNamen, true);
+window.addEventListener('resize', messeNamen); document.addEventListener('da', messeNamen); document.addEventListener('toggle', messeNamen, true);
 
 /** Die Farbe der Liste färbt die ganze Seite, auch den Rand dahinter. */
 const faerbe = (l, ton) => { document.documentElement.dataset.laden = l; document.body.dataset.laden = l; document.documentElement.style.setProperty('--ton', ton); };
@@ -258,10 +276,8 @@ function suchBlick() {
   for (const li of $('liste').querySelectorAll('[data-neu]')) blick.observe(li);
 }
 
-function zeichneListe(stand, jetzt) {
-  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
-  if (!gesehen) merkeGesehen(Object.keys(speicher.stand().liste)); // erster Start: Dann wäre alles neu
-  neu = L.neuVomAnderen(stand, ich, gesehen);
+/** Baut die Seite, ohne sie zu zeigen. Die Nachbarseite beim Wischen entsteht genauso. */
+function baueListe(stand, jetzt) {
   const teile = zuhause() ? teileLaeden(stand, jetzt) : teileFrei(stand, jetzt);
   const letzte = L.zuletzt(stand), gezeigte = alleLetzten || letzte.length <= LETZTE + 2 ? letzte : letzte.slice(0, LETZTE);
   if (letzte.length) teile.push(h('section', { class: 'zuletzt', 'data-anker': 'zuletzt' }, h('h2', {}, 'Zuletzt verwendet'),
@@ -269,6 +285,14 @@ function zeichneListe(stand, jetzt) {
       li.classList.add('weg'); ruheBis = Date.now() + RUHE_MS; trageEin(a.name, a.notiz);
     }, false, 'kurz')), gezeigte.length < letzte.length && h('li', {}, h('button', { class: 'weitere', 'data-f': 'weitere', onclick: () => { alleLetzten = true; zeichne(); } }, `${letzte.length - gezeigte.length} weitere`, zeichen('runter'))))));
   if (!zuhause() || laden === 'alle') teile.push(stoebern(stand));
+  return teile;
+}
+
+function zeichneListe(stand, jetzt) {
+  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
+  if (!gesehen) merkeGesehen(Object.keys(speicher.stand().liste)); // erster Start: Dann wäre alles neu
+  neu = L.neuVomAnderen(stand, ich, gesehen);
+  const teile = baueListe(stand, jetzt);
   // Beim Eintragen wächst die Liste oben. Damit nichts wegrutscht, bleibt der angetippte Abschnitt an seinem Platz.
   const wo = () => anker && $('liste').querySelector(`[data-anker="${CSS.escape(anker)}"]`)?.getBoundingClientRect().top;
   const vorher = wo();
@@ -282,7 +306,7 @@ const leer = (titel, text, symbol) => h('div', { class: 'leer' }, symbol && bild
 
 function teileLaeden(stand, jetzt) {
   const { gruppen, vielleicht } = L.ansicht(stand, laden, jetzt);
-  const nachLaden = LADEN_IDS.map((l) => ({ laden: l, kacheln: vielleicht.filter((k) => k.laden === l) })).filter((g) => g.kacheln.length);
+  const nachLaden = L.laeden(stand).map((l) => ({ laden: l, kacheln: vielleicht.filter((k) => k.laden === l) })).filter((g) => g.kacheln.length);
   // Beim Betreten entscheidet sich, ob hier etwas geplant ist. Danach klappt nichts von selbst auf oder zu.
   const geplant = gruppen.some((g) => g.laden === laden);
   if (betreten !== laden) { betreten = laden; hattePlan = geplant; falteOffen = !geplant; }
@@ -292,7 +316,7 @@ function teileLaeden(stand, jetzt) {
   else if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `${hattePlan ? 'Fertig' : 'Nichts geplant'} ${beiLaden(laden)}`, '', laden === 'alle' ? '🎉' : '👌'));
   if (laden === 'alle' && gruppen.length && !gruppiert) teile.push(reihe(L.ohneGruppen(stand, jetzt)));
   else for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
-  if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { falteOffen = e.currentTarget.open; } },
+  if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { if (e.currentTarget.closest('#liste')) falteOffen = e.currentTarget.open; } },
     h('summary', {}, bild({ symbol: '🔎' }), `Vielleicht auch hier (${vielleicht.length})`, zeichen('pfeil')),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
   return teile;
@@ -323,21 +347,29 @@ function schalteGruppen() {
   if (vorher) gleite(vorher, true);
 }
 
+/** Wartezeit für langes Drücken. Sie zählt nur, solange der Finger ruht: Wer langsam rollt, hebt nichts an. Leichtes Zittern stört nicht. */
+function haltezeit(tue) {
+  let uhrLang = 0, start = null, ruhe = null;
+  const weit = (a, e) => Math.hypot(a.x - e.clientX, a.y - e.clientY), stopp = () => { clearTimeout(uhrLang); start = null; };
+  const warte = (e) => { clearTimeout(uhrLang); ruhe = { x: e.clientX, y: e.clientY }; uhrLang = setTimeout(() => { start = null; tue(e); }, LANG_MS); };
+  return { stopp, los: (e) => { warte(e); start = ruhe; }, bewegt: (e) => { if (!start) return; if (weit(start, e) > 6) stopp(); else if (weit(ruhe, e) > 2.5) warte(e); } };
+}
+
 /** Tippen und lange drücken, auch bei schnellen Tipps auf dem iPhone. `id` steht als data-kachel am Listenelement. */
 function tippbar(id, tippen, lange, legeAb) {
   /** Anheben: Ziehen verschiebt, still halten öffnet die Details. Der Klick danach gehört noch dazu und tut nichts mehr. */
   const hebe = (li, e, jetzt) => hebeAn(li, e, { jetzt,
     antippen: () => { erledigt = { x: e.clientX, y: e.clientY, am: Date.now() }; lange(); },
     ablegen: (ziel) => { legeAb(ziel); zeichne(); }, abbruch: zeichne });
-  let uhrLang = 0, warLang = false, start = null;
-  const stopp = () => clearTimeout(uhrLang);
+  let warLang = false, start = null, li = null;
+  const { stopp, los: warte, bewegt } = haltezeit((e) => { warLang = true; if (legeAb) hebe(li, e); else lange(); });
   return {
     onpointerdown: (e) => {
       warLang = Date.now() < ruhtBis; // zählt wie „schon erledigt“: Dieser Tipp tut nichts
       if (warLang) return;
-      start = e.pointerType === 'touch' && Date.now() - letzterScroll > 150 ? { x: e.clientX, y: e.clientY } : null; // rollt die Liste noch, hält der Finger sie nur an
-      const li = e.currentTarget.closest('[data-kachel]');
-      if (lange && e.button === 0) uhrLang = setTimeout(() => { warLang = true; if (legeAb) hebe(li, e); else lange(); }, LANG_MS);
+      start = e.pointerType === 'touch' && Date.now() - letzterScroll > 150 ? { x: e.clientX, y: e.clientY, am: Date.now() } : null; // rollt die Liste noch, hält der Finger sie nur an
+      li = e.currentTarget.closest('[data-kachel]');
+      if (lange && e.button === 0) warte(e);
       if (!legeAb || e.pointerType !== 'mouse' || e.button !== 0) return;
       // Mit der Maus geht es ohne Warten. Am Dokument, weil eine schnelle Maus die Kachel sofort verlässt.
       const ab = new AbortController(), opt = { signal: ab.signal };
@@ -349,13 +381,17 @@ function tippbar(id, tippen, lange, legeAb) {
       document.addEventListener('pointermove', los, opt);
       for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => ab.abort(), opt);
     },
+    onpointermove: bewegt,
     onpointerup: (e) => {
       stopp();
       const ort = { x: e.clientX, y: e.clientY };
+      // Lange gedrückt und trotzdem nicht angehoben: Der Finger war langsam unterwegs. Das war kein Tipp.
+      if (start && lange && Date.now() - start.am > LANG_MS + 40) warLang = true;
       if (start && !warLang && nah(start, ort)) { erledigt = { ...ort, am: Date.now() }; tippen(); }
       start = null;
     },
     onpointercancel: () => { stopp(); start = null; }, onpointerleave: stopp,
+    onwischt: () => { stopp(); start = null; warLang = true; }, // die Seite gleitet weg: kein Abhaken, kein Anheben
     oncontextmenu: (e) => { e.preventDefault(); stopp(); if (lange && !warLang) { warLang = true; lange(); } },
     onkeydown: (e) => { if (lange && e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
     onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(id)) tippen(); },
@@ -364,10 +400,11 @@ function tippbar(id, tippen, lange, legeAb) {
 
 /** Lange drücken auf einem Knopf oder Link. Das Tippen bleibt beim Browser: Nur ein echter Klick darf eine andere App öffnen. */
 function haltbar(lange, tippen) {
-  let uhrLang = 0, warLang = false;
-  const stopp = () => clearTimeout(uhrLang), los = () => { stopp(); if (!warLang) { warLang = true; lange(); } };
+  let warLang = false;
+  const los = (e) => { stopp(); if (!warLang) { warLang = true; lange(e); } }, { stopp, los: warte, bewegt } = haltezeit(los);
   return {
-    onpointerdown: (e) => { stopp(); warLang = false; if (e.button === 0) uhrLang = setTimeout(los, LANG_MS); },
+    onpointerdown: (e) => { stopp(); warLang = false; if (e.button === 0) warte(e); },
+    onpointermove: bewegt,
     onpointerup: stopp, onpointercancel: stopp, onpointerleave: stopp,
     oncontextmenu: (e) => { e.preventDefault(); los(); },
     onkeydown: (e) => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
@@ -412,9 +449,9 @@ function stoebern(stand) {
 function zeichneLeiste(stand, jetzt) {
   const z = L.zaehler(stand, jetzt);
   const alt = $('leiste').querySelector('.laeden')?.scrollLeft ?? 0;
-  const knoepfe = ['alle', ...LADEN_IDS.filter((l) => l !== 'egal')].map((l) => {
+  const knoepfe = ['alle', ...L.laeden(stand).filter((l) => l !== 'egal')].map((l) => {
     const zahl = l === 'alle' ? z.alle : z[l];
-    return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-ziel': l !== 'alle' && l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), ...(l === 'alle' ? haltbar(schalteGruppen, () => wechsle(l)) : { onclick: () => wechsle(l) }) },
+    return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-ziel': l !== 'alle' && l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), ...(l === 'alle' ? haltbar(schalteGruppen, () => wechsle(l)) : haltbar((e) => e && sortiereReihe($('leiste').querySelector(`[data-ziel="${l}"]`), e, ordneLaeden), () => wechsle(l))) },
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
   ersetze($('leiste'),
@@ -423,11 +460,32 @@ function zeichneLeiste(stand, jetzt) {
   if (zuhause()) $('leiste').querySelector('.laeden').scrollLeft = alt;
 }
 
-function wechsle(l) {
+function wechsle(l, inline = 'nearest') {
   ruheBis = 0; laden = l; betreten = null; alleLetzten = false; merke.setze('ansicht', l);
   zeichne(); window.scrollTo(0, 0);
-  $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+/** Die Reihenfolge der Läden gilt für euch beide, wie die der Listen. */
+function ordneLaeden(reihe) {
+  if (reihe) speicher.schreibe(L.ordneLaeden(speicher.stand(), reihe));
+  finger.clear(); zeichne();
+}
+
+/* ---------- Wischen ---------- */
+/** Gewischt wird durch „Alle“ und die Läden, bei denen etwas auf der Liste steht. Leere überspringt es, man erreicht sie über die Leiste. */
+function nebenan(r) {
+  const stand = sicht(), z = L.zaehler(stand, Date.now()), seiten = ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))];
+  return seiten[seiten.indexOf(laden) + r];
+}
+wacheWischen($('liste'), {
+  darf: (e) => zuhause() && anmeldung === 'ja' && !!ich && !zieht() && !document.querySelector('dialog[open]') && !!e.target.closest?.('#liste'),
+  nachbar: (r) => {
+    const l = nebenan(r), vorher = [laden, betreten, hattePlan, falteOffen, alleLetzten];
+    if (!l) return null;
+    try { laden = l; betreten = null; alleLetzten = false; return baueListe(sicht(), Date.now()); } finally { [laden, betreten, hattePlan, falteOffen, alleLetzten] = vorher; }
+  },
+  blaettere: (r) => { const l = nebenan(r); finger.clear(); if (l) wechsle(l, 'center'); },
+});
 
 /* ---------- Meldungen ---------- */
 function melde(text, { knopf, tat, laden: farbe } = {}) {
@@ -673,7 +731,7 @@ function zeichneBlatt() {
         sichere(); speicher.schreibe(nichts.ops); schliesseBlatt();
         melde(nichts.ziel === k.laden ? `${k.name}: weiter ${beiLaden(nichts.ziel)}` : `${k.name}: jetzt ${beiLaden(nichts.ziel)}`, { knopf: 'Rückgängig', tat: () => speicher.schreibe(nichts.zurueck), laden: nichts.ziel });
       } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
-      h('div', { class: 'wahl' }, LADEN_IDS.map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
+      h('div', { class: 'wahl' }, L.laeden(stand).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
       drauf && h('label', { class: 'schalter' }, 'Nur für diesen Einkauf', h('input', { type: 'checkbox', 'data-f': 'nurdiesmal', checked: nurDiesmal, onchange: (e) => {
         nurDiesmal = e.currentTarget.checked;
         schreibe((s) => L.schalteNurDiesmal(s, id, nurDiesmal, blattVorher, Date.now()));
@@ -840,7 +898,7 @@ function zeigeApps(hier) {
   const waehle = (l) => { appWahl = { laden: l, am: Date.now() }; merke.setze('app', JSON.stringify(appWahl)); schliesseBlatt(); zeichne(); };
   fuelleBlatt(
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Welche App?'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('ul', { class: 'listen apps' }, Object.entries(APPS).map(([l, app]) => h('li', {},
+    h('ul', { class: 'listen apps' }, [...L.laeden(speicher.stand()), 'payback'].filter((l) => APPS[l]).map((l) => [l, APPS[l]]).map(([l, app]) => h('li', {},
       h('a', { class: 'karte', 'data-laden': l, 'data-f': `app-${l}`, href: app.link, draggable: 'false', 'aria-current': l === hier ? 'true' : null, onclick: () => waehle(l) },
         h('span', { class: 'name' }, app.name), zeichen('karte'))))));
   oeffneBlatt();
@@ -871,6 +929,7 @@ const TIPPS = [
   ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du an der Farbe. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
+  ['↔️', 'Wischen und sortieren', 'Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern. Sie gilt für euch beide.'],
   ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
   ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK.'],
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
