@@ -8,6 +8,7 @@
   --glas: 66%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .08), 0 10px 30px rgb(20 22 40 / .16);
   --gl: .962; --gc: .022; --kl: .905; --kc: .062; --rl: .79; --rc: .085; --ul: .74; --uc: .1;
   --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --dl: .8; --dc: .12; --dnl: .24; --vl: .47; --vc: .15; --auf: #FFFFFF; --ml: .32; --mc: .07; --mrand: transparent;
+  --schweb: 0 3px 8px -2px rgb(20 22 40 / .2), 0 17px 20px -9px rgb(20 22 40 / .42); /* angehobene Kachel: fällt nach unten und bleibt seitlich in den 16 px bis zum Bildrand */
   --frei: max(env(safe-area-inset-top), 40px); --taste: 16px; --knopf: 13px; --dock: 26px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
   --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
   --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -18,7 +19,7 @@
     --flaeche: #29292E; --blatt: #1B1B1F; --tinte: #F3F3F5; --leise: #ADAFB7; --linie: #35353B; --rand: rgb(255 255 255 / .15); --kante: rgb(0 0 0 / .5); --glanz: rgb(255 255 255 / .1); --kapsel: #29292E; --schiene: #74767E; --warn: #FF9A92;
     --glas: 64%; --glasrand: rgb(255 255 255 / .16); --schatten: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .5);
     --gl: .185; --gc: .022; --kl: .335; --kc: .065; --rl: .52; --rc: .08; --ul: .12; --uc: .02;
-    --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --dl: .47; --dc: .12; --dnl: .98; --ml: .36; --mc: .05; --mrand: rgb(255 255 255 / .16); --vl: .8; --vc: .1; --auf: #111113; --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
+    --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --dl: .47; --dc: .12; --dnl: .98; --ml: .36; --mc: .05; --mrand: rgb(255 255 255 / .16); --schweb: 0 3px 8px -2px rgb(0 0 0 / .5), 0 17px 20px -9px rgb(0 0 0 / .85); --vl: .8; --vc: .1; --auf: #111113; --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
   }
 }
 @media (prefers-reduced-transparency: reduce) { :root { --glas: 100%; } }
@@ -107,9 +108,9 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .weitere { min-height: 44px; padding: 0 12px; color: var(--leise); font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 4px; } .weitere svg { width: 16px; height: 16px; }
 
 /* Verschieben */
-.kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), 0 12px 26px rgb(20 22 40 / .28); }
+.kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), var(--schweb); }
 .kachel.versteckt { position: absolute; visibility: hidden; width: 104px; }
-.kachel.fliegt { position: fixed; z-index: 20; list-style: none; pointer-events: none; will-change: transform; } .kachel.fliegt > .haupt { box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), 0 16px 34px rgb(20 22 40 / .32); transition: opacity .15s ease; } .kachel.fliegt.klein > .haupt { opacity: .55; } .kachel.fliegt .mehr { display: none; }
+.kachel.fliegt { position: fixed; z-index: 20; list-style: none; pointer-events: none; will-change: transform; } .kachel.fliegt > .haupt { box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), var(--schweb); transition: opacity .15s ease, box-shadow .23s cubic-bezier(.3, .7, .2, 1); } .kachel.fliegt.landet > .haupt { box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe); } .kachel.fliegt.klein > .haupt { opacity: .55; } .kachel.fliegt .mehr { display: none; }
 .luecke { border: 2px dashed var(--rahmen); border-radius: var(--taste); opacity: .8; }
 .laden { transition: transform .15s ease, box-shadow .15s ease; } .laden.ziel { background: var(--kachel); border-color: var(--voll); box-shadow: inset 0 0 0 2px var(--voll); color: var(--name); }
 html.zieht, html.zieht * { cursor: grabbing !important; }

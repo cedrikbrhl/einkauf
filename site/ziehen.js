@@ -1,7 +1,7 @@
 // Einkauf: Kacheln verschieben. Lange drücken hebt eine Kachel an. Wer jetzt zieht, verschiebt sie. Wer still hält (oder loslässt), öffnet die Details.
 // Ziel ist eine Stelle in einem Abschnitt (.gruppe mit data-abschnitt) oder ein Laden in der Leiste ([data-ziel]).
 // Die gedrückte Kachel bleibt bis zum Schluss im Dokument, nur unsichtbar: Verschwände sie, bräche das iPhone die Berührung ab.
-const WEIT = 8, STILL_MS = 500, RAND = 90, KURVE = 'cubic-bezier(.3, .7, .2, 1)';
+const WEIT = 8, STILL_MS = 500, LANDE_MS = 230, RAND = 90, KURVE = 'cubic-bezier(.3, .7, .2, 1)';
 let zug = null;
 
 /** Solange gezogen wird, darf nichts neu gezeichnet werden. */
@@ -123,7 +123,15 @@ async function lasseLos() {
   const auf = z.knopf?.dataset.ziel, r = (auf ? z.knopf : z.luecke).getBoundingClientRect();
   const x = r.left - parseFloat(z.bild.style.left), y = r.top - parseFloat(z.bild.style.top);
   const ziel = auf ? { transform: `translate(${x + r.width / 2 - z.li.offsetWidth / 2}px, ${y + r.height / 2 - z.li.offsetHeight / 2}px) scale(.2)`, opacity: 0 } : { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 };
-  if (!ruhig()) await z.bild.animate([{ transform: z.bild.style.transform, opacity: 1 }, ziel], { duration: 190, easing: KURVE, fill: 'forwards' }).finished.catch(() => {});
+  if (!ruhig()) {
+    const zeit = { duration: LANDE_MS, easing: KURVE, fill: 'forwards' };
+    // Der Schatten landet mit der Kachel. Blieb er bis zum Schluss stehen, verschwand er mit einem Ruck.
+    if (!auf) {
+      z.bild.classList.add('landet');
+      z.luecke.animate([{ opacity: 0 }], { duration: LANDE_MS / 2, fill: 'forwards' });
+    }
+    await z.bild.animate([{ transform: z.bild.style.transform, opacity: 1 }, ziel], zeit).finished.catch(() => {});
+  }
   if (zug !== z) return; // inzwischen abgebrochen
   const ul = z.luecke.parentElement, abschnitt = ul.closest('.gruppe').dataset.abschnitt;
   // Steht die Kachel schon an ihrem neuen Platz, gleitet beim Neuzeichnen nichts doppelt.
