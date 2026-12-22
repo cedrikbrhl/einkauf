@@ -94,8 +94,9 @@ function bewege() {
   }
   // Die Leiste liegt über der Liste: Dort zählen nur ihre Läden.
   const leiste = document.querySelector('.dock').getBoundingClientRect(), aufLeiste = p.y >= leiste.top;
-  const knopf = aufLeiste ? [...document.querySelectorAll('.dock [data-ziel]')].find((k) => { const r = k.getBoundingClientRect(); return p.x >= r.left && p.x <= r.right && p.y >= r.top - 6; }) : null;
+  const knopf = aufLeiste ? [...document.querySelectorAll('.dock [data-ziel]')].find((k) => { const r = k.getBoundingClientRect(); return p.x >= r.left - 3 && p.x <= r.right + 3 && p.y >= r.top - 6; }) : null;
   if (zug.knopf !== knopf) { zug.knopf?.classList.remove('ziel'); knopf?.classList.add('ziel'); zug.knopf = knopf; bild.classList.toggle('klein', !!knopf); }
+  zug.daneben = aufLeiste && !knopf;
   if (aufLeiste) return;
   const gruppen = [...document.querySelectorAll('#liste .gruppe')].filter((g) => g.offsetHeight);
   const abstand = (g) => { const r = g.getBoundingClientRect(); return p.y < r.top ? r.top - p.y : p.y > r.bottom ? p.y - r.bottom : 0; };
@@ -118,7 +119,7 @@ function rolle() {
   const tempo = (naehe) => Math.min(1, naehe / RAND) * 11;
   if (p.y >= leiste.top) {
     const laeden = document.querySelector('.laeden');
-    const dx = p.x > leiste.right - 50 ? 7 : p.x < leiste.left + 50 ? -7 : 0;
+    const dx = p.x > leiste.right - 50 ? 3 : p.x < leiste.left + 50 ? -3 : 0;
     if (laeden && dx) { laeden.scrollLeft += dx; bewege(); }
     return;
   }
@@ -137,6 +138,8 @@ function raeumeAuf(z) {
 async function lasseLos() {
   const z = zug;
   z.fertig = true;
+  // Auf der Leiste, aber auf keinem Laden: Da war kein Ziel gemeint, also zurück an den alten Platz.
+  if (z.daneben) setzeLuecke(z.herkunft, z.li);
   const auf = z.knopf?.dataset.ziel, r = (auf ? z.knopf : z.luecke).getBoundingClientRect();
   const x = r.left - parseFloat(z.bild.style.left), y = r.top - parseFloat(z.bild.style.top);
   const ziel = auf ? { transform: `translate(${x + r.width / 2 - z.li.offsetWidth / 2}px, ${y + r.height / 2 - z.li.offsetHeight / 2}px) scale(.2)`, opacity: 0 } : { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 };
@@ -152,6 +155,7 @@ async function lasseLos() {
   if (zug !== z) return; // inzwischen abgebrochen
   const ul = z.luecke.parentElement, abschnitt = ul.closest('.gruppe')?.dataset.abschnitt;
   // Steht die Kachel schon an ihrem neuen Platz, gleitet beim Neuzeichnen nichts doppelt.
+  if (z.daneben) { raeumeAuf(z); return z.abbruch(); }
   if (!auf) z.luecke.before(z.li);
   const reihe = [...ul.children].filter((el) => el.dataset.kachel).map((el) => el.dataset.kachel);
   raeumeAuf(z);

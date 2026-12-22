@@ -43,7 +43,7 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--raum); }
-html, body { transition: --raum .5s var(--feder), --tat .5s var(--feder); }
+html, body { transition: --raum .5s var(--feder); } html { transition: --raum .5s var(--feder), --tat .5s var(--feder); } /* --tat nur hier: Liefe es auf body noch einmal, kämen die Knöpfe zu spät */
 html, button, a, input, label, select, summary { touch-action: manipulation; }
 body { margin: 0; min-height: 100dvh; background: var(--raum); color: var(--tinte); font: 400 17px/1.35 var(--schrift); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 button, input, select { font: inherit; color: inherit; }
@@ -99,7 +99,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .kachel .bild { font-size: min(40px, 85cqh); line-height: 1.15; } .kachel .bild.buchstabe { display: grid; place-items: center; width: min(42px, 90cqh); height: min(42px, 90cqh); border-radius: calc(min(13px, 28cqh) * var(--mal)); background: var(--voll); color: var(--auf); font-size: min(24px, 52cqh); font-weight: 700; }
 .kachel .name { font-size: 16px; line-height: 1.15; font-weight: 600; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kachel .getrennt { hyphens: manual; -webkit-hyphens: manual; } /* Safari würde sonst trotzdem selbst trennen */
-.kachel .notiz { flex: none; font-size: 14px; line-height: 1.2; color: var(--zusatz); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kachel .notiz { flex: none; font-size: 15px; line-height: 1.2; color: var(--zusatz); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kachel .zweizeilig ~ .notiz { display: block; white-space: nowrap; text-overflow: ellipsis; } /* langer Name: Details nur in einer Zeile */
 .kachel .notiz b { font-weight: 650; color: var(--name); }
 .vorrat .haupt { background: var(--flaeche); color: var(--tinte); border-color: var(--rand); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante); } .vorrat .notiz { color: var(--leise); }
@@ -111,9 +111,16 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .kurz { max-width: 100%; transition: opacity .3s var(--feder); } .kurz.weg { opacity: 0; }
 .kurz .haupt { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 10px 0 11px; border-radius: 22px; background: color-mix(in oklab, var(--tinte) 5.5%, transparent); font-size: 15px; text-align: left; -webkit-touch-callout: none; }
 .kurz .haupt:active { background: color-mix(in oklab, var(--tinte) 13%, transparent); }
-.kurz .bild { font-size: 19px; line-height: 1; } .kurz .buchstabe { font-size: 15px; font-weight: 700; } .kurz .name { font-weight: 500; overflow-wrap: anywhere; } .kurz .notiz { color: var(--leise); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kurz svg { flex: none; width: 15px; height: 15px; color: var(--leise); }
+.kurz .bild { font-size: 19px; line-height: 1; } .kurz .buchstabe { font-size: 15px; font-weight: 700; } .kurz .name { font-weight: 500; overflow-wrap: break-word; } .kurz .notiz { color: var(--leise); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kurz svg { flex: none; width: 15px; height: 15px; color: var(--leise); }
 
 .weitere { min-height: 44px; padding: 0 12px; color: var(--leise); font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 4px; } .weitere svg { width: 16px; height: 16px; }
+
+/* Neu vom anderen: Die Kachel atmet einmal auf und trägt ein paar Sekunden ein „Neu“ auf der Kante, das von selbst geht. */
+.kachel.neu::before { content: "Neu"; position: absolute; z-index: 2; top: -7px; right: -3px; padding: 2px 7px 3px; border-radius: 9px; background: var(--tat); color: var(--auf); font-size: 12px; line-height: 1.2; font-weight: 700; pointer-events: none; animation: neu 6s var(--ab, 0ms) both; }
+.kachel.neu > .haupt { animation: atmet .9s calc(var(--ab, 0ms) + 200ms) var(--feder); }
+.kachel.weg::before { display: none; }
+@keyframes neu { 0%, 4% { transform: scale(.4); opacity: 0; animation-timing-function: var(--schwung); } 14%, 88% { transform: none; opacity: 1; animation-timing-function: var(--feder); } 100% { transform: scale(.9); opacity: 0; } }
+@keyframes atmet { 45% { transform: scale(1.045); } }
 
 /* Verschieben */
 .kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), var(--schweb); }
@@ -123,6 +130,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .luecke { border: 2px dashed var(--rahmen); border-radius: var(--taste); opacity: .8; }
 .laden.ziel { background: var(--kachel); border-color: var(--voll); box-shadow: inset 0 0 0 2px var(--voll); color: var(--name); }
 html.zieht, html.zieht * { cursor: grabbing !important; }
+.ungeplant { padding: 6px 2px 10px; color: var(--leise); } .ungeplant + .falte { margin-top: 0; }
 .falte + .falte { margin-top: 8px; } .gruppe + .falte { margin-top: 24px; }
 .falte summary { display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 16px 0 14px; border-radius: var(--taste); background: var(--flaeche); font-weight: 600; cursor: pointer; list-style: none; }
 .falte summary::-webkit-details-marker { display: none; }

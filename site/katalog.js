@@ -77,11 +77,13 @@ const DETAILS = Object.entries({
 
 /** Kennung eines Artikels: Schreibweisen wie „Müsli“ und „Muesli “ fallen zusammen. */
 export function normalisiere(name) {
-  return String(name).toLowerCase().normalize('NFC')
+  const text = String(name).toLowerCase().normalize('NFC');
+  return kennung(text) || (text.match(/[\p{L}\p{N}]+/gu) || []).join('-'); // ganz in anderer Schrift: „김치“ bleibt, wie es ist
+}
+const kennung = (text) => text
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 export const KATALOG = Object.entries(LISTE).flatMap(([kategorie, text]) =>
   text.split(';').flatMap((gruppe) => {

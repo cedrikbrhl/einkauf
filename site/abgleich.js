@@ -1,25 +1,27 @@
 // Einkauf: Stand für den Abgleich zwischen den Handys. Kennt Firebase nicht, nur ein „Tor“ zur Datenbank:
 //   lausche(sammlung, melde({daten, vomServer, offen}), fehler(code)) → beenden()
-//   schreibe(ops) → Promise, erfüllt, sobald die Datenbank auf diesem Gerät die Änderung kennt (nicht erst der Server)
+//   schreibe(ops) → Promise, erfüllt, sobald die Datenbank auf diesem Gerät die Änderung kennt (nicht erst der Server).
+//     Lehnt mit {geraet: true} ab, wenn das Gerät sie nicht speichern konnte. Dann bleibt sie in der Warteschlange.
 // Gezeigt wird immer: zuletzt gemeldeter Stand plus eigene Änderungen, die dort noch fehlen. So springt nichts zurück.
 // Beides liegt auch in der Ablage. Darum ist die Liste beim Öffnen sofort da, und nichts geht verloren,
 // wenn die App schließt, bevor die Anmeldung steht.
 import { anwenden } from './logic.js';
 
 const STAND = 'einkauf-abgleich', WARTEND = 'einkauf-wartend', SAMMLUNGEN = ['artikel', 'liste', 'kaeufe', 'listen'];
+const halte = (uhr) => { uhr.unref?.(); return uhr; }; // hält in Node den Prozess nicht offen
 const leer = () => ({ artikel: {}, liste: {}, kaeufe: {}, listen: {} });
 const istObjekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
-export function abgleichSpeicher({ ablage }) {
+export function abgleichSpeicher({ ablage, pause = 1500 }) {
   const lies = (k) => { try { return JSON.parse(ablage.getItem(k)); } catch { return null; } };
-  const lege = (k, v) => { try { ablage.setItem(k, JSON.stringify(v)); } catch { /* voll oder gesperrt: nur im Arbeitsspeicher */ } };
+  const lege = (k, v) => { try { ablage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* voll oder gesperrt: nur im Arbeitsspeicher */ } };
   const alt = lies(STAND), gueltig = istObjekt(alt) && SAMMLUNGEN.every((s) => istObjekt(alt[s]));
   let basis = gueltig ? alt : leer();
   let wartend = lies(WARTEND);
   if (!Array.isArray(wartend)) wartend = [];
   wartend = wartend.filter(Array.isArray).map((ops) => ({ ops }));
-  let stand = null, tor = null, enden = [], uhr = 0;
-  let status = { geladen: gueltig, verbunden: false, offen: false, fehler: null };
+  let stand = null, tor = null, enden = [], uhr = 0, nochmal = 0, gescheitert = 0, gesichert = true;
+  let status = { geladen: gueltig, verbunden: false, offen: false, fehler: null, gestoert: false };
   const vomServer = new Set(), beiStand = new Set(), beiStatus = new Set(), quelle = {};
 
   const rechne = () => { stand = wartend.reduce((s, w) => anwenden(s, w.ops), basis); };
@@ -30,19 +32,37 @@ export function abgleichSpeicher({ ablage }) {
     status = naechster;
     for (const fn of beiStatus) fn(status);
   };
-  const legeWartend = () => lege(WARTEND, wartend.map((w) => w.ops));
+  const legeWartend = () => { gesichert = lege(WARTEND, wartend.map((w) => w.ops)); };
   const sichere = () => { clearTimeout(uhr); uhr = 0; if (status.geladen) lege(STAND, basis); };
   const sichereBald = () => { if (!uhr) { uhr = setTimeout(sichere, 400); uhr.unref?.(); } };
 
   function sende(w) {
-    const hier = tor;
-    const fertig = () => { if (tor !== hier || !wartend.includes(w)) return; wartend = wartend.filter((x) => x !== w); legeWartend(); melde(); };
-    hier.schreibe(w.ops).then(fertig, fertig);
+    const hier = tor, gilt = () => tor === hier && wartend.includes(w);
+    w.unterwegs = true;
+    // Antwortet der Gerätespeicher gar nicht, hängt er. In kurzen Schritten gezählt, damit eine Pause im Hintergrund nicht als Wartezeit gilt.
+    let schritte = 0;
+    const zaehle = () => { if (!gilt()) return; if (++schritte > 4) setzeStatus({ gestoert: true }); else w.uhr = halte(setTimeout(zaehle, pause)); };
+    w.uhr = halte(setTimeout(zaehle, pause));
+    const fertig = () => {
+      clearTimeout(w.uhr);
+      if (!gilt()) return;
+      gescheitert = 0; wartend = wartend.filter((x) => x !== w); legeWartend(); melde();
+      if (status.gestoert) { setzeStatus({ gestoert: false }); sendeRest(); }
+    };
+    hier.schreibe(w.ops).then(fertig, (e) => { if (!e?.geraet) return fertig(); clearTimeout(w.uhr); w.unterwegs = false; if (gilt()) stocke(); });
+  }
+  const sendeRest = () => { for (const w of wartend) if (!w.unterwegs) sende(w); };
+  /** Der Gerätespeicher der Datenbank streikt. Einmal noch versuchen, dann hilft nur neu laden. Bis dahin geht nichts mehr hinaus, sonst überholte Neues das Alte. */
+  const stockt = () => !!nochmal || status.gestoert;
+  function stocke() {
+    if (stockt()) return;
+    if (gescheitert++) return setzeStatus({ gestoert: true });
+    nochmal = setTimeout(() => { nochmal = 0; sendeRest(); }, pause);
   }
   function verbinde(neuesTor) {
     trenne();
     tor = neuesTor;
-    setzeStatus({ fehler: null });
+    setzeStatus({ fehler: null, gestoert: false });
     enden = SAMMLUNGEN.map((s) => neuesTor.lausche(s, (m) => {
       if (tor !== neuesTor) return;
       // Frisch angelegter Gerätespeicher der Datenbank ist leer: Das heißt noch nicht, dass die Liste leer ist.
@@ -54,10 +74,11 @@ export function abgleichSpeicher({ ablage }) {
       setzeStatus({ geladen: status.geladen || vomServer.size === SAMMLUNGEN.length, verbunden: SAMMLUNGEN.every((x) => quelle[x]?.vomServer), offen: SAMMLUNGEN.some((x) => quelle[x]?.offen) });
       if (neu) { sichereBald(); melde(); }
     }, (code) => { if (tor === neuesTor) setzeStatus({ fehler: code, verbunden: false }); }));
-    for (const w of wartend) sende(w);
+    for (const w of wartend) w.unterwegs = false;
+    sendeRest();
   }
   function trenne() {
-    tor = null;
+    tor = null; clearTimeout(nochmal); nochmal = 0; gescheitert = 0;
     for (const ende of enden.splice(0)) ende();
     for (const s of SAMMLUNGEN) delete quelle[s];
     vomServer.clear();
@@ -68,11 +89,13 @@ export function abgleichSpeicher({ ablage }) {
   return {
     stand: () => stand,
     status: () => status,
+    /** Liegen alle wartenden Änderungen sicher auf dem Gerät? */
+    gesichert: () => gesichert,
     schreibe(ops) {
       if (!ops.length) return;
       const w = { ops };
       wartend = [...wartend, w]; legeWartend();
-      if (tor) sende(w);
+      if (tor && !stockt()) sende(w);
       melde();
     },
     beiAenderung: (fn) => { beiStand.add(fn); return () => beiStand.delete(fn); },

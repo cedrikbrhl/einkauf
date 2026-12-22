@@ -118,3 +118,45 @@ test('gesperrter Browser-Speicher: läuft trotzdem', async () => {
   s.verbinde(db.tor); db.alles(); s.schreibe([setze('e1')]); await db.gibFrei();
   assert.ok(s.stand().liste.e1);
 });
+
+/** Tor, dessen Gerätespeicher gerade nicht schreiben kann. */
+function gestoertesTor(db, wieOft) {
+  const versuche = [];
+  return { versuche, tor: { ...db.tor, schreibe: (ops) => { versuche.push(ops); return versuche.length <= wieOft ? Promise.reject(Object.assign(new Error('put'), { geraet: true })) : db.tor.schreibe(ops); } } };
+}
+
+test('Gerät konnte nicht speichern: Änderung bleibt in der Warteschlange und wird wiederholt', async () => {
+  const ab = ablage(), db = datenbank(), g = gestoertesTor(db, 1), s = abgleichSpeicher({ ablage: ab, pause: 5 });
+  s.verbinde(g.tor); db.alles(); s.schreibe([setze('e1')]); await ruhe(); await ruhe(); await db.gibFrei();
+  assert.ok(db.server.liste.e1);
+  assert.equal(s.status().gestoert, false);
+  assert.equal(ab.m.get('einkauf-wartend'), '[]');
+});
+
+test('Gerät speichert dauerhaft nicht: nichts verschwindet, Hinweis, nach dem Neustart geht alles der Reihe nach raus', async () => {
+  const ab = ablage(), db = datenbank(), g = gestoertesTor(db, 99), s = abgleichSpeicher({ ablage: ab, pause: 5 });
+  s.verbinde(g.tor); db.alles(); s.schreibe([setze('e1')]); await new Promise((r) => setTimeout(r, 40));
+  assert.equal(s.status().gestoert, true); assert.equal(s.gesichert(), true);
+  const bisher = g.versuche.length;
+  s.schreibe([setze('e2')]);
+  assert.equal(g.versuche.length, bisher, 'überholt die erste nicht');
+  assert.deepEqual(Object.keys(s.stand().liste), ['e1', 'e2']);
+  const db2 = datenbank(), neu = abgleichSpeicher({ ablage: ab });
+  neu.verbinde(db2.tor); db2.alles();
+  assert.deepEqual(db2.auftraege.map((a) => a.ops[0].id), ['e1', 'e2']);
+});
+
+test('nimmt die Datenbank eine Änderung nicht an, bleibt sie nicht ewig liegen', async () => {
+  const ab = ablage(), db = datenbank(), s = abgleichSpeicher({ ablage: ab, pause: 5 });
+  s.verbinde({ ...db.tor, schreibe: () => Promise.reject(new Error('ungültig')) }); db.alles(); s.schreibe([setze('e1')]); await ruhe();
+  assert.equal(ab.m.get('einkauf-wartend'), '[]'); assert.equal(s.status().gestoert, false);
+});
+
+test('Gerätespeicher hängt: Hinweis kommt, Späteres wartet; löst es sich, geht alles weiter', async () => {
+  const ab = ablage(), db = datenbank(), s = abgleichSpeicher({ ablage: ab, pause: 5 });
+  s.verbinde(db.tor); db.alles(); s.schreibe([setze('e1')]); await new Promise((r) => setTimeout(r, 60));
+  assert.equal(s.status().gestoert, true);
+  s.schreibe([setze('e2')]); assert.equal(db.auftraege.length, 1);
+  await db.gibFrei(); assert.equal(s.status().gestoert, false);
+  await db.gibFrei(); assert.deepEqual(Object.keys(db.server.liste), ['e1', 'e2']); assert.equal(ab.m.get('einkauf-wartend'), '[]');
+});

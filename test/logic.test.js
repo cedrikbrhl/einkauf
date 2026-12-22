@@ -625,3 +625,49 @@ test('Ein Laden, den diese Version noch nicht kennt, lässt nichts verschwinden'
   assert.equal(L.standort(s, 'cedrik', T0), null);
   assert.equal(L.lernfrage(s, 'hummus'), null);
 });
+
+test('„Milch und Eier“ sind zwei Artikel, wenn beide bekannt sind und das Ganze nicht', () => {
+  const z = (t, s = leer()) => L.zerlege(s, t).map((x) => (x.notiz ? `${x.name}|${x.notiz}` : x.name));
+  assert.deepEqual(z('Milch und Eier'), ['Milch', 'Eier']);
+  assert.deepEqual(z('2 Gurken und 500 g Mehl, Brot & Butter'), ['Gurken|2', 'Mehl|500 g', 'Brot', 'Butter']);
+  assert.deepEqual(z('Salz und Pfeffer und Reis'), ['Salz', 'Pfeffer', 'Reis']);
+  for (const t of ['Tücher und Lappen für Bad', 'Holunder', 'Milch und', 'Kinder und Eltern']) assert.deepEqual(z(t), [t]);
+  assert.deepEqual(z('Salz und Pfeffer', { ...leer(), artikel: { 'salz-und-pfeffer': { name: 'Salz und Pfeffer' } } }), ['Salz und Pfeffer']);
+});
+
+test('Namen in anderer Schrift bekommen eine eigene Kennung', () => {
+  let s = rein(rein(leer(), '김치'), '味噌');
+  assert.deepEqual(L.kacheln(s, T0).map((k) => k.name).sort(), ['味噌', '김치'].sort());
+  s = rein(s, '김치'); assert.equal(L.kacheln(s, T0).length, 2);
+  assert.deepEqual(L.zerlege(leer(), '味噌').map((x) => x.name), ['味噌']);
+  assert.equal(L.ansicht(rein(s, 'Brot'), 'lidl', T0).gruppen[0].kacheln[0].name, 'Brot', 'steht hinter den bekannten Kategorien');
+});
+
+test('Haushalt gibt es vielleicht auch bei Lidl, REWE und Aldi, Drogerie nicht', () => {
+  const s = mit('Toilettenpapier', 'Shampoo');
+  for (const l of ['lidl', 'rewe', 'aldi']) assert.deepEqual(L.ansicht(s, l, T0).vielleicht.map((k) => k.id), ['toilettenpapier'], l);
+  assert.equal(planer(s, 'toilettenpapier'), 'dm');
+  assert.deepEqual(L.reihenfolge(L.artikelVon(s, 'toilettenpapier'), {}), ['dm', 'rossmann', 'andere']);
+});
+
+test('Einträge einer gelöschten Liste kommen nach Hause', () => {
+  let s = { ...leer(), listen: { urlaub: { name: 'Urlaub', seit: 1 } } };
+  s = rein(rein(rein(s, 'Reisepass', { liste: 'weg' }), 'Buch', { liste: 'urlaub' }), 'Brot');
+  const r = L.holeHeim(s);
+  assert.deepEqual(r.namen, ['Reisepass']);
+  s = L.anwenden(s, r.ops);
+  assert.deepEqual(L.kacheln(L.nurListe(s, L.ZUHAUSE), T0).map((k) => k.id).sort(), ['brot', 'reisepass']);
+  assert.deepEqual(L.holeHeim(s), { ops: [], namen: [] });
+});
+
+test('neu vom anderen: nur fremde Einträge, die dieses Gerät noch nicht gezeigt hat', () => {
+  let s = rein(rein(rein(leer(), 'Brot', { ich: 'laura' }), 'Reis', { ich: 'laura' }), 'Tofu', { ich: 'cedrik' });
+  const id = (a) => Object.entries(s.liste).find(([, e]) => e.artikel === a)[0];
+  const neu = (ich, ...gesehen) => [...L.neuVomAnderen(s, ich, new Set(gesehen))].sort();
+  assert.deepEqual(neu('cedrik'), ['brot', 'reis']);
+  assert.deepEqual(neu('cedrik', id('brot')), ['reis']);
+  assert.deepEqual(neu('laura'), ['tofu']);
+  // Beide tragen dasselbe ein: eine Kachel, die ich schon kenne.
+  s = L.anwenden(s, [{ typ: 'set', sammlung: 'liste', id: 'doppelt', daten: { artikel: 'tofu', von: 'laura', seit: T0 } }]);
+  assert.deepEqual(neu('cedrik', id('brot'), id('reis')), []);
+});

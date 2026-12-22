@@ -28,9 +28,12 @@ export const KETTEN = {
 };
 
 /** Läden, in die niemand geschickt wird, die ein Artikel aber auch haben kann: nur für „Vielleicht auch hier“. */
+const haushalt = (artikel) => artikel.kategorie === 'Haushalt';
 export const AUCH = {
-  aldi: (artikel, art) => art === 'lebensmittel',
+  lidl: haushalt,
+  rewe: haushalt,
+  aldi: (artikel, art) => art === 'lebensmittel' || haushalt(artikel),
   asia: (artikel) => ASIATISCH.has(artikel.name),
 };
-const ASIATISCH = new Set(`Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln, Reis, Basmatireis, Sushireis, Nori, Misopaste, Sojasoße, Sesamöl, Ketjap Manis, Kokosmilch, Sesam, Curry,
+const ASIATISCH = new Set(`Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln, Reis, Basmatireis, Sushireis, Nori, Misopaste, Sojasoße, Sesamöl, Ketjap Manis, Kokosmilch, Sesam, Curry, Currypaste, Sriracha, Sambal Oelek, Gochujang, Mirin, Reisessig, Reispapier, Panko, Kimchi, Mungbohnen, Zitronengras,
   Tofu, Räuchertofu, Seidentofu, Tempeh, Edamame, Sprossen, Pak Choi, Chinakohl, Shiitake, Kräuterseitlinge, Koriander, Ingwer, Chili, Limetten, Zuckerschoten, Gyoza, Frühlingsrollen, Röstzwiebeln, Cashews, Grüntee`.split(/,\s*/));

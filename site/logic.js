@@ -89,6 +89,12 @@ export function benenneListe(stand, id, eingabe) {
 
 export const ordneListen = (stand, reihe) => reihe.flatMap((id, platz) => (stand.listen?.[id]?.platz === platz ? [] : aendereListe(stand, id, { platz })));
 
+/** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug. */
+export function holeHeim(stand) {
+  const heimlos = Object.entries(stand.liste).filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste]);
+  return { ops: heimlos.map(([id]) => ({ typ: 'update', sammlung: 'liste', id, daten: { liste: ZUHAUSE } })), namen: [...new Set(heimlos.map(([, e]) => artikelVon(stand, e.artikel).name))] };
+}
+
 export function loescheListe(stand, id) {
   if (id === ZUHAUSE) return [];
   const weg = (sammlung) => Object.entries(stand[sammlung]).filter(([, x]) => gehoert(x) === id).map(([k]) => ({ typ: 'delete', sammlung, id: k }));
@@ -153,6 +159,13 @@ export function kacheln(stand, jetzt) {
   });
 }
 
+/** Artikel, die nur der andere eingetragen hat und die dieses Gerät noch nicht gezeigt hat. `gesehen` sind Kennungen von Einträgen. */
+export function neuVomAnderen(stand, ich, gesehen) {
+  const neu = new Set(), alt = new Set();
+  for (const [id, e] of Object.entries(stand.liste)) (e.von === ich || gesehen.has(id) ? alt : neu).add(e.artikel);
+  return new Set([...neu].filter((a) => !alt.has(a)));
+}
+
 function zusammen(eintraege) {
   const alle = eintraege.map(([, e]) => e);
   const fehltAlle = {};
@@ -166,7 +179,7 @@ function zusammen(eintraege) {
 
 const rang = (k) => { const i = KATEGORIEN.indexOf(k.kategorie); return i < 0 ? KATEGORIEN.length : i; };
 /** Name als Zahl von 0 bis 1, damit sich Alphabet und eigene Plätze auf einer Skala vergleichen lassen. */
-const nameZahl = (name) => [...normalisiere(name).slice(0, 8)].reduce((z, c, i) => z + ((c < 'a' ? 1 : c.charCodeAt(0) - 95) / 28) * 28 ** -i, 0);
+const nameZahl = (name) => [...normalisiere(name).slice(0, 8)].reduce((z, c, i) => z + ((c < 'a' ? 1 : Math.min(27, c.charCodeAt(0) - 95)) / 28) * 28 ** -i, 0);
 /** Platz einer Kachel in einem Abschnitt. Ohne eigenen Platz zählen Kategorie und Alphabet. `ort` ist der Laden oder die Liste. */
 const platzVon = (k, ort) => k.platz?.[ort] ?? rang(k) * 1000 + nameZahl(k.name);
 const sortiert = (ks, ort) => [...ks].sort((a, b) => b.vorn - a.vorn || platzVon(a, ort) - platzVon(b, ort) || a.name.localeCompare(b.name, 'de'));
@@ -208,9 +221,9 @@ const ZAHLWORT = { ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 
 const VORN = new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})\\.?|x|×|mal)?\\s+(.*\\p{L}.*)$`, 'iu');
 const HINTEN = new RegExp(`^(.*\\p{L}.*?)\\s+(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})|x|×)?$`, 'iu');
 const angabe = (zahl, einheit) => (einheit ? `${zahl} ${einheit}` : zahl);
+const kennt = (stand, t) => !!stand.artikel[artikelId(stand, t)] || !!katalogArtikel(t);
 function mengeUndName(stand, text) {
-  const kennt = (t) => !!stand.artikel[artikelId(stand, t)] || !!katalogArtikel(t);
-  if (kennt(text)) return { name: text, notiz: '' }; // „Vitamin B12“
+  if (kennt(stand, text)) return { name: text, notiz: '' }; // „Vitamin B12“
   const wort = /^(\p{L}+)\s+(.+)$/u.exec(text), zahl = wort && ZAHLWORT[wort[1].toLowerCase()];
   const vorn = VORN.exec(zahl ? `${zahl} ${wort[2]}` : text);
   if (vorn) {
@@ -220,10 +233,15 @@ function mengeUndName(stand, text) {
   }
   // Hinten zählt eine Zahl nur bei bekannten Artikeln als Menge, sonst gehört sie wohl zum Namen.
   const hinten = HINTEN.exec(text);
-  return hinten && kennt(hinten[1]) ? { name: hinten[1], notiz: angabe(hinten[2], hinten[3]) } : { name: text, notiz: '' };
+  return hinten && kennt(stand, hinten[1]) ? { name: hinten[1], notiz: angabe(hinten[2], hinten[3]) } : { name: text, notiz: '' };
 }
 /** „2 Gurken, 500 g Mehl, Brot“ → drei Artikel, die Menge steht als Notiz dabei. Auch so, wie das iPhone Diktiertes schreibt. */
-export const zerlege = (stand, eingabe) => String(eingabe).split(/,(?!\d)|(?<!\d),|;|\n/).map((t) => t.trim().replace(/\s+/g, ' ')).filter((t) => normalisiere(t)).map((t) => mengeUndName(stand, t));
+export const zerlege = (stand, eingabe) => String(eingabe).split(/,(?!\d)|(?<!\d),|;|\n/).map((t) => t.trim().replace(/\s+/g, ' ')).filter((t) => normalisiere(t)).flatMap((t) => {
+  if (kennt(stand, t)) return mengeUndName(stand, t);
+  // „Milch und Eier“: nur trennen, wenn jeder Teil für sich ein bekannter Artikel ist.
+  const einzeln = t.split(/\s+(?:und|&|\+)\s+/i).map((x) => mengeUndName(stand, x));
+  return einzeln.length > 1 && einzeln.every((x) => kennt(stand, x.name)) ? einzeln : mengeUndName(stand, t);
+});
 
 /** Neue Mengenangabe für etwas, das schon auf der Liste steht. */
 function neueNotiz(alt, neu) {
