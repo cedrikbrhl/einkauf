@@ -143,6 +143,9 @@ try {
   pruefe('„Rückgängig“ bringt sie beim anderen zurück zu Lidl', await b.bis(folge('reis', 'linsen')) !== null);
   for (const x of ['linsen', 'reis', 'mehl']) { await b.abhaken(x); await a.bis(`!${a.kachel(x)}`); await warte(500); }
 
+  await a.js(`document.querySelector('[data-f=listen]').click()`); await a.bis(`document.querySelector('[data-f=liste-zuhause]')`); await a.js(`document.querySelector('[data-f=liste-zuhause]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`); await a.bis(`document.querySelector('[data-f=farbe-3]')`); await a.js(`document.querySelector('[data-f=farbe-3]').click();document.querySelector('#blatt .fertig').click()`);
+  pruefe('neue Farbe von „Zuhause“ kommt beim anderen an', await b.bis(`document.documentElement.style.getPropertyValue('--ton')==='305'`) !== null); await warte(600);
+
   await a.netz(false); await a.eintragen('Tomaten'); await warte(700); await a.ende(true);
   a = await geraet('Cedrik', a.profil, true); alle.push(a);
   const t5 = await a.bis(a.kachel('tomaten'), 8000);

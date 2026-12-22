@@ -1,4 +1,5 @@
 // Einkauf: Kacheln verschieben. Lange drücken hebt eine Kachel an. Wer jetzt zieht, verschiebt sie. Wer still hält (oder loslässt), öffnet die Details.
+// Im Blatt „Meine Listen“ sortiert dasselbe die Listen: Dort gibt es nur die eine Reihe und keine Leiste.
 // Ziel ist eine Stelle in einem Abschnitt (.gruppe mit data-abschnitt) oder ein Laden in der Leiste ([data-ziel]).
 // Die gedrückte Kachel bleibt bis zum Schluss im Dokument, nur unsichtbar: Verschwände sie, bräche das iPhone die Berührung ab.
 import { kurve } from './gleiten.js';
@@ -33,7 +34,7 @@ export function stelle(punkt, orte, luecke) {
  */
 export function hebeAn(li, e, { antippen, ablegen, abbruch, jetzt = null }) {
   if (zug) return;
-  zug = { li, id: li.dataset.kachel, zeiger: e.pointerId, start: { x: e.clientX, y: e.clientY }, punkt: { x: e.clientX, y: e.clientY }, antippen, ablegen, abbruch };
+  zug = { li, id: li.dataset.kachel, zeiger: e.pointerId, start: { x: e.clientX, y: e.clientY }, punkt: { x: e.clientX, y: e.clientY }, antippen, ablegen, abbruch, blatt: li.closest('dialog') };
   li.classList.add('gehoben');
   warteStill();
   if (jetzt) { zug.punkt = { x: jetzt.clientX, y: jetzt.clientY }; beginne(); }
@@ -55,21 +56,21 @@ function beginne() {
   clearTimeout(zug.uhr);
   const { li } = zug, r = li.getBoundingClientRect(), ul = li.parentElement;
   const bild = li.cloneNode(true);
-  bild.removeAttribute('data-kachel'); bild.className = 'kachel fliegt'; bild.inert = true;
+  bild.removeAttribute('data-kachel'); bild.className = `${li.classList[0]} fliegt`; bild.inert = true;
   bild.dataset.laden = li.closest('[data-laden]').dataset.laden;
   if (bild.dataset.laden === 'liste') bild.style.setProperty('--ton', getComputedStyle(li).getPropertyValue('--ton'));
   Object.assign(bild.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${li.offsetWidth}px`, height: `${li.offsetHeight}px` });
   const luecke = document.createElement('li'); luecke.className = 'luecke'; luecke.style.minHeight = `${li.offsetHeight}px`;
   Object.assign(zug, { bild, luecke, herkunft: ul, griff: { x: zug.start.x - r.left, y: zug.start.y - r.top } });
   li.before(luecke); li.classList.remove('gehoben'); li.classList.add('versteckt');
-  document.body.append(bild); document.documentElement.classList.add('zieht');
+  (zug.blatt || document.body).append(bild); document.documentElement.classList.add('zieht');
   zug.takt = requestAnimationFrame(rolle);
   bewege();
 }
 
 /** Verschiebt die Lücke. Alle anderen Kacheln und Überschriften gleiten an ihren neuen Platz. */
 function setzeLuecke(ul, vor) {
-  const teile = [...document.querySelectorAll('#liste .gruppe > *:not(ul), #liste .gruppe [data-kachel]:not(.versteckt), #liste > :not(.gruppe)')];
+  const teile = zug.blatt ? kachelnIn(ul).filter((el) => el !== zug.luecke) : [...document.querySelectorAll('#liste .gruppe > *:not(ul), #liste .gruppe [data-kachel]:not(.versteckt), #liste > :not(.gruppe)')];
   const alt = teile.map((el) => el.getBoundingClientRect());
   ul.insertBefore(zug.luecke, vor);
   if (ruhig()) return;
@@ -82,8 +83,15 @@ function setzeLuecke(ul, vor) {
 }
 
 function bewege() {
-  const { punkt: p, bild, griff } = zug;
-  bild.style.transform = `translate(${p.x - griff.x - parseFloat(bild.style.left)}px, ${p.y - griff.y - parseFloat(bild.style.top)}px) scale(1.06)`;
+  const { punkt: p, bild, griff, blatt } = zug;
+  bild.style.transform = `translate(${p.x - griff.x - parseFloat(bild.style.left)}px, ${p.y - griff.y - parseFloat(bild.style.top)}px) scale(${blatt ? 1.03 : 1.06})`;
+  if (blatt) {
+    // Eine Spalte: Nur die Höhe zählt, auch neben, über und unter der Reihe.
+    const ul = zug.herkunft, reihe = kachelnIn(ul), orte = reihe.map((el) => ortVon(el, ul)), letzter = orte.at(-1);
+    const vor = stelle({ x: orte[0].x + 1, y: Math.min(Math.max(p.y, orte[0].y), letzter.y + letzter.h) }, orte, reihe.indexOf(zug.luecke));
+    if (vor !== null) setzeLuecke(ul, reihe[vor] || null);
+    return;
+  }
   // Die Leiste liegt über der Liste: Dort zählen nur ihre Läden.
   const leiste = document.querySelector('.dock').getBoundingClientRect(), aufLeiste = p.y >= leiste.top;
   const knopf = aufLeiste ? [...document.querySelectorAll('.dock [data-ziel]')].find((k) => { const r = k.getBoundingClientRect(); return p.x >= r.left && p.x <= r.right && p.y >= r.top - 6; }) : null;
@@ -100,7 +108,13 @@ function bewege() {
 function rolle() {
   if (!zug?.bild || zug.fertig) return;
   zug.takt = requestAnimationFrame(rolle);
-  const { punkt: p } = zug, leiste = document.querySelector('.dock').getBoundingClientRect(), oben = document.getElementById('kopf').getBoundingClientRect().bottom;
+  const { punkt: p, blatt } = zug;
+  if (blatt) {
+    const r = blatt.getBoundingClientRect(), dy = p.y > r.bottom - RAND ? 9 : p.y < r.top + RAND ? -9 : 0, vorher = blatt.scrollTop;
+    if (dy) { blatt.scrollTop += dy; if (blatt.scrollTop !== vorher) bewege(); }
+    return;
+  }
+  const leiste = document.querySelector('.dock').getBoundingClientRect(), oben = document.getElementById('kopf').getBoundingClientRect().bottom;
   const tempo = (naehe) => Math.min(1, naehe / RAND) * 11;
   if (p.y >= leiste.top) {
     const laeden = document.querySelector('.laeden');
@@ -136,7 +150,7 @@ async function lasseLos() {
     await z.bild.animate([{ transform: z.bild.style.transform, opacity: 1 }, ziel], zeit).finished.catch(() => {});
   }
   if (zug !== z) return; // inzwischen abgebrochen
-  const ul = z.luecke.parentElement, abschnitt = ul.closest('.gruppe').dataset.abschnitt;
+  const ul = z.luecke.parentElement, abschnitt = ul.closest('.gruppe')?.dataset.abschnitt;
   // Steht die Kachel schon an ihrem neuen Platz, gleitet beim Neuzeichnen nichts doppelt.
   if (!auf) z.luecke.before(z.li);
   const reihe = [...ul.children].filter((el) => el.dataset.kachel).map((el) => el.dataset.kachel);

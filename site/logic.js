@@ -53,21 +53,40 @@ export function nurListe(stand, liste) {
   return { ...stand, liste: nur(stand.liste), kaeufe: nur(stand.kaeufe) };
 }
 
+/** Die Reihenfolge bestimmt `platz`, sobald einmal sortiert wurde. Neue Listen kommen ans Ende. „Zuhause“ steht anfangs vorn. */
 export function listen(stand) {
   const anzahl = (id) => new Set(Object.values(stand.liste).filter((e) => gehoert(e) === id).map((e) => e.artikel)).size;
-  const weitere = Object.entries(stand.listen || {}).sort(([, a], [, b]) => a.seit - b.seit).map(([id, l]) => ({ id, name: l.name, farbe: l.farbe || 0 }));
-  return [{ id: ZUHAUSE, name: 'Zuhause', farbe: 0 }, ...weitere].map((l) => ({ ...l, anzahl: anzahl(l.id) }));
+  return Object.entries({ [ZUHAUSE]: { name: 'Zuhause', seit: 0 }, ...stand.listen })
+    .sort(([, a], [, b]) => (a.platz ?? 1e6) - (b.platz ?? 1e6) || (a.seit || 0) - (b.seit || 0))
+    .map(([id, l]) => ({ id, name: l.name, farbe: l.farbe || 0, anzahl: anzahl(id) }));
 }
+
+const listenName = (eingabe) => String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 30);
 
 /** Gibt es den Namen schon, wird die vorhandene Liste benutzt. */
 export function neueListe(stand, eingabe, { jetzt, neueId }) {
-  const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 30);
+  const name = listenName(eingabe);
   if (!name) return null;
   const da = listen(stand).find((l) => l.name.toLowerCase() === name.toLowerCase());
   if (da) return { ops: [], id: da.id };
   const id = neueId();
   return { ops: [{ typ: 'set', sammlung: 'listen', id, daten: { name, farbe: listen(stand).length, seit: jetzt } }], id };
 }
+
+/** Name, Farbe oder Platz. „Zuhause“ gibt es auch ohne Dokument: Es entsteht erst hier, darum gleich mit Name und `seit`. */
+export function aendereListe(stand, id, daten) {
+  if (id !== ZUHAUSE) return [{ typ: 'update', sammlung: 'listen', id, daten }];
+  return [{ typ: 'merge', sammlung: 'listen', id, daten: { ...(!stand.listen?.[ZUHAUSE] && { name: 'Zuhause', seit: 0 }), ...daten } }];
+}
+
+/** Neuer Name, oder null, wenn er leer ist oder schon einer anderen Liste gehört. */
+export function benenneListe(stand, id, eingabe) {
+  const name = listenName(eingabe), alle = listen(stand);
+  if (!name || alle.some((l) => l.id !== id && l.name.toLowerCase() === name.toLowerCase())) return null;
+  return alle.find((l) => l.id === id)?.name === name ? [] : aendereListe(stand, id, { name });
+}
+
+export const ordneListen = (stand, reihe) => reihe.flatMap((id, platz) => (stand.listen?.[id]?.platz === platz ? [] : aendereListe(stand, id, { platz })));
 
 export function loescheListe(stand, id) {
   if (id === ZUHAUSE) return [];

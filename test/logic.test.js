@@ -574,3 +574,19 @@ test('Suche verzeiht einen Tippfehler, aber nur dann', () => {
   assert.deepEqual(namen('Quatschding'), []);
   assert.equal(namen('Reis')[0], 'Reis');
 });
+
+test('Listen bearbeiten: Farbe, Name und Reihenfolge, auch für „Zuhause“', () => {
+  let s = { artikel: {}, liste: {}, kaeufe: {}, listen: { u: { name: 'Urlaub', farbe: 1, seit: 5 }, b: { name: 'Baumarkt', farbe: 2, seit: 6 } } };
+  const tue = (ops) => { s = L.anwenden(s, ops); };
+  tue(L.aendereListe(s, 'u', { farbe: 4 })); tue(L.aendereListe(s, 'zuhause', { farbe: 3 }));
+  assert.deepEqual(L.listen(s).map((l) => [l.id, l.name, l.farbe]), [['zuhause', 'Zuhause', 3], ['u', 'Urlaub', 4], ['b', 'Baumarkt', 2]]);
+  tue(L.ordneListen(s, ['b', 'zuhause', 'u']));
+  assert.deepEqual(L.listen(s).map((l) => l.id), ['b', 'zuhause', 'u']);
+  assert.deepEqual(L.ordneListen(s, ['b', 'zuhause', 'u']), []);
+  tue(L.neueListe(s, 'Japan', { jetzt: 1, neueId: () => 'j' }).ops);
+  assert.deepEqual(L.listen(s).map((l) => l.id), ['b', 'zuhause', 'u', 'j']);
+  tue(L.benenneListe(s, 'u', '  Urlaub   2027 ')); tue(L.benenneListe(s, 'zuhause', 'Daheim'));
+  assert.deepEqual(L.listen(s).map((l) => [l.name, l.farbe]), [['Baumarkt', 2], ['Daheim', 3], ['Urlaub 2027', 4], ['Japan', 3]]);
+  assert.equal(L.benenneListe(s, 'u', 'japan'), null); assert.equal(L.benenneListe(s, 'u', ' '), null); assert.deepEqual(L.benenneListe(s, 'u', 'Urlaub 2027'), []);
+  assert.deepEqual(L.anwenden(s, L.aendereListe(s, 'inzwischen-geloescht', { farbe: 2 })).listen, s.listen);
+});
