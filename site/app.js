@@ -35,6 +35,10 @@ if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
 let listeId = merke.lies('liste') || L.ZUHAUSE;
 /** „Alle“ nach Läden gruppiert oder in einer Reihe. Gilt nur auf diesem Gerät. */
 let gruppiert = merke.lies('gruppiert') !== 'nein';
+/** Von Hand gewählte Händler-App für den Knopf in „Alle“: {laden, am}. */
+let appWahl = null;
+try { appWahl = JSON.parse(merke.lies('app')); } catch { /* unlesbar: nichts gewählt */ }
+if (!LAEDEN[appWahl?.laden]?.app) appWahl = null;
 /** Farbtöne für weitere Listen, der Reihe nach. */
 /** Farben der Listen. Die Reihenfolge ist gespeichert (`farbe` ist die Stelle), darum nur hinten ergänzen. Der erste Ton gehört anfangs „Zuhause“. */
 const TOENE = [160, 256, 85, 305, 200, 24, 125, 340], FARBNAMEN = ['Grün', 'Blau', 'Gold', 'Lila', 'Türkis', 'Rot', 'Hellgrün', 'Pink'];
@@ -214,14 +218,14 @@ function zeichneStart() {
 
 let farbUhr = 0;
 function zeichneKopf(stand, jetzt) {
-  const hier = !zuhause() ? null : laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
+  const hier = !zuhause() ? null : laden === 'alle' ? L.appLaden(stand, ich, jetzt, appWahl) : laden;
   const app = hier && LAEDEN[hier].app;
   // Steht der Laden schon im Titel, reicht „App“. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
   const appName = app && (laden === hier ? app.name.replace(/^.*-App$/, 'App') : app.name);
   const titel = zuhause() && laden !== 'alle' ? h('h1', { 'data-laden': laden }, ladenName(laden))
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
-    app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), appName),
+    app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, draggable: 'false', 'aria-label': `${app.name} öffnen`, ...(laden === 'alle' ? haltbar(() => zeigeApps(hier)) : {}) }, zeichen('karte'), appName),
     h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   // Die Raumfarbe wechselt weich: erst danach ablesen.
@@ -349,6 +353,19 @@ function tippbar(id, tippen, lange, legeAb) {
     oncontextmenu: (e) => { e.preventDefault(); stopp(); if (lange && !warLang) { warLang = true; lange(); } },
     onkeydown: (e) => { if (lange && e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
     onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(id)) tippen(); },
+  };
+}
+
+/** Lange drücken auf einem Link. Das Tippen bleibt beim Browser: Nur ein echter Klick darf eine andere App öffnen. */
+function haltbar(lange) {
+  let uhrLang = 0, warLang = false;
+  const stopp = () => clearTimeout(uhrLang), los = () => { stopp(); if (!warLang) { warLang = true; lange(); } };
+  return {
+    onpointerdown: (e) => { stopp(); warLang = false; if (e.button === 0) uhrLang = setTimeout(los, LANG_MS); },
+    onpointerup: stopp, onpointercancel: stopp, onpointerleave: stopp,
+    oncontextmenu: (e) => { e.preventDefault(); los(); },
+    onkeydown: (e) => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
+    onclick: (e) => { stopp(); if (warLang) { warLang = false; e.preventDefault(); } },
   };
 }
 
@@ -810,6 +827,19 @@ function zeigeListe(id) {
   male(); blattSichere = sichere; $('blatt').querySelector('form h2').focus();
 }
 
+/* ---------- Händler-Apps ---------- */
+/** Kennt die App den Laden noch nicht richtig, wählt man hier selbst. Der Knopf oben merkt sich die Wahl für diesen Einkauf. */
+function zeigeApps(hier) {
+  verlasseBlatt(); delete $('blatt').dataset.laden;
+  const waehle = (l) => { appWahl = { laden: l, am: Date.now() }; merke.setze('app', JSON.stringify(appWahl)); schliesseBlatt(); zeichne(); };
+  fuelleBlatt(
+    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Welche App?'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('ul', { class: 'listen apps' }, LADEN_IDS.filter((l) => LAEDEN[l].app).map((l) => h('li', {},
+      h('a', { class: 'karte', 'data-laden': l, 'data-f': `app-${l}`, href: LAEDEN[l].app.link, draggable: 'false', 'aria-current': l === hier ? 'true' : null, onclick: () => waehle(l) },
+        h('span', { class: 'name' }, LAEDEN[l].app.name), zeichen('karte'))))));
+  oeffneBlatt();
+}
+
 /* ---------- Einstellungen ---------- */
 function zeigeEinstellungen() {
   abmeldenSicher = false;
@@ -836,7 +866,7 @@ const TIPPS = [
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
-  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App.'],
+  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen.'],
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
 function zeigeTipps(zurueck) {

@@ -234,6 +234,18 @@ test('erkannter Laden: nur meine Käufe, 45 Minuten, nicht „Egal wo“', () =>
   assert.equal(L.standort(s, 'cedrik', T0 + 8 * MIN), 'lidl');
 });
 
+test('Händler-App von Hand gewählt: gilt bis zum nächsten eigenen Abhaken, höchstens 45 Minuten', () => {
+  const kauf = (id, von, laden, am) => ({ [id]: { artikel: 'brot', von, laden, am } });
+  const s = { ...leer(), kaeufe: { ...kauf('a', 'cedrik', 'dm', T0), ...kauf('b', 'laura', 'lidl', T0 + 3 * MIN) } };
+  const wahl = { laden: 'rossmann', am: T0 + 2 * MIN };
+  assert.equal(L.appLaden(s, 'cedrik', T0 + 1 * MIN, null), 'dm');
+  assert.equal(L.appLaden(s, 'cedrik', T0 + 4 * MIN, wahl), 'rossmann'); // Lauras Kauf danach zählt nicht
+  assert.equal(L.appLaden(s, 'cedrik', T0 + 46 * MIN, wahl), 'rossmann');
+  assert.equal(L.appLaden(s, 'cedrik', T0 + 47 * MIN, wahl), null);
+  const danach = { ...s, kaeufe: { ...s.kaeufe, ...kauf('c', 'cedrik', 'rewe', T0 + 5 * MIN) } };
+  assert.equal(L.appLaden(danach, 'cedrik', T0 + 6 * MIN, wahl), 'rewe');
+});
+
 test('Vorschläge: fällig nach üblichem Abstand, dann häufig, nie was auf der Liste steht oder gerade gekauft ist', () => {
   let s = leer();
   for (const t of [0, 7, 14]) s = kaufe(s, 'Hummus', 'lidl', T0 + t * TAG);

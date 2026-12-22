@@ -422,10 +422,16 @@ export function lernfrage(stand, id) {
 export const lernantwort = (stand, id, laden, ja, jetzt) =>
   [merkeArtikel(stand, id, ja ? { stammladen: laden, lernenAb: jetzt } : { lernenAb: jetzt })];
 
+const letzterOrt = (stand, ich) => neueste(stand).find((x) => x.von === ich && x.laden !== 'andere' && x.laden !== 'egal');
 /** Wo ich gerade einkaufe: der Laden meines letzten Abhakens, höchstens 45 Minuten her. */
 export function standort(stand, ich, jetzt) {
-  const k = neueste(stand).find((x) => x.von === ich && x.laden !== 'andere' && x.laden !== 'egal');
+  const k = letzterOrt(stand, ich);
   return k && jetzt - k.am < STANDORT_DAUER ? k.laden : null;
+}
+/** Welche Händler-App in „Alle“ oben steht: die von Hand gewählte (`wahl`: {laden, am}), bis ich danach etwas abhake oder die Zeit um ist. Sonst die des erkannten Ladens. */
+export function appLaden(stand, ich, jetzt, wahl) {
+  const gilt = wahl && jetzt - wahl.am < STANDORT_DAUER && !(letzterOrt(stand, ich)?.am > wahl.am);
+  return gilt ? wahl.laden : standort(stand, ich, jetzt);
 }
 
 /** Wie bei Bring! mit der Notiz vom letzten Mal, damit „Linsen, rote“ beim nächsten Mal wieder rote sind. */
