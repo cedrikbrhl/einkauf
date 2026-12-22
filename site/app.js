@@ -33,6 +33,8 @@ let ich = merke.lies('ich');
 let laden = merke.lies('ansicht');
 if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
 let listeId = merke.lies('liste') || L.ZUHAUSE;
+/** „Alle“ nach Läden gruppiert oder in einer Reihe. Gilt nur auf diesem Gerät. */
+let gruppiert = merke.lies('gruppiert') !== 'nein';
 /** Farbtöne für weitere Listen, der Reihe nach. */
 /** Farben der Listen. Die Reihenfolge ist gespeichert (`farbe` ist die Stelle), darum nur hinten ergänzen. Der erste Ton gehört anfangs „Zuhause“. */
 const TOENE = [160, 256, 85, 305, 200, 24, 125, 340], FARBNAMEN = ['Grün', 'Blau', 'Gold', 'Lila', 'Türkis', 'Rot', 'Hellgrün', 'Pink'];
@@ -94,7 +96,7 @@ const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? '
 // Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt
 // an der Stelle kurz eine Lücke, damit der nächste schnelle Tipp die Kachel trifft, die man gesehen hat.
 const finger = new Set(), gedrueckt = new Set();
-let gezeigt = '', wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0;
+let gezeigt = '', wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0, umgeordnet = false;
 document.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) { finger.clear(); gedrueckt.clear(); }
   finger.add(e.pointerId);
@@ -141,8 +143,8 @@ function zeichne() {
     const ansicht = `${listeId} ${laden}`, vorher = ansicht === gezeigt ? aufnahme() : null;
     const warVoll = !!$('liste').querySelector('.gruppe');
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
-    if (vorher) { gleite(vorher); if (warVoll) feiere(); }
-    gezeigt = ansicht;
+    if (vorher) { gleite(vorher, umgeordnet); if (warVoll) feiere(); }
+    gezeigt = ansicht; umgeordnet = false;
   }
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
 }
@@ -284,7 +286,9 @@ function teileLaeden(stand, jetzt) {
   const teile = [];
   if (laden !== 'alle' && !hattePlan && (gruppen.length || vielleicht.length)) teile.push(h('p', { class: 'ungeplant' }, `Nichts geplant ${beiLaden(laden)}`));
   else if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `${hattePlan ? 'Fertig' : 'Nichts geplant'} ${beiLaden(laden)}`, '', laden === 'alle' ? '🎉' : '👌'));
-  for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
+  if (laden === 'alle' && gruppen.length) teile.unshift(h('button', { class: 'gruppenknopf', 'data-f': 'gruppen', onclick: schalteGruppen }, gruppiert ? 'Ohne Läden' : 'Nach Läden'));
+  if (laden === 'alle' && gruppen.length && !gruppiert) teile.push(reihe(L.ohneGruppen(stand, jetzt)));
+  else for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { falteOffen = e.currentTarget.open; } },
     h('summary', {}, bild({ symbol: '🔎' }), `Vielleicht auch hier (${vielleicht.length})`, zeichen('pfeil')),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
@@ -294,11 +298,20 @@ function teileLaeden(stand, jetzt) {
 function teileFrei(stand, jetzt) {
   const gruppen = L.nachKategorie(stand, jetzt, listeId);
   if (!gruppen.length) return [leer('Noch nichts drauf', '', zeichenVon(dieseListe()) || '📝')];
-  return gruppen.map((g) => h('section', { class: 'gruppe', 'data-laden': 'liste', 'data-abschnitt': g.kategorie }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel))));
+  return gruppen.map((g) => h('section', { class: 'gruppe', 'data-laden': 'liste', 'data-abschnitt': g.kategorie }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map((k) => kachel(k)))));
 }
 
 const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class: 'gruppe', 'data-laden': g.laden, 'data-abschnitt': g.laden },
-  mitTitel && h('h2', {}, titel, h('span', { class: 'anzahl' }, String(g.kacheln.length))), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)));
+  mitTitel && h('h2', {}, titel, h('span', { class: 'anzahl' }, String(g.kacheln.length))), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map((k) => kachel(k))));
+
+/** Alles in einer Reihe: Der Laden steckt nur noch in der Farbe der Kachel. */
+const reihe = (kacheln) => h('section', { class: 'gruppe', 'data-laden': 'alle', 'data-abschnitt': 'alle' },
+  h('h2', {}, 'Alles', h('span', { class: 'anzahl' }, String(kacheln.length))), h('ul', { class: 'kacheln', lang: 'de' }, kacheln.map((k) => { const li = kachel(k, true); li.dataset.laden = k.laden; return li; })));
+
+function schalteGruppen() {
+  gruppiert = !gruppiert; merke.setze('gruppiert', gruppiert ? 'ja' : 'nein');
+  ruheBis = 0; umgeordnet = true; zeichne();
+}
 
 /** Tippen und lange drücken, auch bei schnellen Tipps auf dem iPhone. `id` steht als data-kachel am Listenelement. */
 function tippbar(id, tippen, lange, legeAb) {
@@ -341,9 +354,9 @@ function tippbar(id, tippen, lange, legeAb) {
 
 const zusatz = (k) => [k.notiz, k.angebot && 'Angebot', k.wennspasst && 'Wenn’s passt'].filter(Boolean).join(', ');
 
-function kachel(k) {
+function kachel(k, mitLaden) {
   const li = h('li', { class: 'kachel', 'data-kachel': k.id, 'data-neu': neu.has(k.id) }), mehr = zusatz(k), text = [k.dringend && 'Dringend', mehr].filter(Boolean).join(', ');
-  li.append(h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${text ? `, ${text}` : ''}${neu.has(k.id) || neuSeit.has(k.id) ? `, neu von ${k.von === 'laura' ? 'Laura' : 'Cedrik'}` : ''}: ${zuhause() ? 'gekauft' : 'erledigt'}`, ...tippbar(k.id, () => hakeAb(k, li), () => zeigeBlatt(k.id), (ziel) => verschiebe(k, ziel)) },
+  li.append(h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${text ? `, ${text}` : ''}${mitLaden ? `, ${ladenName(k.laden)}` : ''}${neu.has(k.id) || neuSeit.has(k.id) ? `, neu von ${k.von === 'laura' ? 'Laura' : 'Cedrik'}` : ''}: ${zuhause() ? 'gekauft' : 'erledigt'}`, ...tippbar(k.id, () => hakeAb(k, li), () => zeigeBlatt(k.id), (ziel) => verschiebe(k, ziel)) },
     imPlatz(k), nameVon(k.name), text && h('span', { class: 'notiz' }, k.dringend && h('b', {}, 'Dringend'), k.dringend && mehr && ', ', mehr)));
   if (neuSeit.has(k.id)) zeigeNeu(li);
   return li;
@@ -458,6 +471,8 @@ function hakeAb(k, li) {
 
 /** Abgelegt in einem Abschnitt oder auf einem Laden in der Leiste. */
 function verschiebe(k, { laden: aufLaden, abschnitt, reihe }) {
+  // Ohne Gruppen ändert Ziehen nur die Reihenfolge, nicht den Laden.
+  if (!aufLaden && abschnitt === 'alle') return speicher.schreibe(L.verschiebe(sicht(), k.id, { reihe, jetzt: Date.now() }).ops);
   const wo = aufLaden || abschnitt, r = L.verschiebe(sicht(), k.id, { reihe, liste: listeId, jetzt: Date.now(), ...(zuhause() ? { laden: wo } : { kategorie: wo }) });
   speicher.schreibe(r.ops);
   if (wo === (zuhause() ? k.laden : k.kategorie)) return;
@@ -817,6 +832,7 @@ const TIPPS = [
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
   ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
+  ['🎨', 'Ohne Läden', 'Der Knopf oben rechts in der Liste zeigt alles in einer Reihe. Den Laden erkennst du dann an der Farbe. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],

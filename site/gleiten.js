@@ -37,11 +37,13 @@ export function aufnahme() {
   return { teile, orte, kurze: new Set([...document.querySelectorAll(KURZE)].map((el) => el.dataset.f)) };
 }
 
-export function gleite(vorher) {
+/** `gerade`: Alles wurde neu geordnet. Dann nimmt jede Kachel den direkten Weg, auch in eine andere Zeile. */
+export function gleite(vorher, gerade = false) {
   if (!vorher.orte.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const { teile, orte } = aufnahme(), KURVE = kurve();
   // „Zuletzt verwendet“: Was schon dastand, bleibt ruhig. Nur Neues erscheint.
   if (vorher.kurze.size) for (const el of document.querySelectorAll(KURZE)) if (!vorher.kurze.has(el.dataset.f)) el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: KURVE, fill: 'backwards' });
+  if (gerade) for (const o of [...vorher.orte.values(), ...orte.values()]) o.zeile = 0;
   for (const w of wege(vorher.orte, orte, innerHeight)) {
     const el = teile.get(w.schluessel);
     if (w.neu) el.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 140, easing: KURVE, fill: 'backwards' });

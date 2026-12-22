@@ -536,6 +536,17 @@ test('Verschieben: Dringendes bleibt vorn, bis man es selbst nach hinten zieht',
   assert.deepEqual(reiheVon(s, 'lidl'), ['reis', 'gurke', 'hummus']);
 });
 
+test('Ohne Gruppen: alles nach Kategorie, Dringendes vorn, Ziehen ändert weder Laden noch die Reihenfolge im Laden', () => {
+  let s = mit('Hummus', 'Zahnpasta', 'Gurke', 'Reis');
+  const alle = (x) => L.ohneGruppen(x, T0).map((k) => k.id);
+  assert.deepEqual(alle(s), ['gurke', 'hummus', 'reis', 'zahnpasta']);
+  const r = L.verschiebe(s, 'zahnpasta', { reihe: ['gurke', 'zahnpasta', 'hummus', 'reis'], jetzt: T0 }), neu = L.anwenden(s, r.ops);
+  assert.deepEqual(alle(neu), ['gurke', 'zahnpasta', 'hummus', 'reis']);
+  assert.equal(planer(neu, 'zahnpasta'), 'dm');
+  assert.deepEqual(reiheVon(neu, 'lidl'), reiheVon(s, 'lidl'));
+  assert.deepEqual(alle(L.anwenden(s, L.bearbeite(s, 'reis', { dringend: true }))), ['reis', 'gurke', 'hummus', 'zahnpasta']);
+});
+
 test('Verschieben in Listen ohne Läden wechselt die Kategorie', () => {
   let s = L.nurListe(rein(rein(leer(), 'Dübel', { liste: 'bau' }), 'Klebefix', { liste: 'bau' }), 'bau');
   const r = L.verschiebe(s, 'klebefix', { reihe: ['klebefix', 'duebel'], kategorie: 'Baumarkt', liste: 'bau', jetzt: T0 });

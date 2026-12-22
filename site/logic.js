@@ -194,6 +194,9 @@ export function ansicht(stand, laden, jetzt) {
   };
 }
 
+/** „Alle“ ohne Überschriften: eine Reihe nach Kategorie, Dringendes vorn. Sie hat eigene Plätze, die Reihenfolge in den Läden bleibt. */
+export const ohneGruppen = (stand, jetzt) => sortiert(kacheln(stand, jetzt), ZUHAUSE);
+
 /** Ansicht für Listen ohne Läden. */
 export function nachKategorie(stand, jetzt, liste) {
   const alle = kacheln(stand, jetzt);
