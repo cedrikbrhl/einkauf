@@ -179,7 +179,7 @@ function zeichneKopf(stand, jetzt) {
 }
 
 function zeichneListe(stand, jetzt) {
-  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
+  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
   const teile = zuhause() ? teileLaeden(stand, jetzt) : teileFrei(stand, jetzt);
   const letzte = L.zuletzt(stand);
   if (letzte.length) teile.push(h('section', { class: 'zuletzt', 'data-anker': 'zuletzt' }, h('h2', {}, 'Zuletzt verwendet'),
@@ -508,6 +508,7 @@ function zeigeListen() {
 
 /* ---------- Einstellungen ---------- */
 function zeigeEinstellungen() {
+  abmeldenSicher = false;
   blattId = null; blattSichere = null;
   const male = () => $('blatt').replaceChildren(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
