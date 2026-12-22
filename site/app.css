@@ -66,18 +66,18 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .lage { padding-block: 2px 4px; font-size: 15px; color: var(--warn); }
 
 /* Liste */
-#liste { padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 200px); }
+#liste { overflow-x: clip; padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 200px); }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }
 h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
 .gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { min-width: 25px; margin-left: 8px; padding: 2px 7px; border-radius: 9px; background: var(--voll); color: var(--auf); font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
-.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 9px; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 9px; position: relative; }
 .kachel { position: relative; }
 .kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; min-height: 116px; padding: 12px 6px 10px; border-radius: var(--taste); background: var(--kachel); color: var(--name); text-align: center;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kachel.dringend > .haupt { background: var(--stark); color: var(--starkname); }
 .kachel.weg > .haupt { transform: scale(.8); opacity: 0; }
 /* Abgehakt: An der Stelle der Kachel springt kurz ein Haken auf. */
-.kachel.weg::after { content: ""; position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; border-radius: 50%; pointer-events: none; animation: haken .75s cubic-bezier(.3, 1.5, .5, 1) both;
+.kachel.weg::after { content: ""; position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; border-radius: 50%; pointer-events: none; animation: haken .62s cubic-bezier(.3, 1.5, .5, 1) both;
   background: var(--voll) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 32px no-repeat; }
 @keyframes haken { 0% { transform: scale(.3); opacity: 0; } 35%, 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
 .bild.buchstabe { font-weight: 500; }
@@ -115,6 +115,7 @@ body[data-laden="liste"] #meldungen { bottom: calc(var(--fuss) + 81px); }
 .meldung { pointer-events: auto; width: 100%; max-width: 608px; display: flex; align-items: center; gap: 4px; min-height: 54px; padding: 5px 6px 5px 18px; border-radius: 19px; background: var(--tinte); color: var(--blatt); box-shadow: var(--schatten); animation: auf .18s ease-out; }
 .meldung p { flex: 1; font-size: 16px; line-height: 1.25; } .meldung button { min-height: 44px; padding: 0 14px; border-radius: var(--knopf); font-weight: 600; background: rgb(128 128 140 / .3); } .meldung .ja { background: var(--blatt); color: var(--tinte); }
 .meldung :focus-visible { outline-color: currentColor; }
+.meldung.steht { animation: none; }
 @keyframes auf { from { transform: translateY(12px); opacity: 0; } }
 
 /* Blätter */

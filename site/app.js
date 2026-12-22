@@ -6,8 +6,9 @@ import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
+import { aufnahme, gleite } from './gleiten.js';
 
-const RUECKGAENGIG_MS = 5000, LANG_MS = 430, RUHE_MS = 900, KLICK_MS = 120;
+const RUECKGAENGIG_MS = 5000, LANG_MS = 430, RUHE_MS = 700, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
 const merke = {
   lies(k) { try { return localStorage.getItem(`einkauf-${k}`); } catch { return null; } },
@@ -78,7 +79,7 @@ const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? '
 // Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt
 // an der Stelle kurz eine Lücke, damit der nächste schnelle Tipp die Kachel trifft, die man gesehen hat.
 const finger = new Set(), gedrueckt = new Set();
-let wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0;
+let gezeigt = '', wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0;
 document.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) { finger.clear(); gedrueckt.clear(); }
   finger.add(e.pointerId);
@@ -118,7 +119,11 @@ function zeichne() {
   else {
     faerbe(zuhause() ? laden : 'liste');
     document.documentElement.style.setProperty('--ton', TOENE[dieseListe().farbe % TOENE.length]);
+    // Ein anderer Laden oder eine andere Liste ist sofort da. Ändert sich nur der Inhalt, gleitet er an seinen Platz.
+    const ansicht = `${listeId} ${laden}`, vorher = ansicht === gezeigt ? aufnahme() : null;
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
+    if (vorher) gleite(vorher);
+    gezeigt = ansicht;
   }
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
 }
@@ -127,6 +132,7 @@ function zeichne() {
 const faerbe = (l) => { document.documentElement.dataset.laden = l; document.body.dataset.laden = l; };
 
 function nurInhalt() {
+  gezeigt = '';
   faerbe('alle');
   for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
 }
@@ -319,12 +325,15 @@ function zeichneMeldungen() {
   if (frage) {
     const f = frage;
     const antwort = (ja) => () => { frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(sicht(), f.id, f.laden, ja, Date.now())); };
-    teile.push(h('div', { class: 'meldung' }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
+    teile.push(h('div', { class: 'meldung', 'data-art': 'frage' }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
   const m = meldungen.at(-1);
-  if (m) teile.push(h('div', { class: 'meldung' }, h('p', {}, m.text),
+  if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text' }, h('p', {}, m.text),
     m.knopf && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); } }, m.knopf)));
+  // Steht schon eine Meldung da, wechselt nur ihr Text. Nur eine neue kommt hereingefahren.
+  const da = new Set([...$('meldungen').children].map((el) => el.dataset.art));
+  for (const el of teile) if (da.has(el.dataset.art)) el.classList.add('steht');
   // Taucht eine Meldung unter einem schnellen Finger auf, gilt der Tipp noch der Kachel darunter.
   if (teile.length && !$('meldungen').childElementCount) {
     $('meldungen').classList.add('frisch');
