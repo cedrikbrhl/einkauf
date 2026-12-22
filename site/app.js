@@ -1,6 +1,6 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { LAEDEN, LADEN_IDS } from './laeden.js';
-import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
+import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, symbolName, imKatalog, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
 import { bildAdresse, istBild } from './bilder.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
@@ -75,7 +75,7 @@ function ersetze(el, ...teile) {
 const symbolTeil = (symbol) => { const adresse = bildAdresse(symbol); return adresse ? h('img', { src: adresse, alt: '', draggable: 'false' }) : istBild(symbol) ? '' : symbol; };
 const bild = (a) => (symbolTeil(a.symbol || '') ? h('span', { class: 'bild', 'aria-hidden': 'true' }, symbolTeil(a.symbol)) : h('span', { class: 'bild buchstabe', 'aria-hidden': 'true' }, [...a.name][0].toUpperCase()));
 /** Lange Wörter an der richtigen Stelle trennen: „Toiletten-papier“ statt „Toilettenpa-pier“. Nur für die Anzeige, und nur wenn der erste Teil in eine Zeile passt. */
-const trenne = (name) => name.replace(/(?<=(?:^|[\s-])\p{L}{3,9})(?=(papier|kartoffeln|zwiebeln|drink|adapter|melone|beeren|tomaten|erbsen|bohnen|schnetzel|soße|gurken|pulver|schoten|brühe|zucker|sellerie|seitlinge|creme|entferner|tücher|klingen|spülung|kümmel|stäbchen|raspeln|blumenöl|blumenkerne|dicksaft|platten)$)/u, '\u00AD');
+const trenne = (name) => name.replace(/(?<=(?:^|[\s-])\p{L}{3,11})(?=(tabletten|papier|kartoffeln|zwiebeln|drink|adapter|melone|beeren|tomaten|erbsen|bohnen|schnetzel|soße|gurken|pulver|schoten|brühe|zucker|sellerie|seitlinge|creme|entferner|tücher|klingen|spülung|kümmel|stäbchen|raspeln|blumenöl|blumenkerne|dicksaft|platten)$)/u, '\u00AD');
 const imPlatz = (a) => h('span', { class: 'platz' }, bild(a));
 const nameVon = (name) => { const t = trenne(name); return h('span', { class: t === name ? 'name' : 'name getrennt' }, t); };
 const zuhause = () => listeId === L.ZUHAUSE;
@@ -656,11 +656,17 @@ function zeigeBenennen() {
   const vorschau = h('div', { class: 'vorschau' }), raster = h('div', { class: 'symbole', role: 'group', 'aria-label': 'Symbol' });
   const male = () => {
     vorschau.replaceChildren(bild({ name: name.value.trim() || a.name, symbol }));
-    for (const el of raster.children) el.setAttribute('aria-pressed', String(el.dataset.symbol === symbol));
+    for (const el of raster.querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.dataset.symbol === symbol));
   };
   const waehle = (s) => { symbol = s; male(); };
-  const auswahl = new Set([a.symbol, imKatalog(a.name).symbol, ...(SYMBOLE[a.kategorie] || []), ...Object.values(SYMBOLE).flat()].filter(Boolean));
-  raster.append(...['', ...auswahl].map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': s.replace('bild:', '') || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, symbolTeil(s) || 'Aa')));
+  // Zuerst das eigene und das passende, dann die eigene Kategorie, dann alle übrigen mit Überschrift. Jedes Symbol nur einmal.
+  const gezeigt = new Set(), einmal = (liste) => liste.filter((s) => s && !gezeigt.has(s) && gezeigt.add(s));
+  const gruppen = [['', ['', ...einmal([a.symbol, imKatalog(a.name).symbol])]], ...[a.kategorie, ...KATEGORIEN.filter((k) => k !== a.kategorie)].map((k) => [k, einmal(SYMBOLE[k] || [])])];
+  // Rund 500 Bilder auf einmal würden das Aufgleiten stören: erst füllen, was man sieht, den Rest danach.
+  const zeige = ([k, liste]) => raster.append(...(k ? [h('p', { class: 'ueber' }, k)] : []), ...liste.map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': symbolName(s) || s || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, symbolTeil(s) || 'Aa')));
+  const voll = gruppen.filter(([, liste]) => liste.length);
+  while (voll.length && raster.childElementCount < 70) zeige(voll.shift());
+  setTimeout(() => { if (raster.isConnected) { voll.forEach(zeige); male(); } }, 700);
   name.addEventListener('input', male);
   eigenes.addEventListener('input', () => { const e = emojiAus(eigenes.value); if (e) waehle(e); });
   blattSichere = () => {

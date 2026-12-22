@@ -121,6 +121,7 @@ try {
 
   await a.eintragen('Munkuss'); await b.bis(b.kachel('munkuss'));
   await a.js(`${a.kachel('munkuss')}.querySelector('.haupt').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`); await a.bis(`document.querySelector('#blatt[open] [data-f=benennen]')`); await a.js(`document.querySelector('[data-f=benennen]').click()`);
+  await a.bis(`document.querySelector('[data-symbol="🧁"]')`); // die hinteren Symbole kommen erst nach dem Aufgleiten
   await a.js(`document.querySelector('.benennen input').value='Mundkuss';document.querySelector('[data-symbol="🧁"]').click();document.querySelector('#blatt').close()`);
   pruefe('neuer Name und neues Symbol kommen beim anderen an', await b.bis(`/🧁/.test(${b.kachel('mundkuss')}?.innerText) && !${b.kachel('munkuss')}`) !== null);
   await b.abhaken('mundkuss'); await a.bis(`!${a.kachel('mundkuss')}`); await warte(1200); await a.eintragen('mundküsse');
