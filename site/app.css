@@ -11,9 +11,9 @@
   --gl: .962; --gc: .022; --kl: .905; --kc: .062; --rl: .79; --rc: .085; --ul: .74; --uc: .1;
   --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --vl: .47; --vc: .15; --al: .385; --ac: .105; --hl: var(--al); --hc: var(--ac); --auf: #FFFFFF; --ml: .3; --mrand: transparent;
   --schweb: 0 3px 8px -2px rgb(20 22 40 / .2), 0 17px 20px -9px rgb(20 22 40 / .42); /* angehobene Kachel: fällt nach unten und bleibt seitlich in den 16 px bis zum Bildrand */
-  --frei: max(env(safe-area-inset-top), 40px); --taste: 16px;
+  --frei: max(env(safe-area-inset-top), 40px); 
   /* Ecken ineinander: innen = außen minus Abstand. Leiste 26, 8 Abstand, Feld 18, 6 Abstand, Knopf 12. Blatt 30, 18 Abstand, Knopf 12. */
-  --dock: 26px; --feld: 18px; --knopf: 12px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
+  --mal: 1; --blattecke: calc(30px * var(--mal)); --dock: 26px; --feld: calc(18px * var(--mal)); --taste: calc(16px * var(--mal)); --knopf: calc(12px * var(--mal)); --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
   --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
   /* Bewegung wie bei Apple: gedämpfte Federn (ohne und mit leichtem Nachschwingen), als Kurven angenähert. app.js liest dieselben Werte. */
   --feder: cubic-bezier(.24, .23, .16, 1); --schwung: cubic-bezier(.24, .15, .23, 1.18);
@@ -66,7 +66,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
 .kopfzeile h1 { flex: 1; min-width: 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--kopf); }
 .titel { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; color: inherit; max-width: 100%; min-height: 44px; letter-spacing: inherit; } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.titel svg { flex: none; width: 28px; height: 28px; padding: 4px; margin-top: 2px; border-radius: 9px; border: 1px solid var(--rand); background: var(--flaeche); color: var(--tinte); }
+.titel svg { flex: none; width: 28px; height: 28px; padding: 4px; margin-top: 2px; border-radius: calc(9px * var(--mal)); border: 1px solid var(--rand); background: var(--flaeche); color: var(--tinte); }
 .rund { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--knopf); background: var(--flaeche); color: var(--tinte); } .rund svg { width: 23px; height: 23px; }
 .haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 11px; border-radius: var(--knopf); background: var(--kachel); color: var(--name); font-size: 15px; font-weight: 600; text-decoration: none; }
 .haendler svg { width: 19px; height: 19px; }
@@ -96,7 +96,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .bild.buchstabe { font-weight: 500; }
 /* Das Bild bekommt, was der Text übrig lässt: Bei viel Text wird es kleiner, nie die Kachel größer. */
 .kachel .platz { flex: 1 1 0; min-height: 0; max-height: 47px; width: 100%; display: grid; place-items: center; container-type: size; }
-.kachel .bild { font-size: min(40px, 85cqh); line-height: 1.15; } .kachel .bild.buchstabe { display: grid; place-items: center; width: min(42px, 90cqh); height: min(42px, 90cqh); border-radius: min(13px, 28cqh); background: var(--voll); color: var(--auf); font-size: min(24px, 52cqh); font-weight: 700; }
+.kachel .bild { font-size: min(40px, 85cqh); line-height: 1.15; } .kachel .bild.buchstabe { display: grid; place-items: center; width: min(42px, 90cqh); height: min(42px, 90cqh); border-radius: calc(min(13px, 28cqh) * var(--mal)); background: var(--voll); color: var(--auf); font-size: min(24px, 52cqh); font-weight: 700; }
 .kachel .name { font-size: 16px; line-height: 1.15; font-weight: 600; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kachel .getrennt { hyphens: manual; -webkit-hyphens: manual; } /* Safari würde sonst trotzdem selbst trennen */
 .kachel .notiz { flex: none; font-size: 14px; line-height: 1.2; color: var(--zusatz); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -154,7 +154,7 @@ body[data-laden="liste"] #meldungen { bottom: calc(var(--fuss) + 81px); }
 /* Blätter */
 dialog { border: 0; padding: 0; color: var(--tinte); background: var(--blatt); width: 100%; max-width: 640px; }
 dialog::backdrop { background: rgb(10 10 12 / .38); }
-#blatt { margin: auto auto 0; max-height: calc(100dvh - var(--frei)); border-radius: 30px 30px 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(env(safe-area-inset-bottom) + 18px); }
+#blatt { margin: auto auto 0; max-height: calc(100dvh - var(--frei)); border-radius: var(--blattecke) var(--blattecke) 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(env(safe-area-inset-bottom) + 18px); }
 /* Am Mac wächst das Blatt aus der Mitte, auf dem Handy gleitet es von unten herauf. Safari kann ein schließendes <dialog> nicht selbst ausblenden:
    schliesse() in app.js lässt es dafür mit .geht noch kurz stehen, .schleier ersetzt so lange den abgedunkelten Hintergrund. */
 #blatt[open] { animation: herein .46s var(--feder); } dialog[open]::backdrop { animation: dunkler .46s var(--feder); }
@@ -208,13 +208,13 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .neueliste { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .neueliste .text { flex: 1; min-width: 0; } .rundvoll { width: 54px; height: 54px; }
 
 /* Eintragen: wie bei Bring! liegt das Feld direkt über der Tastatur, die Vorschläge darüber. --unten hält app.js auf Höhe der Tastatur. */
-#eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - var(--frei)); border-radius: 30px 30px 0 0; overflow: hidden;
+#eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - var(--frei)); border-radius: var(--blattecke) var(--blattecke) 0 0; overflow: hidden;
   box-shadow: 0 90px var(--blatt), 0 180px var(--blatt), 0 270px var(--blatt), 0 360px var(--blatt); } /* reicht bis hinter die durchsichtige Tastatur */
 /* Solange getippt wird, steht die Liste still. Sonst schiebt das iPhone sie weg und zeigt sie hinter der durchsichtigen Tastaturleiste. */
 html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
 #eingabe[open], #eingabe.geht { display: flex; flex-direction: column; }
 #eingabe[open] { animation: dunkler .3s var(--feder); } /* nur einblenden: Läge das Feld beim Antippen tiefer, verschöbe das iPhone die Seite */
-@media (min-width: 700px) { #blatt { margin: auto; border-radius: 30px; } }
+@media (min-width: 700px) { #blatt { margin: auto; border-radius: var(--blattecke); } }
 .treffer { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 0; } .treffer h2 { margin: 0 2px 11px; } .treffer .wahl { padding-bottom: 6px; }
 .zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .zeile .bild { width: 34px; font-size: 25px; text-align: center; } .zeile .bild svg { display: block; width: 24px; height: 24px; margin: 0 auto; color: var(--leise); } .zeile .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .zeile .wo { font-size: 14px; padding: 4px 10px; border-radius: 9px; background: var(--kachel); color: var(--name); white-space: nowrap; }
@@ -231,3 +231,10 @@ html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inse
 body, dialog { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, select { -webkit-user-select: text; user-select: text; }
 #meldungen.frisch, #meldungen.frisch * { pointer-events: none; }
+
+/* Ecken wie bei Apple: Die Rundung läuft weich in die Kante aus (Squircle). Damit sie gleich rund wirkt, ist der Radius 1,35-mal so groß.
+   Kreise, Schalter und die Pillen bei „Zuletzt verwendet“ bleiben rund. Die Leiste auch: Safari 27.3 verliert sonst ihren Weichzeichner und Schatten. Ältere Browser zeigen die normalen Ecken. */
+@supports (corner-shape: superellipse(1.5)) {
+  :root { --mal: 1.35; }
+  :is(.kachel > .haupt, .kachel .buchstabe, .luecke, .karte, .falte summary, .brauche, .plus, .rundvoll, .laden, .meldung, .meldung button, #blatt, #eingabe, .fertig, .text, select, .chip, .fehlt, .unten button, .vorschau, .symbole button, .rund, .haendler, .einst a, .titel svg) { corner-shape: superellipse(1.5); }
+}
