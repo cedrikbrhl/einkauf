@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
+import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon } from '../site/katalog.js';
+
+test('Läden und Ketten passen zusammen', () => {
+  assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'andere', 'egal']);
+  assert.deepEqual(KETTEN.lebensmittel, ['lidl', 'rewe', 'andere']);
+  assert.deepEqual(KETTEN.drogerie, ['dm', 'rossmann', 'andere']);
+  for (const id of ['lidl', 'rewe', 'dm', 'rossmann']) assert.match(LAEDEN[id].app.store, /^https:\/\/apps\.apple\.com\/de\/app\/id\d+$/);
+  assert.equal(LAEDEN.andere.app, undefined);
+  assert.equal(LAEDEN.egal.app, undefined);
+});
+
+test('Artikel landen im richtigen Laden', () => {
+  const laden = (n) => imKatalog(n).stammladen;
+  assert.equal(laden('Datteln'), 'dm');
+  assert.equal(laden('Zahnpasta'), 'dm');
+  assert.equal(laden('Müllbeutel'), 'dm');
+  assert.equal(laden('Hummus'), 'lidl');
+  assert.equal(laden('Kokos-Shampoo'), 'dm');
+  assert.equal(imKatalog('Kokos-Shampoo').kategorie, 'Drogerie');
+  assert.deepEqual(imKatalog('Quatschding'), { kategorie: 'Sonstiges', symbol: '', stammladen: 'lidl' });
+});
+
+test('enthaltenes Wort: ganze Wörter und Wortende, längster Treffer gewinnt', () => {
+  assert.equal(imKatalog('rote Paprika').kategorie, 'Obst und Gemüse');
+  assert.equal(imKatalog('Vollkornbrot').kategorie, 'Brot');
+  assert.equal(imKatalog('Eistee Pfirsich').kategorie, 'Getränke');
+  assert.equal(imKatalog('Reiniger Bad').kategorie, 'Haushalt');
+  // kurze Namen dürfen nicht mitten im Wort treffen
+  assert.equal(imKatalog('Preiselbeerdings').kategorie, 'Sonstiges');
+});
+
+test('Artikelliste ist groß genug und sauber', () => {
+  assert.ok(KATALOG.length >= 230, `nur ${KATALOG.length}`);
+  const ids = KATALOG.map((a) => normalisiere(a.name));
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+  for (const a of KATALOG) assert.ok(KATEGORIEN.includes(a.kategorie), a.name);
+});
+
+test('Schreibweisen ergeben denselben Artikel', () => {
+  assert.equal(normalisiere('Müsli'), normalisiere('müsli '));
+  assert.equal(normalisiere('Müsli'), normalisiere('Muesli'));
+  assert.equal(normalisiere('Süß  &  Salzig'), 'suess-salzig');
+  assert.equal(normalisiere('   '), '');
+  assert.equal(normalisiere('🍞'), '');
+});
+
+test('Art folgt der Kategorie, bei Sonstiges dem Stammladen', () => {
+  assert.equal(artVon('Drogerie', 'lidl'), 'drogerie');
+  assert.equal(artVon('Haushalt', 'dm'), 'drogerie');
+  assert.equal(artVon('Vorrat', 'dm'), 'lebensmittel');
+  assert.equal(artVon('Sonstiges', 'dm'), 'drogerie');
+  assert.equal(artVon('Sonstiges', 'rossmann'), 'drogerie');
+  assert.equal(artVon('Sonstiges', 'rewe'), 'lebensmittel');
+});
