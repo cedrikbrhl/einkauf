@@ -1,10 +1,10 @@
 // Einkauf: erfundene Beispieldaten zum Ausprobieren, solange es keinen Abgleich gibt.
-import { eintragen, abhaken, bearbeite, anwenden } from './logic.js';
+import { eintragen, abhaken, bearbeite, anwenden, nurListe } from './logic.js';
 
 const TAG = 864e5;
 
 export function beispiel(jetzt) {
-  let s = { artikel: {}, liste: {}, kaeufe: {} };
+  let s = { artikel: {}, liste: {}, kaeufe: {}, listen: { bspbau: { name: 'Baumarkt', farbe: 1, seit: jetzt - 2 }, bspurlaub: { name: 'Urlaub', farbe: 2, seit: jetzt - 1 } } };
   let nr = 0;
   const auf = (name, ich, t) => { s = anwenden(s, eintragen(s, name, { jetzt: t, ich, neueId: () => `bsp${String(++nr).padStart(3, '0')}` }).ops); };
   const kauf = (name, wo, tage, ich = 'laura') => {
@@ -22,5 +22,9 @@ export function beispiel(jetzt) {
   s = anwenden(s, bearbeite(s, 'gurke', { notiz: '2' }));
   s = anwenden(s, bearbeite(s, 'zahnpasta', { dringend: true }));
   s = anwenden(s, bearbeite(s, 'raeuchertofu', { notiz: '2 Packungen' }));
+  const weitere = { bspbau: ['Dübel', 'Wandfarbe', 'Blumenerde'], bspurlaub: ['Reisepass', 'Sonnencreme', 'Badesachen', 'Reiseadapter', 'Buch'] };
+  for (const [liste, namen] of Object.entries(weitere)) for (const name of namen) {
+    s = anwenden(s, eintragen(nurListe(s, liste), name, { jetzt, ich: 'laura', neueId: () => `bsp${String(++nr).padStart(3, '0')}`, liste }).ops);
+  }
   return s;
 }

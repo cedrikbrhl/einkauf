@@ -9,14 +9,14 @@
 <style>
 main { padding-top: calc(env(safe-area-inset-top) + 18px); padding-bottom: 40px; }
 h1 { font-size: 34px; line-height: 1.05; margin: 14px 0 10px; } section { margin-top: 24px; } h2 { font-size: 22px; }
-.weg { display: flex; align-items: center; min-height: 52px; margin-top: 7px; padding: 6px 16px; border-radius: 13px; background: var(--f); color: #fff; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
-.weg.store { background: var(--flaeche); color: var(--tinte); box-shadow: inset 0 0 0 1px var(--linie); }
+.weg { display: flex; align-items: center; min-height: 52px; margin-top: 7px; padding: 6px 16px; border-radius: 24px; background: var(--kachel); color: var(--name); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.weg.store { background: var(--flaeche); color: var(--tinte); }
 </style>
 </head>
 <body data-laden="alle">
 <main class="spalte">
-<a href="./" style="color:inherit;font-weight:700">Zurück zur Liste</a>
-<h1 class="eng">Welcher Knopf öffnet die App?</h1>
+<a href="./" style="color:inherit;font-weight:600">Zurück zur Liste</a>
+<h1>Welcher Knopf öffnet die App?</h1>
 <p>Bitte auf dem iPhone jeden Knopf einmal antippen. Notiere je Laden die erste Nummer, die wirklich die App öffnet, am besten gleich mit der Karte. Eine Fehlermeldung oder eine Webseite heißt: klappt nicht.</p>
 <div id="wege"></div>
 </main>
@@ -30,9 +30,9 @@ const WEGE = {
 };
 const el = (tag, eig, ...k) => { const e = document.createElement(tag); for (const [n, v] of Object.entries(eig)) e.setAttribute(n, v); e.append(...k); return e; };
 const link = (text, href, extra = '') => el('a', { class: `weg${extra}`, href }, text);
-for (const [id, wege] of Object.entries(WEGE)) document.getElementById('wege').append(el('section', { 'data-laden': id }, el('h2', { class: 'eng' }, LAEDEN[id].app.name),
+for (const [id, wege] of Object.entries(WEGE)) document.getElementById('wege').append(el('section', { 'data-laden': id }, el('h2', {}, LAEDEN[id].app.name),
   ...wege.map((w, i) => link(`${LAEDEN[id].name} ${i + 1}`, w)), link('Notweg: App Store', LAEDEN[id].app.store, ' store')));
-document.getElementById('wege').append(el('section', { 'data-laden': 'egal' }, el('h2', { class: 'eng' }, 'PAYBACK (falls ihr die App bei dm nutzt)'), link('PAYBACK 1', 'payback://'), link('Notweg: App Store', 'https://apps.apple.com/de/app/id363126964', ' store')));
+document.getElementById('wege').append(el('section', { 'data-laden': 'egal' }, el('h2', {}, 'PAYBACK (falls ihr die App bei dm nutzt)'), link('PAYBACK 1', 'payback://'), link('Notweg: App Store', 'https://apps.apple.com/de/app/id363126964', ' store')));
 </script>
 </body>
 </html>

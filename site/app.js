@@ -1,6 +1,6 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { LAEDEN, LADEN_IDS } from './laeden.js';
-import { KATEGORIEN, normalisiere } from './katalog.js';
+import { KATEGORIEN, normalisiere, detailsVon, listenZeichen } from './katalog.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
@@ -20,7 +20,10 @@ const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(
 let ich = merke.lies('ich');
 let laden = merke.lies('ansicht');
 if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
-let falteOffen = false, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false;
+let listeId = merke.lies('liste') || L.ZUHAUSE;
+/** Farbtöne für weitere Listen, der Reihe nach. */
+const TOENE = [256, 145, 85, 305, 200, 24, 175, 340];
+let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false;
 
 /* ---------- Bausteine ---------- */
 function h(tag, eig = {}, ...kinder) {
@@ -37,6 +40,7 @@ function h(tag, eig = {}, ...kinder) {
 const PFADE = {
   plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', mehr: 'M6 12h.01M12 12h.01M18 12h.01', zu: 'M6 6l12 12M18 6L6 18',
   karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
+  runter: 'M6 9.500l6 6 6-6',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
 };
 function zeichen(name) {
@@ -53,6 +57,13 @@ function ersetze(el, ...teile) {
   if (f) el.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
 }
 const bild = (a) => (a.symbol ? h('span', { class: 'bild', 'aria-hidden': 'true' }, a.symbol) : h('span', { class: 'bild buchstabe', 'aria-hidden': 'true' }, [...a.name][0].toUpperCase()));
+const zuhause = () => listeId === L.ZUHAUSE;
+/** Der Stand, beschränkt auf die offene Liste. Löscht jemand sie, geht es zu Hause weiter. */
+function sicht() {
+  if (!zuhause() && !speicher.stand().listen[listeId]) listeId = L.ZUHAUSE;
+  return L.nurListe(speicher.stand(), listeId);
+}
+const dieseListe = () => L.listen(speicher.stand()).find((l) => l.id === listeId);
 const ladenName = (l) => LAEDEN[l].name;
 const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : `bei ${ladenName(l)}`);
 
@@ -76,7 +87,7 @@ function losgelassen(id) {
 for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => setTimeout(losgelassen, KLICK_MS, e.pointerId), true);
 // Bei schnellen Tipps nacheinander meldet das iPhone keinen Klick, nur „Finger hoch“. Darum hakt bei Berührung schon das
 // Loslassen ab. Kommt der Klick doch noch, wird er verschluckt: Er könnte sonst die neue Meldung an derselben Stelle treffen.
-let letzterScroll = 0, erledigt = null;
+let letzterScroll = 0, erledigt = null, ruhtBis = 0; // ruhtBis: Während die Tastatur wegklappt, rutscht die Liste noch
 const nah = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 12;
 document.addEventListener('scroll', () => { letzterScroll = Date.now(); }, { capture: true, passive: true });
 document.addEventListener('click', (e) => {
@@ -92,11 +103,12 @@ function zeichne() {
   if (finger.size) { wartet = true; return; }
   wartet = false;
   if (!ich) return zeichneStart();
-  const stand = speicher.stand(), jetzt = Date.now();
+  const stand = sicht(), jetzt = Date.now();
   clearTimeout(ruheUhr);
   if (jetzt < ruheBis) ruheUhr = setTimeout(zeichne, ruheBis - jetzt);
   else {
-    document.body.dataset.laden = laden;
+    document.body.dataset.laden = zuhause() ? laden : 'liste';
+    document.body.style.setProperty('--ton', TOENE[dieseListe().farbe % TOENE.length]);
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
   }
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
@@ -106,7 +118,7 @@ function zeichneStart() {
   document.body.dataset.laden = 'alle';
   for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
   $('liste').replaceChildren(h('div', { class: 'start' },
-    h('h1', { class: 'eng' }, 'Wer kauft ein?'),
+    h('h1', {}, 'Wer kauft ein?'),
     h('p', {}, 'Die App merkt sich das auf diesem Gerät. So weiß sie, wer etwas eingetragen hat und in welchem Laden du gerade bist.'),
     h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', onclick: () => {
       ich = n.toLowerCase(); merke.setze('ich', ich);
@@ -116,62 +128,115 @@ function zeichneStart() {
 }
 
 function zeichneKopf(stand, jetzt) {
-  const hier = laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
+  const hier = !zuhause() ? null : laden === 'alle' ? L.standort(stand, ich, jetzt) : laden;
   const app = hier && LAEDEN[hier].app;
-  ersetze($('kopf'), h('div', { class: 'spalte' },
-    h('div', { class: 'kopfzeile' },
-      h('h1', { class: 'eng' }, laden === 'alle' ? 'Einkauf' : ladenName(laden)),
-      h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
-    app && h('a', { class: 'haendler', 'data-f': 'app', href: app.link, style: `--app: var(--${hier})` }, zeichen('karte'), `${app.name} öffnen`)));
-  const farbe = getComputedStyle(document.body).getPropertyValue(laden === 'alle' ? '--grund' : `--${laden}`).trim();
-  document.querySelector('meta[name="theme-color"]').content = farbe;
+  const titel = zuhause() && laden !== 'alle' ? h('h1', {}, ladenName(laden))
+    : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
+  ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
+    app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, 'aria-label': `${app.name} öffnen` }, zeichen('karte'), app.name),
+    h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))));
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor;
 }
 
 function zeichneListe(stand, jetzt) {
+  const teile = zuhause() ? teileLaeden(stand, jetzt) : teileFrei(stand, jetzt);
+  const letzte = L.zuletzt(stand);
+  if (letzte.length) teile.push(h('section', { class: 'zuletzt', 'data-anker': 'zuletzt' }, h('h2', {}, 'Zuletzt verwendet'),
+    h('ul', { class: 'kacheln vorrat', lang: 'de' }, letzte.map((a) => vorratKachel(a, `z-${a.id}`, (li) => {
+      li.classList.add('weg'); ruheBis = Date.now() + RUHE_MS; trageEin(a.name, a.notiz);
+    })))));
+  if (!zuhause() || laden === 'alle') teile.push(stoebern(stand));
+  // Beim Eintragen wächst die Liste oben. Damit nichts wegrutscht, bleibt der angetippte Abschnitt an seinem Platz.
+  const wo = () => anker && $('liste').querySelector(`[data-anker="${CSS.escape(anker)}"]`)?.getBoundingClientRect().top;
+  const vorher = wo();
+  ersetze($('liste'), ...teile);
+  const nachher = wo();
+  if (vorher != null && nachher != null) window.scrollBy(0, nachher - vorher);
+  anker = null;
+}
+
+const leer = (titel, text) => h('div', { class: 'leer' }, h('p', { class: 'gross' }, titel), h('p', {}, text));
+const hinweis = (text) => h('p', { class: 'hinweis' }, text);
+
+function teileLaeden(stand, jetzt) {
   const { gruppen, vielleicht } = L.ansicht(stand, laden, jetzt);
   const nachLaden = LADEN_IDS.map((l) => ({ laden: l, kacheln: vielleicht.filter((k) => k.laden === l) })).filter((g) => g.kacheln.length);
-  const letzte = L.zuletzt(stand);
   const teile = [];
-  if (!gruppen.length) teile.push(h('div', { class: 'leer' },
-    h('p', { class: 'gross eng', style: 'color:inherit' }, laden === 'alle' ? 'Alles eingekauft' : `Nichts mehr ${beiLaden(laden)}`),
-    h('p', {}, laden !== 'alle' && vielleicht.length ? 'Unten steht, was es hier sonst noch geben könnte.' : 'Fehlt etwas? Tippe unten auf „Ich brauche“.')));
+  if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `Nichts mehr ${beiLaden(laden)}`,
+    laden !== 'alle' && vielleicht.length ? 'Unten steht, was es hier sonst noch geben könnte.' : 'Fehlt etwas? Tippe unten auf „Ich brauche“.'));
   for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { falteOffen = e.currentTarget.open; } },
     h('summary', {}, zeichen('pfeil'), `Vielleicht auch hier (${vielleicht.length})`),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
-  if (gruppen.length) teile.push(h('p', { class: 'hinweis' }, 'Tippen: gekauft. Lange drücken: Menge, Laden und mehr.'));
-  if (letzte.length) teile.push(h('section', { class: 'zuletzt' }, h('h2', { class: 'eng' }, 'Zuletzt gekauft'),
-    h('ul', { class: 'kacheln gekauft', lang: 'de' }, letzte.map((a) => h('li', { class: 'kachel' },
-      h('button', { class: 'haupt', 'data-f': `zuletzt-${a.id}`, 'aria-label': `${a.name} wieder auf die Liste`, onclick: () => trageEin(a.name) }, bild(a), h('span', { class: 'name eng' }, a.name)))))));
-  $('liste').className = 'spalte';
-  ersetze($('liste'), ...teile);
+  if (gruppen.length) teile.push(hinweis('Tippen: gekauft. Lange drücken: Details.'));
+  return teile;
+}
+
+function teileFrei(stand, jetzt) {
+  const gruppen = L.nachKategorie(stand, jetzt);
+  if (!gruppen.length) return [leer('Noch nichts drauf', 'Tippe unten auf „Ich brauche“ oder stöbere hier.')];
+  return [...gruppen.map((g) => h('section', { class: 'gruppe' }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)))),
+    hinweis('Tippen: erledigt. Lange drücken: Details.')];
 }
 
 const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class: 'gruppe', 'data-laden': g.laden },
-  mitTitel && h('h2', { class: 'eng' }, titel), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)));
+  mitTitel && h('h2', {}, titel, h('span', { class: 'anzahl' }, String(g.kacheln.length))), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map(kachel)));
 
-function kachel(k) {
-  const li = h('li', { class: `kachel${k.dringend ? ' dringend' : ''}`, 'data-kachel': k.id });
-  let lang = 0, warLang = false, start = null;
-  const stopp = () => clearTimeout(lang);
-  const haupt = h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${k.notiz ? `, ${k.notiz}` : ''}${k.dringend ? ', dringend' : ''}: gekauft`,
+/** Tippen und lange drücken, auch bei schnellen Tipps auf dem iPhone. `id` steht als data-kachel am Listenelement. */
+function tippbar(id, tippen, lange) {
+  let uhrLang = 0, warLang = false, start = null;
+  const stopp = () => clearTimeout(uhrLang);
+  return {
     onpointerdown: (e) => {
-      warLang = false;
+      warLang = Date.now() < ruhtBis; // zählt wie „schon erledigt“: Dieser Tipp tut nichts
+      if (warLang) return;
       start = e.pointerType === 'touch' && Date.now() - letzterScroll > 150 ? { x: e.clientX, y: e.clientY } : null; // rollt die Liste noch, hält der Finger sie nur an
-      if (e.button === 0) lang = setTimeout(() => { warLang = true; zeigeBlatt(k.id); }, LANG_MS);
+      if (lange && e.button === 0) uhrLang = setTimeout(() => { warLang = true; lange(); }, LANG_MS);
     },
     onpointerup: (e) => {
       stopp();
       const ort = { x: e.clientX, y: e.clientY };
-      if (start && !warLang && nah(start, ort)) { erledigt = { ...ort, am: Date.now() }; hakeAb(k, li); }
+      if (start && !warLang && nah(start, ort)) { erledigt = { ...ort, am: Date.now() }; tippen(); }
       start = null;
     },
     onpointercancel: () => { stopp(); start = null; }, onpointerleave: stopp,
-    oncontextmenu: (e) => { e.preventDefault(); stopp(); if (!warLang) { warLang = true; zeigeBlatt(k.id); } },
-    onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(k.id)) hakeAb(k, li); } },
-  bild(k), h('span', { class: 'name eng' }, k.name), k.notiz && h('span', { class: 'notiz' }, k.notiz));
-  li.append(haupt, h('button', { class: 'mehr', 'data-f': `mehr-${k.id}`, 'aria-label': `${k.name} bearbeiten`, onclick: () => zeigeBlatt(k.id) }, zeichen('mehr')));
+    oncontextmenu: (e) => { e.preventDefault(); stopp(); if (lange && !warLang) { warLang = true; lange(); } },
+    onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(id)) tippen(); },
+  };
+}
+
+const zusatz = (k) => [k.dringend && 'Dringend', k.notiz, k.angebot && 'Angebot', k.wennspasst && 'Wenn’s passt'].filter(Boolean).join(', ');
+
+function kachel(k) {
+  const li = h('li', { class: `kachel${k.dringend ? ' dringend' : ''}`, 'data-kachel': k.id }), text = zusatz(k);
+  li.append(h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${text ? `, ${text}` : ''}: ${zuhause() ? 'gekauft' : 'erledigt'}`, ...tippbar(k.id, () => hakeAb(k, li), () => zeigeBlatt(k.id)) },
+    bild(k), h('span', { class: 'name' }, k.name), text && h('span', { class: 'notiz' }, text)),
+  h('button', { class: 'mehr', 'data-f': `mehr-${k.id}`, 'aria-label': `${k.name} bearbeiten`, onclick: () => zeigeBlatt(k.id) }, zeichen('mehr')));
   return li;
+}
+
+/** Kachel außerhalb der Liste: Tippen setzt den Artikel drauf (oder nimmt ihn wieder herunter). */
+function vorratKachel(a, schluessel, tippen, drauf = false) {
+  const li = h('li', { class: `kachel${drauf ? ' drauf' : ''}`, 'data-kachel': schluessel });
+  li.append(h('button', { class: 'haupt', 'data-f': schluessel, 'aria-pressed': String(drauf), 'aria-label': `${a.name}${a.notiz ? `, ${a.notiz}` : ''} auf die Liste`,
+    ...tippbar(schluessel, () => { if (li.classList.contains('weg')) return; anker = li.closest('[data-anker]').dataset.anker; tippen(li); }, drauf && (() => zeigeBlatt(a.id))) },
+  bild(a), h('span', { class: 'name' }, a.name), a.notiz && h('span', { class: 'notiz' }, a.notiz)));
+  return li;
+}
+
+/** Offene Kategorien beim Stöbern. Auf Urlaubs- und Baumarktlisten steht das Besondere oben. */
+const offen = new Set(), BESONDERES = ['Reise', 'Baumarkt', 'Elektronik'];
+function stoebern(stand) {
+  const drauf = new Set(Object.values(stand.liste).map((e) => e.artikel));
+  const inhalt = (kategorie) => h('ul', { class: 'kacheln vorrat', lang: 'de' }, L.artikelIn(stand, kategorie).map((a) =>
+    vorratKachel(a, `k-${a.id}`, () => (drauf.has(a.id) ? nimmHerunter(a.id, a.name) : trageEin(a.name)), drauf.has(a.id))));
+  return h('section', { class: 'stoebern' }, h('h2', {}, 'Alle Artikel'),
+    (zuhause() ? KATEGORIEN.filter((c) => c !== 'Reise') : [...BESONDERES, ...KATEGORIEN.filter((c) => !BESONDERES.includes(c))]).map((c) => {
+      const el = h('details', { class: 'falte', 'data-anker': `kat-${c}`, open: offen.has(c), ontoggle: () => {
+        if (el.open) { offen.add(c); if (!el.querySelector('ul')) el.append(inhalt(c)); } else offen.delete(c);
+      } }, h('summary', { 'data-f': `kat-${c}` }, zeichen('pfeil'), c), offen.has(c) && inhalt(c));
+      return el;
+    }));
 }
 
 function zeichneLeiste(stand, jetzt) {
@@ -184,8 +249,8 @@ function zeichneLeiste(stand, jetzt) {
   });
   ersetze($('leiste'),
     h('div', { class: 'spalte' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: zeigeEingabe }, 'Ich brauche …', h('span', { class: 'plus' }, zeichen('plus')))),
-    h('div', { class: 'laeden' }, knoepfe));
-  $('leiste').querySelector('.laeden').scrollLeft = alt;
+    zuhause() && h('div', { class: 'laeden' }, knoepfe));
+  if (zuhause()) $('leiste').querySelector('.laeden').scrollLeft = alt;
 }
 
 function wechsle(l) {
@@ -209,8 +274,8 @@ function zeichneMeldungen() {
   const teile = [];
   if (frage) {
     const f = frage;
-    const antwort = (ja) => () => { frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(speicher.stand(), f.id, f.laden, ja, Date.now())); };
-    teile.push(h('div', { class: 'meldung' }, h('p', {}, `${L.artikelVon(speicher.stand(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
+    const antwort = (ja) => () => { frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(sicht(), f.id, f.laden, ja, Date.now())); };
+    teile.push(h('div', { class: 'meldung' }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
   const m = meldungen.at(-1);
@@ -227,38 +292,63 @@ function zeichneMeldungen() {
 /* ---------- Handlungen ---------- */
 function hakeAb(k, li) {
   if (li.classList.contains('weg')) return;
-  const r = L.abhaken(speicher.stand(), k.id, { ansicht: laden, jetzt: Date.now(), ich });
+  const r = L.abhaken(sicht(), k.id, { ansicht: zuhause() ? laden : 'alle', jetzt: Date.now(), ich });
   if (!r) return zeichne();
   li.classList.add('weg');
   ruheBis = Date.now() + RUHE_MS;
   speicher.schreibe(r.ops);
-  const neu = L.lernfrage(speicher.stand(), k.id);
+  const neu = zuhause() && L.lernfrage(sicht(), k.id);
   if (neu) frage = { id: k.id, laden: neu };
-  melde(`${k.name} gekauft`, 'Rückgängig', () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); });
+  melde(`${k.name} ${zuhause() ? 'gekauft' : 'erledigt'}`, 'Rückgängig', () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); });
 }
 
-function trageEin(name) {
-  const r = L.eintragen(speicher.stand(), name, { jetzt: Date.now(), ich, neueId, ansicht: laden });
+function trageEin(name, notiz = '') {
+  const r = L.eintragen(sicht(), name, { jetzt: Date.now(), ich, neueId, ansicht: zuhause() ? laden : 'alle', liste: listeId, notiz });
   if (!r) return null;
   speicher.schreibe(r.ops);
-  const k = L.kacheln(speicher.stand(), Date.now()).find((x) => x.id === r.id);
-  const text = r.schonDa ? `${k.name} steht schon auf der Liste, ${beiLaden(k.laden)}` : `${k.name} steht jetzt ${beiLaden(k.laden)}`;
+  const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
+  const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`;
+  const text = !r.schonDa ? `${k.name} steht jetzt ${wo}` : zuhause() ? `${k.name} steht schon auf der Liste, ${wo}` : `${k.name} steht schon ${wo}`;
   if (!$('eingabe').open) melde(text);
   return text;
 }
 
+function nimmHerunter(id, name) {
+  const weg = Object.entries(sicht().liste).filter(([, e]) => e.artikel === id).map(([k, daten]) => ({ typ: 'set', sammlung: 'liste', id: k, daten }));
+  speicher.schreibe(L.vonDerListe(sicht(), id));
+  melde(`${name} von der Liste genommen`, 'Rückgängig', () => speicher.schreibe(weg));
+}
+
 /* ---------- Eintragen ---------- */
+// Die Tastatur liegt auf dem iPhone über der Seite, das Eingabefeld soll genau auf ihr sitzen. Läge es beim Antippen noch
+// unter ihr, würde das iPhone die ganze Seite verschieben. Darum startet es gleich auf der zuletzt gemessenen Höhe.
+const setzeUnten = (px, sicht) => { const st = document.documentElement.style; st.setProperty('--unten', `${px}px`); st.setProperty('--sicht', `${sicht}px`); };
+function messeTastatur() {
+  const v = window.visualViewport, hoehe = document.documentElement.clientHeight;
+  if (!v) return;
+  const unten = Math.max(0, Math.round(hoehe - v.height - v.offsetTop));
+  if (unten > 150) merke.setze('tastatur', String(unten));
+  setzeUnten(unten, v.height);
+}
+for (const art of ['resize', 'scroll']) window.visualViewport?.addEventListener(art, () => { if ($('eingabe').open) messeTastatur(); });
+function vorTastatur() {
+  if (!window.visualViewport || !matchMedia('(hover: none)').matches) return setzeUnten(0, window.innerHeight);
+  const hoehe = document.documentElement.clientHeight, unten = Math.min(Number(merke.lies('tastatur')) || Math.round(hoehe * .47), Math.round(hoehe * .6));
+  setzeUnten(unten, hoehe - unten);
+  setTimeout(() => { if ($('eingabe').open) messeTastatur(); }, 900); // keine Bildschirmtastatur: ganz nach unten
+}
 function zeigeEingabe() {
   const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' });
   const nimm = (name) => { const t = trageEin(name); if (t) { dazu.textContent = t; feld.value = ''; } male(); feld.focus(); };
   const zeile = (a, k) => h('li', {}, h('button', { class: 'zeile', onclick: () => nimm(a.name) }, bild(a), h('span', { class: 'name' }, a.text || a.name),
-    k && h('span', { class: 'wo', 'data-laden': k.laden }, `auf der Liste, ${ladenName(k.laden)}`)));
+    k && h('span', { class: 'wo', 'data-laden': zuhause() ? k.laden : 'liste' }, zuhause() ? `auf der Liste, ${ladenName(k.laden)}` : 'auf der Liste')));
   function male() {
-    const stand = speicher.stand(), text = feld.value.trim(), id = normalisiere(text);
+    const stand = sicht(), text = feld.value.trim(), id = normalisiere(text);
     const da = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k]));
     if (!id) {
-      treffer.replaceChildren(h('h2', { class: 'eng' }, 'Braucht ihr vermutlich'), h('ul', {}, L.vorschlaege(stand, Date.now()).map((a) => zeile(a))));
+      const vor = L.vorschlaege(stand, Date.now(), { anfang: zuhause() });
+      treffer.replaceChildren(...(vor.length ? [h('h2', {}, 'Braucht ihr vermutlich'), h('ul', { class: 'wahl' }, vor.map((a) => h('li', {}, h('button', { class: 'chip vorschlag', onclick: () => nimm(a.name) }, bild(a), a.name))))] : []));
       return;
     }
     const liste = L.suche(stand, text);
@@ -268,16 +358,20 @@ function zeigeEingabe() {
   feld.addEventListener('input', () => { dazu.textContent = ''; male(); treffer.scrollTop = 0; });
   $('eingabe').replaceChildren(
     h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (normalisiere(feld.value)) nimm(feld.value); else $('eingabe').close(); } },
-      feld, h('button', { type: 'button', class: 'fertig', onclick: () => $('eingabe').close() }, 'Fertig')), dazu, treffer);
+      feld, h('button', { type: 'button', class: 'fertig', onclick: () => $('eingabe').close() }, 'Fertig')));
+  $('eingabe').prepend(treffer, dazu);
   male();
-  $('eingabe').showModal(); feld.focus();
+  const stelle = window.scrollY, seite = document.documentElement;
+  seite.classList.add('tippt'); document.body.scrollTop = stelle;
+  $('eingabe').addEventListener('close', () => { seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
+  vorTastatur(); $('eingabe').showModal(); feld.focus();
 }
 
 /* ---------- Artikelblatt ---------- */
 function zeigeBlatt(id) {
   blattId = id;
-  blattVorher = L.artikelVon(speicher.stand(), id).stammladen;
-  nurDiesmal = !!L.kacheln(speicher.stand(), Date.now()).find((k) => k.id === id)?.nurDiesmal;
+  blattVorher = L.artikelVon(sicht(), id).stammladen;
+  nurDiesmal = !!L.kacheln(sicht(), Date.now()).find((k) => k.id === id)?.nurDiesmal;
   zeichneBlatt();
   if (blattId && !$('blatt').open) $('blatt').showModal();
 }
@@ -285,21 +379,21 @@ const schliesseBlatt = () => $('blatt').close();
 
 function zeichneBlatt() {
   blattWartet = false;
-  const stand = speicher.stand(), jetzt = Date.now(), id = blattId;
+  const stand = sicht(), jetzt = Date.now(), id = blattId;
   const k = L.kacheln(stand, jetzt).find((x) => x.id === id);
   if (!k) { if ($('blatt').open) schliesseBlatt(); blattId = null; return; }
   /** Eine getippte Notiz geht nie verloren, egal welcher Knopf als Nächstes kommt. */
-  const schreibe = (aendere) => { sichere(); speicher.schreibe(aendere(speicher.stand())); zeichneBlatt(); };
+  const schreibe = (aendere) => { sichere(); speicher.schreibe(aendere(sicht())); zeichneBlatt(); };
   const nichts = L.gibtsNicht(stand, id, { ansicht: laden, jetzt });
   const hier = laden === 'alle' ? k.laden : laden;
   const gewaehlt = k.nurDiesmal || k.stammladen;
-  const notiz = h('input', { id: 'notiz', class: 'text', type: 'text', value: k.notiz, placeholder: 'Menge, Sorte …', autocomplete: 'off', enterkeyhint: 'done', maxlength: 80 });
+  const notiz = h('input', { id: 'notiz', class: 'text', type: 'text', value: k.notiz, placeholder: 'Menge, Beschreibung …', 'aria-label': 'Menge und Beschreibung', autocomplete: 'off', enterkeyhint: 'done', maxlength: 80 });
   let gesichert = k.notiz;
   const sichere = () => {
     const text = notiz.value.trim();
     if (text === gesichert) return;
     gesichert = text; blattRuht = true;
-    speicher.schreibe(L.bearbeite(speicher.stand(), id, { notiz: text }));
+    speicher.schreibe(L.bearbeite(sicht(), id, { notiz: text }));
     blattRuht = false;
   };
   blattSichere = sichere;
@@ -307,30 +401,28 @@ function zeichneBlatt() {
   notiz.addEventListener('change', sichere);
   notiz.addEventListener('keydown', (e) => { if (e.key === 'Enter') { sichere(); schliesseBlatt(); } });
   let loeschenSicher = false;
-  $('blatt').replaceChildren(
-    h('div', { class: 'blattkopf' }, bild(k), h('h2', { class: 'eng', tabindex: -1, autofocus: true }, k.name), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    nichts && h('button', { class: 'fehlt', 'data-laden': hier, 'data-f': 'fehlt', onclick: () => {
-      sichere(); speicher.schreibe(nichts.ops); schliesseBlatt();
-      melde(nichts.ziel === k.laden ? `${k.name} bleibt ${beiLaden(nichts.ziel)}` : `${k.name} steht jetzt ${beiLaden(nichts.ziel)}`, 'Rückgängig', () => speicher.schreibe(nichts.zurueck));
-    } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
-    h('div', { class: 'feld' }, h('label', { for: 'notiz' }, 'Menge und Notiz'), notiz,
-      h('div', { class: 'wahl notizzeile' }, [1, 2, 3].map((n) => h('button', { class: 'chip zahl', 'data-f': `menge-${n}`, 'aria-pressed': String(L.mengeVon(k.notiz) === n), onclick: () => { notiz.value = L.mitMenge(notiz.value, n); schreibe(() => []); } }, String(n))),
-        h('button', { class: 'chip gelb', 'data-f': 'dringend', 'aria-pressed': String(k.dringend), onclick: () => schreibe((s) => L.bearbeite(s, id, { dringend: !k.dringend })) }, 'Dringend'))),
-    h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Laden'),
+  const merkmal = (feld, text) => h('button', { class: 'chip', 'data-f': feld, 'aria-pressed': String(k[feld]), onclick: () => schreibe((s) => L.bearbeite(s, id, { [feld]: !k[feld] })) }, text);
+  ersetze($('blatt'),
+    h('div', { class: 'blattkopf' }, bild(k), h('h2', { tabindex: -1, autofocus: true }, k.name), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'feld' }, h('div', { class: 'textzeile' }, notiz, h('button', { class: 'leeren', 'aria-label': 'Beschreibung leeren', onclick: () => { notiz.value = ''; schreibe(() => []); } }, zeichen('zu'))),
+      h('div', { class: 'wahl notizzeile' }, [1, 2, 3].map((n) => h('button', { class: 'chip', 'data-f': `menge-${n}`, 'aria-pressed': String(L.mengeVon(k.notiz) === n), onclick: () => { notiz.value = L.mitMenge(notiz.value, n); schreibe(() => []); } }, String(n))),
+        detailsVon(k.name, k.kategorie).map((d) => h('button', { class: 'chip', 'data-f': `detail-${d}`, 'aria-pressed': String(L.hatDetail(k.notiz, d)), onclick: () => { notiz.value = L.mitDetail(notiz.value, d); schreibe(() => []); } }, d))),
+      h('div', { class: 'wahl merkmale' }, merkmal('dringend', 'Dringend'), merkmal('angebot', 'Angebot'), merkmal('wennspasst', 'Wenn’s passt'))),
+    zuhause() && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Laden'),
+      nichts && h('button', { class: 'fehlt', 'data-laden': hier, 'data-f': 'fehlt', onclick: () => {
+        sichere(); speicher.schreibe(nichts.ops); schliesseBlatt();
+        melde(nichts.ziel === k.laden ? `${k.name} bleibt ${beiLaden(nichts.ziel)}` : `${k.name} steht jetzt ${beiLaden(nichts.ziel)}`, 'Rückgängig', () => speicher.schreibe(nichts.zurueck));
+      } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
       h('div', { class: 'wahl' }, LADEN_IDS.map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
       h('label', { class: 'schalter' }, 'Nur diesmal', h('input', { type: 'checkbox', 'data-f': 'nurdiesmal', checked: nurDiesmal, onchange: (e) => {
         nurDiesmal = e.currentTarget.checked;
         schreibe((s) => L.schalteNurDiesmal(s, id, nurDiesmal, blattVorher, Date.now()));
       } })),
       k.laden !== gewaehlt && h('p', { class: 'klein' }, `Steht gerade ${beiLaden(k.laden)}, weil es ${beiLaden(gewaehlt)} nicht da war.`)),
-    h('div', { class: 'feld' }, h('label', { for: 'kategorie' }, 'Kategorie'),
+    h('div', { class: 'feld' }, h('label', { class: 'ueber', for: 'kategorie' }, 'Kategorie'),
       h('select', { id: 'kategorie', 'data-f': 'kategorie', onchange: (e) => { const c = e.currentTarget.value; schreibe((s) => L.setzeKategorie(s, id, c)); } }, KATEGORIEN.map((c) => h('option', { value: c, selected: c === k.kategorie }, c)))),
     h('div', { class: 'unten' },
-      h('button', { onclick: () => {
-        sichere();
-        const vorher = speicher.stand(), weg = k.eintragIds.map((e) => ({ typ: 'set', sammlung: 'liste', id: e, daten: vorher.liste[e] }));
-        speicher.schreibe(L.vonDerListe(vorher, id)); melde(`${k.name} von der Liste genommen`, 'Rückgängig', () => speicher.schreibe(weg));
-      } }, 'Von der Liste nehmen'),
+      h('button', { onclick: () => { sichere(); nimmHerunter(id, k.name); } }, 'Von der Liste nehmen'),
       h('button', { class: 'loeschen', onclick: (e) => {
         if (!loeschenSicher) { loeschenSicher = true; e.currentTarget.textContent = 'Wirklich löschen? Laden und Kategorie gehen verloren'; return; }
         if (frage?.id === id) frage = null;
@@ -338,17 +430,52 @@ function zeichneBlatt() {
       } }, 'Artikel löschen')));
 }
 
+/* ---------- Meine Listen ---------- */
+function waehleListe(id) {
+  listeId = id; merke.setze('liste', id);
+  // „Rückgängig“ gehört zur alten Liste: Nach deren Löschen würde es verwaiste Einträge zurückholen.
+  frage = null; meldungen = []; ruheBis = 0; offen.clear();
+  if ($('blatt').open) schliesseBlatt();
+  if (laden !== 'alle') wechsle('alle'); else { zeichne(); window.scrollTo(0, 0); }
+}
+function zeigeListen() {
+  blattId = null; blattSichere = null;
+  const neu = h('input', { class: 'text', type: 'text', placeholder: 'Neue Liste, z. B. Asia Markt', 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30 });
+  const lege = (e) => {
+    e.preventDefault();
+    const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId });
+    if (!r) return neu.focus();
+    speicher.schreibe(r.ops); waehleListe(r.id);
+  };
+  let sicher = false;
+  const offene = dieseListe();
+  ersetze($('blatt'),
+    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Meine Listen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('ul', { class: 'listen' }, L.listen(speicher.stand()).map((l) => {
+      const symbol = listenZeichen(l.name);
+      return h('li', {}, h('button', { class: 'karte', 'data-laden': 'liste', style: `--ton:${TOENE[l.farbe % TOENE.length]}`, 'aria-current': l.id === listeId ? 'true' : null, onclick: () => waehleListe(l.id) },
+        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol })));
+    })),
+    h('form', { class: 'neueliste', onsubmit: lege }, neu, h('button', { class: 'rundvoll', 'aria-label': 'Liste anlegen' }, zeichen('plus'))),
+    !zuhause() && h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: (e) => {
+      if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? „${offene.name}“ verschwindet für euch beide`; return; }
+      const ops = L.loescheListe(speicher.stand(), offene.id);
+      waehleListe(L.ZUHAUSE); speicher.schreibe(ops); melde(`„${offene.name}“ gelöscht`);
+    } }, `„${offene.name}“ löschen`)));
+  $('blatt').showModal();
+}
+
 /* ---------- Einstellungen ---------- */
 function zeigeEinstellungen() {
   blattId = null; blattSichere = null;
   const male = () => $('blatt').replaceChildren(h('div', { class: 'einst' },
-    h('div', { class: 'blattkopf' }, h('h2', { class: 'eng', tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Wer bist du?'),
-      h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip zahl', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
-    h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Händler-Apps'), h('a', { href: 'check.html' }, 'Prüfen, ob sich die Apps öffnen')),
-    h('div', { class: 'feld' }, h('p', { class: 'titel' }, 'Vorschau'),
+    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
+      h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Händler-Apps'), h('a', { href: 'check.html' }, 'Prüfen, ob sich die Apps öffnen')),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
-      h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen')))));
+      h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen')))));
   male(); $('blatt').showModal();
 }
 

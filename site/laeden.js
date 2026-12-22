@@ -1,4 +1,4 @@
-// Einkauf: Läden, Reihenfolgen und die Adressen der Händler-Apps.
+// Einkauf: Läden der Liste „Zuhause“, Reihenfolgen und die Adressen der Händler-Apps.
 // Weitere Läden: hier ergänzen und bei Bedarf in eine Kette aufnehmen. Farben stehen in app.css.
 
 const store = (id) => `https://apps.apple.com/de/app/id${id}`;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as L from '../site/logic.js';
 
 const MIN = 60e3, TAG = 864e5, T0 = Date.UTC(2026, 11, 22, 10);
-const leer = () => ({ artikel: {}, liste: {}, kaeufe: {} });
+const leer = () => ({ artikel: {}, liste: {}, kaeufe: {}, listen: {} });
 let n = 0;
 const neueId = () => `e${String(++n).padStart(4, '0')}`;
 const rein = (stand, name, extra = {}) => {
@@ -147,7 +147,7 @@ test('Abhaken und Rückgängig', () => {
   const danach = L.anwenden(s, r.ops);
   assert.deepEqual(L.kacheln(danach, T0), []);
   const [kauf] = Object.values(danach.kaeufe);
-  assert.deepEqual(kauf, { artikel: 'hummus', laden: 'lidl', sicher: false, am: T0, von: 'laura' });
+  assert.deepEqual(kauf, { liste: 'zuhause', artikel: 'hummus', laden: 'lidl', sicher: false, notiz: '', am: T0, von: 'laura' });
   assert.deepEqual(L.anwenden(danach, r.zurueck), s);
 });
 
@@ -344,4 +344,83 @@ test('Menge: „2x“ und Wörter mit Umlaut', () => {
   assert.equal(L.mengeVon('2 Paprika'), 2);
   assert.equal(L.mengeVon('500 g'), null);
   assert.equal(L.mengeVon(''), null);
+});
+
+test('Listen: Urlaub und Zuhause bleiben getrennt', () => {
+  let s = mit('Hummus');
+  const neu = L.neueListe(s, ' Urlaub ', { jetzt: T0, neueId });
+  s = L.anwenden(s, neu.ops);
+  s = L.anwenden(s, L.eintragen(L.nurListe(s, neu.id), 'Sonnencreme', { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle', liste: neu.id }).ops);
+  s = L.anwenden(s, L.eintragen(L.nurListe(s, neu.id), 'Hummus', { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle', liste: neu.id }).ops);
+  assert.deepEqual(L.listen(s).map((l) => [l.id, l.name, l.anzahl]), [['zuhause', 'Zuhause', 1], [neu.id, 'Urlaub', 2]]);
+  const urlaub = L.nurListe(s, neu.id);
+  s = L.anwenden(s, L.abhaken(urlaub, 'hummus', { ansicht: 'alle', jetzt: T0, ich: 'laura' }).ops);
+  assert.deepEqual(L.kacheln(L.nurListe(s, 'zuhause'), T0).map((k) => k.id), ['hummus']);
+  assert.deepEqual(L.zuletzt(L.nurListe(s, 'zuhause')), []);
+  assert.deepEqual(L.zuletzt(L.nurListe(s, neu.id)).map((a) => a.id), ['hummus']);
+  assert.equal(L.standort(L.nurListe(s, 'zuhause'), 'laura', T0), null);
+});
+
+test('Listen: gleicher Name öffnet die vorhandene, leerer Name nichts, Löschen räumt auf', () => {
+  let s = mit('Hummus');
+  assert.equal(L.neueListe(s, '  ', { jetzt: T0, neueId }), null);
+  assert.deepEqual(L.neueListe(s, 'zuhause', { jetzt: T0, neueId }), { ops: [], id: 'zuhause' });
+  const neu = L.neueListe(s, 'Urlaub', { jetzt: T0, neueId });
+  s = L.anwenden(s, neu.ops);
+  assert.deepEqual(L.neueListe(s, 'urlaub', { jetzt: T0, neueId }), { ops: [], id: neu.id });
+  s = L.anwenden(s, L.eintragen(L.nurListe(s, neu.id), 'Reisepass', { jetzt: T0, ich: 'laura', neueId, liste: neu.id }).ops);
+  s = L.anwenden(s, L.loescheListe(s, neu.id));
+  assert.deepEqual(L.listen(s).map((l) => l.id), ['zuhause']);
+  assert.equal(Object.keys(s.liste).length, 1);
+  assert.deepEqual(L.loescheListe(s, 'zuhause'), []);
+});
+
+test('Listen: außerhalb von Zuhause nach Kategorie geordnet, ohne Lebensmittel-Vorschläge', () => {
+  const s = mit('Reisepass', 'Gurke', 'Sonnencreme');
+  assert.deepEqual(L.nachKategorie(s, T0).map((g) => g.kategorie), ['Obst und Gemüse', 'Drogerie', 'Reise']);
+  assert.deepEqual(L.vorschlaege(leer(), T0, { anfang: false }), []);
+});
+
+test('Baumarkt: fehlt dort etwas, geht es nicht zu Lidl', () => {
+  const s = mit('Dübel');
+  assert.equal(planer(s, 'duebel'), 'andere');
+  assert.deepEqual(kachel(s, 'duebel').auchIn, []);
+});
+
+test('„Angebot“ und „Wenn’s passt“ stehen auf der Kachel', () => {
+  let s = mit('Hummus');
+  assert.equal(kachel(s, 'hummus').angebot, false);
+  s = L.anwenden(s, L.bearbeite(s, 'hummus', { angebot: true, wennspasst: true }));
+  assert.equal(kachel(s, 'hummus').angebot, true);
+  assert.equal(kachel(s, 'hummus').wennspasst, true);
+});
+
+test('Details an- und abwählen, die Menge bleibt', () => {
+  assert.equal(L.mitDetail('', 'alkoholfrei'), 'alkoholfrei');
+  assert.equal(L.mitDetail('2', 'alkoholfrei'), '2 alkoholfrei');
+  assert.equal(L.mitDetail('2 alkoholfrei', 'Kasten'), '2 alkoholfrei, Kasten');
+  assert.equal(L.mitDetail('2 alkoholfrei, Kasten', 'alkoholfrei'), '2 Kasten');
+  assert.equal(L.mitDetail('2 Kasten', 'Kasten'), '2');
+  assert.equal(L.mitDetail('2', '500 g'), '2 × 500 g');
+  assert.equal(L.mitDetail('2 × 500 g', '500 g'), '2');
+  assert.equal(L.hatDetail('2 alkoholfrei, Kasten', 'Kasten'), true);
+  assert.equal(L.hatDetail('2 alkoholfrei', 'Kasten'), false);
+});
+
+test('Stöbern: eigene Artikel stehen mit in ihrer Kategorie', () => {
+  let s = mit('Zauberbalsam');
+  s = L.anwenden(s, L.setzeKategorie(s, 'zauberbalsam', 'Drogerie'));
+  const ids = L.artikelIn(s, 'Drogerie').map((a) => a.id);
+  assert.ok(ids.includes('zauberbalsam') && ids.includes('zahnpasta'));
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('Zuletzt verwendet merkt sich die Notiz', () => {
+  let s = mit('Linsen');
+  s = L.anwenden(s, L.bearbeite(s, 'linsen', { notiz: 'rote' }));
+  s = L.anwenden(s, L.abhaken(s, 'linsen', { ansicht: 'alle', jetzt: T0, ich: 'laura' }).ops);
+  const [a] = L.zuletzt(s);
+  assert.equal(a.notiz, 'rote');
+  s = L.anwenden(s, L.eintragen(s, a.name, { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle', notiz: a.notiz }).ops);
+  assert.equal(kachel(s, 'linsen').notiz, 'rote');
 });

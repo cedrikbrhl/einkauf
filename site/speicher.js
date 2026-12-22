@@ -10,6 +10,7 @@ export function lokalerSpeicher({ ablage, start }) {
   let stand = null;
   try { stand = JSON.parse(ablage.getItem(SCHLUESSEL)); } catch { /* kaputt oder gesperrt: neu anfangen */ }
   if (!gueltig(stand)) stand = start();
+  stand = { listen: {}, ...stand };
   const setze = (neu) => {
     stand = neu;
     try { ablage.setItem(SCHLUESSEL, JSON.stringify(stand)); } catch { /* voll oder gesperrt: nur im Arbeitsspeicher */ }

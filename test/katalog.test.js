@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LAEDEN, LADEN_IDS, KETTEN } from '../site/laeden.js';
-import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon } from '../site/katalog.js';
+import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon } from '../site/katalog.js';
 
 test('Läden und Ketten passen zusammen', () => {
   assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'andere', 'egal']);
@@ -59,4 +59,19 @@ test('Art folgt der Kategorie, bei Sonstiges dem Stammladen', () => {
 test('Einzahl und Mehrzahl landen im selben Laden', () => {
   for (const n of ['Zahnbürste', 'Tampon', 'Rasierklinge', 'Taschentuch', 'neue Zahnbürste']) assert.equal(imKatalog(n).stammladen, 'dm', n);
   for (const n of ['Banane', 'Kartoffel', 'Zwiebel', 'rote Zwiebel', 'Zitrone']) assert.equal(imKatalog(n).kategorie, 'Obst und Gemüse', n);
+});
+
+test('Baumarkt und Elektronik landen in „Zuhause“ nie bei Lidl', () => {
+  for (const n of ['Schrauben', 'Wandfarbe', 'Blumenerde', 'Glühbirne', 'Dübel']) assert.deepEqual([imKatalog(n).kategorie, imKatalog(n).stammladen], ['Baumarkt', 'andere'], n);
+  for (const n of ['Ladekabel', 'Kopfhörer', 'Druckerpatronen', 'USB-Stick']) assert.deepEqual([imKatalog(n).kategorie, imKatalog(n).stammladen], ['Elektronik', 'andere'], n);
+  for (const n of ['Haarcreme', 'Haarspray', 'Ariel Pods', 'Brita Filter']) assert.equal(imKatalog(n).stammladen, 'dm', n);
+  for (const n of ['Ketjap Manis', 'Laugengebäck', 'Schnitzel']) assert.equal(imKatalog(n).stammladen, 'lidl', n);
+  assert.equal(imKatalog('Nagellack').stammladen, 'dm');
+});
+
+test('Details zum Antippen passen zum Artikel', () => {
+  assert.ok(detailsVon('Bier').includes('alkoholfrei'));
+  assert.ok(detailsVon('Batterien').includes('AA'));
+  assert.ok(detailsVon('rote Paprika').includes('Bio'));
+  assert.ok(detailsVon('Quatschding').length > 0);
 });

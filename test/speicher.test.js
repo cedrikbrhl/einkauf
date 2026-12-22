@@ -20,7 +20,7 @@ test('geschrieben, neu geöffnet, gleicher Stand', () => {
 
 test('kaputter Speicher: Start-Stand statt Absturz', () => {
   for (const wert of ['{kaputt', 'null', '[]', '{"artikel":1}']) {
-    assert.deepEqual(lokalerSpeicher({ ablage: ablage({ 'einkauf-stand': wert }), start }).stand(), start(), wert);
+    assert.deepEqual(lokalerSpeicher({ ablage: ablage({ 'einkauf-stand': wert }), start }).stand(), { listen: {}, ...start() }, wert);
   }
 });
 
