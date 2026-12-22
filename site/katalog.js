@@ -12,7 +12,7 @@ const LISTE = {
     🫛 Erbsen, Zuckerschoten@rewe, Grüne Bohnen, Edamame@rewe; 🌿 Basilikum, Petersilie, Schnittlauch, Koriander@rewe, Minze@rewe, Rosmarin@rewe, Thymian@rewe, Dill@rewe; 🌱 Sprossen@rewe, Kresse@rewe`,
   Brot: `🍞 Brot, Toast|Toastbrot, Knäckebrot, Pumpernickel@rewe; 🥖 Baguette; 🥯 Brötchen|Semmeln, Bagels@rewe, Burger Buns|Burgerbrötchen|Hamburgerbrötchen@rewe, Laugengebäck; 🫓 Wraps, Fladenbrot@rewe, Naan@rewe, Pita@rewe; 🥐 Croissants; 🥨 Brezeln|Laugenbrezeln; 🍰 Kuchen`,
   Kühlregal: `🥛 Sojamilch|Sojadrink, Hafermilch|Haferdrink, Mandelmilch|Mandeldrink, Milch, Pflanzendrink|Pflanzenmilch; 🥣 Hummus, Sojajoghurt, Joghurt, Skyr, Aufstrich, Pudding, Guacamole; 🧈 Margarine, Butter; 🧀 Veganer Käse, Käse, Feta; 🍢 Räuchertofu, Tofu, Tempeh@rewe, Seidentofu@rewe;
-    🌭 Vegane Würstchen, Würstchen; 🥩 Veganer Aufschnitt, Aufschnitt, Veganes Hack, Seitan@rewe, Salami, Schnitzel, Filet; 🍝 Gnocchi, Frische Pasta, Tortellini; 🥧 Blätterteig, Pizzateig, Flammkuchenteig@rewe; 🍦 Sojasahne, Hafersahne, Kochcreme@rewe, Sahne; 🥚 Eier|Ei`,
+    🌭 Vegane Würstchen, Würstchen; 🥩 Veganer Aufschnitt, Aufschnitt, Veganes Hack, Seitan@rewe, Salami, Schnitzel, Filet; 🍝 Gnocchi, Frische Pasta, Tortellini; 🥧 Blätterteig, Pizzateig, Flammkuchenteig@rewe; 🥛 Sojasahne, Hafersahne, Kochcreme@rewe, Sahne; 🥚 Eier|Ei`,
   Vorrat: `🍝 Nudeln, Spaghetti, Penne, Lasagneplatten; 🍜 Udon@rewe, Ramen@rewe, Reisnudeln@rewe, Mie-Nudeln@rewe, Glasnudeln@rewe; 🍚 Reis, Basmatireis, Risottoreis@rewe, Couscous, Bulgur, Quinoa, Hirse@rewe, Polenta@rewe;
     🥣 Haferflocken, Müsli, Granola, Cornflakes, Grieß; 🫘 Kichererbsen, Linsen, Rote Linsen, Kidneybohnen, Schwarze Bohnen@rewe, Weiße Bohnen@rewe, Sojaschnetzel@rewe;
     🥫 Passierte Tomaten|Passata, Gehackte Tomaten|Dosentomaten|Stückige Tomaten, Tomatenmark, Kokosmilch, Pesto, Tomatensoße, Dosenmais; 🍅 Getrocknete Tomaten, Ketchup; 🫒 Oliven, Olivenöl, Kapern@rewe; 🌻 Sonnenblumenöl, Rapsöl, Öl, Sonnenblumenkerne, Kürbiskerne; 🍶 Sojasoße, Essig, Balsamico, Misopaste@rewe, Sesamöl@rewe, Ketjap Manis@rewe;
@@ -28,7 +28,7 @@ const LISTE = {
   Baumarkt: `🔩 Schrauben, Dübel, Nägel, Haken; 🎨 Wandfarbe, Holzlack; 🖌️ Pinsel, Farbrolle, Malerkrepp, Abdeckfolie; 🪛 Schraubendreher, Bohrer; 🔨 Hammer; 🧱 Fliesenkleber, Silikon, Spachtelmasse; 🪵 Holzleiste, Holzplatte;
     💡 Glühbirnen|LED-Lampe|Glühlampen; 🪴 Blumenerde, Blumentopf, Dünger; 📏 Zollstock; 🔒 Vorhängeschloss; 🩶 Klebeband, Sekundenkleber`,
   Elektronik: `🔌 Ladekabel, Netzteil, Verlängerungskabel, Mehrfachsteckdose, HDMI-Kabel; 🎧 Kopfhörer; 🖨️ Druckerpatronen, Druckerpapier; 💾 USB-Stick, Speicherkarte; 🖱️ Computermaus; ⌨️ Tastatur; 🔋 Akkus, Powerbank; 📱 Handyhülle, Displayschutz`,
-  Reise: `📘 Reisepass; 🪪 Personalausweis; 🎫 Tickets; 👙 Badesachen; 🏖️ Strandtuch; 🕶️ Sonnenbrille; 🧢 Sonnenhut; 🔌 Ladegerät, Reiseadapter; 🧳 Koffer; 🎒 Rucksack; 👕 T-Shirts; 🧦 Socken, Unterwäsche; 🩳 Kurze Hosen; 🧥 Regenjacke; 🥾 Wanderschuhe; 🪥 Kulturbeutel; 💊 Reiseapotheke; 📖 Buch; 📷 Kamera`,
+  Reise: `🛂 Reisepass; 🪪 Personalausweis; 🎫 Tickets; 👙 Badesachen; 🏖️ Strandtuch; 🕶️ Sonnenbrille; 🧢 Sonnenhut; 🔌 Ladegerät, Reiseadapter; 🧳 Koffer; 🎒 Rucksack; 👕 T-Shirts; 🧦 Socken, Unterwäsche; 🩳 Kurze Hosen; 🧥 Regenjacke; 🥾 Wanderschuhe; 🪥 Kulturbeutel; 💊 Reiseapotheke; 📖 Buch; 📷 Kamera`,
   Sonstiges: `💐 Blumen; 📁 Ordner@andere; ✏️ Stifte@andere; 📓 Schreibblock@andere; 🎁 Geschenkpapier@dm; 💌 Karte@dm; 📰 Zeitung@rewe`,
 };
 
