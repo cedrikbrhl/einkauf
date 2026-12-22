@@ -1,7 +1,7 @@
-// Einkauf: Kacheln verschieben. Lange drücken hebt eine Kachel an; wer dann loslässt, öffnet die Details, wer zieht, verschiebt sie.
+// Einkauf: Kacheln verschieben. Lange drücken hebt eine Kachel an. Wer jetzt zieht, verschiebt sie. Wer still hält (oder loslässt), öffnet die Details.
 // Ziel ist eine Stelle in einem Abschnitt (.gruppe mit data-abschnitt) oder ein Laden in der Leiste ([data-ziel]).
 // Die gedrückte Kachel bleibt bis zum Schluss im Dokument, nur unsichtbar: Verschwände sie, bräche das iPhone die Berührung ab.
-const WEIT = 8, RAND = 90, KURVE = 'cubic-bezier(.3, .7, .2, 1)';
+const WEIT = 8, STILL_MS = 500, RAND = 90, KURVE = 'cubic-bezier(.3, .7, .2, 1)';
 let zug = null;
 
 /** Solange gezogen wird, darf nichts neu gezeichnet werden. */
@@ -27,16 +27,30 @@ export function stelle(punkt, orte, luecke) {
 
 /**
  * Hebt eine Kachel an. `jetzt`: Ereignis, bei dem die Maus schon zieht. Danach genau einer der Rückrufe:
- * antippen() ohne Bewegung, ablegen({ laden } oder { abschnitt, reihe }), abbruch().
+ * antippen() nach STILL_MS ohne Bewegung oder beim Loslassen davor, ablegen({ laden } oder { abschnitt, reihe }), abbruch().
  */
 export function hebeAn(li, e, { antippen, ablegen, abbruch, jetzt = null }) {
   if (zug) return;
   zug = { li, id: li.dataset.kachel, zeiger: e.pointerId, start: { x: e.clientX, y: e.clientY }, punkt: { x: e.clientX, y: e.clientY }, antippen, ablegen, abbruch };
   li.classList.add('gehoben');
+  warteStill();
   if (jetzt) { zug.punkt = { x: jetzt.clientX, y: jetzt.clientY }; beginne(); }
 }
 
+/** Liegt der Finger still, öffnen sich die Details von selbst. Setzt er sich langsam in Bewegung, beginnt die Zeit neu. */
+function warteStill() {
+  clearTimeout(zug.uhr);
+  zug.ruhe = zug.punkt;
+  zug.uhr = setTimeout(tippe, STILL_MS);
+}
+function tippe() {
+  const z = zug;
+  clearTimeout(z.uhr);
+  zug = null; z.li.classList.remove('gehoben'); z.antippen();
+}
+
 function beginne() {
+  clearTimeout(zug.uhr);
   const { li } = zug, r = li.getBoundingClientRect(), ul = li.parentElement;
   const bild = li.cloneNode(true);
   bild.removeAttribute('data-kachel'); bild.className = 'kachel fliegt'; bild.inert = true;
@@ -121,6 +135,7 @@ async function lasseLos() {
 
 function brichAb() {
   const z = zug;
+  clearTimeout(z.uhr);
   if (z.bild) raeumeAuf(z); else { z.li.classList.remove('gehoben'); zug = null; }
   z.abbruch();
 }
@@ -131,12 +146,12 @@ if (typeof document !== 'undefined') {
     zug.punkt = { x: e.clientX, y: e.clientY };
     if (zug.bild) bewege();
     else if (Math.hypot(e.clientX - zug.start.x, e.clientY - zug.start.y) > WEIT) beginne();
+    else if (Math.hypot(e.clientX - zug.ruhe.x, e.clientY - zug.ruhe.y) > 3) warteStill();
   });
   document.addEventListener('pointerup', (e) => {
     if (!zug || zug.fertig || e.pointerId !== zug.zeiger) return;
     if (zug.bild) { zug.punkt = { x: e.clientX, y: e.clientY }; bewege(); return lasseLos(); }
-    const z = zug;
-    zug = null; z.li.classList.remove('gehoben'); z.antippen();
+    tippe();
   });
   document.addEventListener('pointercancel', (e) => { if (zug && !zug.fertig && e.pointerId === zug.zeiger) brichAb(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && zug && !zug.fertig) brichAb(); });

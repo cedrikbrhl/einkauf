@@ -101,7 +101,8 @@ function losgelassen(id) {
 for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => setTimeout(losgelassen, KLICK_MS, e.pointerId), true);
 // Lange drücken öffnet ein Blatt unter dem Finger. Das Loslassen gehört noch zur Kachel (e.target) und darf im Blatt nichts treffen:
 // Sonst springt bei Kacheln der ersten Reihe die Tastatur auf, weil dort das Textfeld erscheint.
-document.addEventListener('touchend', (e) => { if (e.cancelable && document.querySelector('dialog[open]') && !e.target.closest?.('dialog')) e.preventDefault(); }, { passive: false });
+// Auch weiterschieben darf der Finger dann nichts: Die Liste dahinter bleibt stehen.
+for (const art of ['touchend', 'touchmove']) document.addEventListener(art, (e) => { if (e.cancelable && document.querySelector('dialog[open]') && !e.target.closest?.('dialog')) e.preventDefault(); }, { passive: false });
 // Bei schnellen Tipps nacheinander meldet das iPhone keinen Klick, nur „Finger hoch“. Darum hakt bei Berührung schon das
 // Loslassen ab. Kommt der Klick doch noch, wird er verschluckt: Er könnte sonst die neue Meldung an derselben Stelle treffen.
 let letzterScroll = 0, erledigt = null, ruhtBis = 0; // ruhtBis: Während die Tastatur wegklappt, rutscht die Liste noch
@@ -252,7 +253,7 @@ const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class
 
 /** Tippen und lange drücken, auch bei schnellen Tipps auf dem iPhone. `id` steht als data-kachel am Listenelement. */
 function tippbar(id, tippen, lange, legeAb) {
-  /** Anheben: Loslassen öffnet die Details, Ziehen verschiebt. Der Klick danach gehört noch dazu und tut nichts mehr. */
+  /** Anheben: Ziehen verschiebt, still halten öffnet die Details. Der Klick danach gehört noch dazu und tut nichts mehr. */
   const hebe = (li, e, jetzt) => hebeAn(li, e, { jetzt,
     antippen: () => { erledigt = { x: e.clientX, y: e.clientY, am: Date.now() }; lange(); },
     ablegen: (ziel) => { legeAb(ziel); zeichne(); }, abbruch: zeichne });
@@ -657,10 +658,10 @@ function zeigeEinstellungen() {
 
 const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
-  ['✋', 'Details', 'Halte eine Kachel kurz gedrückt und lass los: Menge, Laden, „Dringend“ und mehr.'],
+  ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden, „Dringend“ und mehr.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
   ['➕', 'Eintragen', 'Tippe unten auf „Ich brauche“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp.'],
-  ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
+  ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['📝', 'Andere Liste', 'Tippe oben auf den Namen der Liste.'],
