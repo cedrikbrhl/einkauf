@@ -502,9 +502,9 @@ const wischen = wacheWischen($('bahn'), {
 });
 
 /* ---------- Meldungen ---------- */
-function melde(text, { knopf, tat, laden: farbe } = {}) {
+function melde(text, { knopf, tat, auf, laden: farbe } = {}) {
   // Rücknehmbares stapelt sich: Nach „Rückgängig“ erscheint der Schritt davor. Ein bloßer Hinweis beendet den Stapel.
-  meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, farbe }] : [{ text, farbe }];
+  meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, farbe }] : [{ text, knopf, auf, farbe }];
   zeigeMeldungen();
 }
 function zeigeMeldungen() {
@@ -522,7 +522,7 @@ function zeichneMeldungen() {
   }
   const m = meldungen.at(-1);
   if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text', 'data-laden': m.farbe }, h('p', {}, m.text),
-    m.knopf && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); } }, m.knopf)));
+    m.knopf && h('button', { 'data-f': m.auf ? 'details' : 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; (m.tat || m.auf)(); zeigeMeldungen(); } }, m.knopf)));
   if (fassungDa && !spaeter && !teile.length) teile.push(h('div', { class: 'meldung', 'data-art': 'fassung' }, h('p', {}, 'Neue Version'),
     h('button', { 'data-f': 'spaeter', onclick: () => { spaeter = true; zeichneMeldungen(); } }, 'Später'), h('button', { class: 'ja', 'data-f': 'neuladen', onclick: ladeNeu }, 'Aktualisieren')));
   // Steht schon eine Meldung da, wechselt nur ihr Text. Nur eine neue kommt hereingefahren.
@@ -597,15 +597,15 @@ function trageEin(name, notiz = '') {
   const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
   const text = !r.schonDa ? `${was}: jetzt ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
-  if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden });
-  return text;
+  if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden, knopf: 'Details', auf: () => zeigeBlatt(r.id) });
+  return { text, id: r.id };
 }
-/** Alles aus dem Eingabefeld. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
+/** Alles aus dem Eingabefeld, zurück kommen der Text für die Meldung und, bei genau einem Artikel, dessen Kennung. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
 function trageEinText(eingabe, statt) {
   const teile = L.zerlege(sicht(), eingabe).filter((t, i, alle) => /\p{L}/u.test(t.name) || (statt && i === alle.length - 1));
   if (statt) teile.splice(-1, 1, { notiz: teile.at(-1)?.notiz || '', name: statt });
-  const texte = teile.map((t) => trageEin(t.name, t.notiz)).filter(Boolean);
-  return texte.length > 1 ? `${texte.length} Artikel eingetragen` : texte[0] || null;
+  const neu = teile.map((t) => trageEin(t.name, t.notiz)).filter(Boolean);
+  return neu.length > 1 ? { text: `${neu.length} Artikel eingetragen` } : neu[0] || null;
 }
 
 function nimmHerunter(id, name) {
@@ -634,8 +634,24 @@ function vorTastatur() {
 }
 function zeigeEingabe() {
   const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
-  const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' });
-  const nimm = (statt) => { const t = trageEinText(feld.value, statt); if (t) { dazu.textContent = t; feld.value = ''; } male(); feld.focus(); };
+  const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
+  const nimm = (statt) => { const t = trageEinText(feld.value, statt); if (t) feld.value = ''; ohneDetails(); male(); if (t) { dazu.textContent = t.text; if (t.id) mitDetails(t.id); } feld.focus(); };
+  const ohneDetails = () => { gleich.hidden = true; $('eingabe').style.height = ''; };
+  /** Gleich nach dem Eintragen: Menge und Übliches mit einem Tipp, alles Weitere hinter „Details“. Wer weitertippt, sieht es nicht mehr.
+      Das Blatt behält seine Höhe: Sonst rückten die Vorschläge unter dem Finger weg. */
+  function mitDetails(id) {
+    const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === id);
+    if (!k) return ohneDetails();
+    if (gleich.hidden) $('eingabe').style.height = `${$('eingabe').offsetHeight}px`;
+    const chip = (text, an, notiz) => h('button', { class: 'chip', 'data-f': `gleich-${text}`, 'aria-pressed': String(an), onclick: () => {
+      speicher.schreibe(L.bearbeite(sicht(), id, { notiz })); dazu.textContent = `${k.name}${notiz ? ` (${notiz})` : ''}: ${zuhause() ? beiLaden(k.laden) : 'auf der Liste'}`; mitDetails(id); feld.focus();
+    } }, text), rollt = gleich.dataset.id === id ? gleich.scrollLeft : 0;
+    gleich.replaceChildren(
+      h('button', { class: 'chip', 'data-f': 'gleich-details', 'aria-label': `Details zu ${k.name}`, onclick: () => { schliesse($('eingabe')); zeigeBlatt(id); } }, 'Details'),
+      ...[1, 2, 3].map((n) => chip(String(n), L.mengeVon(k.notiz) === n, L.mitMenge(k.notiz, n))),
+      ...detailsVon(k.name, k.kategorie).map((d) => chip(d, L.hatDetail(k.notiz, d), L.mitDetail(k.notiz, d))));
+    gleich.dataset.id = id; gleich.hidden = false; gleich.scrollLeft = rollt;
+  }
   // Getipptes geht mit diesem Knopf nie verloren: Steht etwas im Feld, trägt er es ein.
   const knopf = h('button', { class: 'fertig' }, 'Fertig');
   const zeile = (a, k) => h('li', {}, h('button', { class: 'zeile', onclick: () => nimm(a.alle ? undefined : a.name) }, a.neu ? h('span', { class: 'bild' }, zeichen('plus')) : bild(a), h('span', { class: 'name' }, a.text || a.name, a.auch && h('span', { class: 'auch' }, ` (${a.auch})`), a.menge && h('span', { class: 'auch' }, ` ${a.menge}`)),
@@ -643,7 +659,7 @@ function zeigeEingabe() {
   let vor = null; // Die Vorschläge stehen fest, solange das Feld offen ist. So trifft auch ein schneller zweiter Tipp.
   const vorschlag = (a, k) => h('li', {}, h('button', { class: 'chip vorschlag', 'data-laden': k && (zuhause() ? k.laden : 'liste'), 'aria-pressed': String(!!k), onclick: () => {
     if (!k) return nimm(a.name);
-    speicher.schreibe(L.vonDerListe(sicht(), a.id)); dazu.textContent = `${a.name}: von der Liste genommen`; male(); feld.focus();
+    speicher.schreibe(L.vonDerListe(sicht(), a.id)); ohneDetails(); dazu.textContent = `${a.name}: von der Liste genommen`; male(); feld.focus();
   } }, k ? h('span', { class: 'bild', 'aria-hidden': 'true' }, zeichen('haken')) : bild(a), a.name));
   function male() {
     const stand = sicht(), teile = /[,;]\s*$/.test(feld.value) ? [] : L.zerlege(stand, feld.value), { name: text, notiz: menge } = teile.at(-1) || { name: '' }, id = normalisiere(text);
@@ -660,11 +676,11 @@ function zeigeEingabe() {
     if (teile.length > 1) neu.unshift({ alle: true, name: '+', symbol: '🛒', text: `Alle ${teile.length} eintragen` });
     treffer.replaceChildren(h('ul', {}, [...neu, ...liste].map((a) => zeile(a.alle ? a : { ...a, menge }, da.get(a.id)))));
   }
-  feld.addEventListener('input', () => { dazu.textContent = ''; male(); treffer.scrollTop = 0; });
+  feld.addEventListener('input', () => { dazu.textContent = ''; ohneDetails(); male(); treffer.scrollTop = 0; });
   $('eingabe').replaceChildren(
     h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else schliesse($('eingabe')); } },
       feld, knopf));
-  $('eingabe').prepend(treffer, dazu);
+  $('eingabe').prepend(treffer, dazu, gleich); $('eingabe').style.height = '';
   male();
   const stelle = window.scrollY, seite = document.documentElement;
   seite.classList.add('tippt'); document.body.scrollTop = stelle;
@@ -699,7 +715,8 @@ function fahre(von, dauer) {
   return mein;
 }
 function oeffne(dialog) {
-  abgang?.(); dialog.showModal();
+  if (!abgang || abgang.dialog === dialog) abgang?.(); // Geht gerade das andere hinaus, gleitet es darunter zu Ende
+  dialog.showModal();
   let lauf = dialog.getAnimations({ subtree: true });
   const auf = kannTreiben && lauf.find((a) => a.animationName === 'herauf');
   if (auf) { auf.cancel(); lauf = [...lauf.filter((a) => a !== auf), fahre(dialog.offsetHeight, 560)]; }
@@ -722,7 +739,7 @@ function schliesse(dialog) {
   if (kannTreiben && opacity < 1) dialog.animate([{ opacity }, { opacity: 1 }], 160);
   schleier.animate([{ opacity: dunkel }, { opacity: 0 }], zeit);
   abgang = () => { abgang = null; dialog.classList.remove('geht'); bild.cancel(); schleier.remove(); };
-  bild.onfinish = abgang;
+  abgang.dialog = dialog; bild.onfinish = abgang;
   // Geschlossen wandert es in eine andere Ebene und wird neu gemalt. Liefe die Zeit da schon, fehlten die ersten Bilder.
   const mein = abgang; wennGemalt([bild, ...schleier.getAnimations()], () => abgang === mein);
 }
@@ -961,7 +978,7 @@ function zeigeEinstellungen() {
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => zeigeTipps(male) }, 'Tipps zur Bedienung'))),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => wandle(() => zeigeTipps(() => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus(); }))) }, 'Tipps zur Bedienung'))),
     fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Version'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Nach Update suchen'))),
     zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
@@ -973,7 +990,7 @@ const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden, „Dringend“ und mehr.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
-  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp.'],
+  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du an der Farbe. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],

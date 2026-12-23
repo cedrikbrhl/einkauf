@@ -238,6 +238,7 @@ html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inse
 .zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .zeile .bild { width: 34px; font-size: 25px; text-align: center; } .zeile .bild svg { display: block; width: 24px; height: 24px; margin: 0 auto; color: var(--leise); } .zeile .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .zeile .wo { font-size: 14px; padding: 4px 10px; border-radius: 9px; background: var(--kachel); color: var(--name); white-space: nowrap; }
 .dazu { padding: 6px 20px 0; font-weight: 500; font-size: 15px; min-height: 26px; } /* Platz immer frei halten, sonst springt das Blatt beim ersten Eintrag */
+.gleich { flex: none; display: flex; gap: 8px; padding: 8px 14px 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; animation: dunkler .3s var(--feder); } .gleich::-webkit-scrollbar { display: none; } .gleich .chip { flex: none; } .gleich .chip:first-child { font-weight: 600; margin-right: 6px; }
 .suchzeile { flex: none; display: flex; align-items: center; padding: 8px 14px 14px; gap: 9px; } .suchzeile .text { flex: 1; min-width: 0; font-size: 18px; }
 
 .einst a { width: fit-content; color: inherit; font-size: 16px; font-weight: 500; text-decoration: none; display: flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: var(--knopf); background: var(--flaeche); }
