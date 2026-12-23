@@ -13,6 +13,7 @@ import { wacheFassung } from './fassung.js';
 import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
+import { rolleSelbst } from './rollen.js';
 
 const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -616,18 +617,19 @@ function trageEin(name, notiz = '') {
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
   const text = !r.schonDa ? `${was}: jetzt ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
   if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden, knopf: 'Details', auf: () => zeigeBlatt(r.id) });
-  return { text, id: r.id };
+  return { text, id: r.id, name: k.name, neu: !r.schonDa, zurueck: r.zurueck };
 }
 /** Alles aus dem Eingabefeld, zurück kommen der Text für die Meldung und, bei genau einem Artikel, dessen Kennung. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
 function trageEinText(eingabe, statt) {
   const teile = L.zerlege(sicht(), eingabe).filter((t, i, alle) => /\p{L}/u.test(t.name) || (statt && i === alle.length - 1));
   if (statt) teile.splice(-1, 1, { notiz: teile.at(-1)?.notiz || '', name: statt });
   const neu = teile.map((t) => trageEin(t.name, t.notiz)).filter(Boolean);
-  return neu.length > 1 ? { text: `${neu.length} Artikel eingetragen` } : neu[0] || null;
+  return neu.length > 1 ? { text: `${neu.length} Artikel eingetragen`, neu: true, zurueck: neu.flatMap((t) => t.zurueck) } : neu[0] || null;
 }
 
+const wiederDrauf = (id) => Object.entries(sicht().liste).filter(([, e]) => e.artikel === id).map(([k, daten]) => ({ typ: 'set', sammlung: 'liste', id: k, daten }));
 function nimmHerunter(id, name) {
-  const weg = Object.entries(sicht().liste).filter(([, e]) => e.artikel === id).map(([k, daten]) => ({ typ: 'set', sammlung: 'liste', id: k, daten }));
+  const weg = wiederDrauf(id);
   speicher.schreibe(L.vonDerListe(sicht(), id));
   melde(`${name} von der Liste genommen`, { knopf: 'Rückgängig', tat: () => speicher.schreibe(weg) });
 }
@@ -653,14 +655,39 @@ function vorTastatur() {
 function zeigeEingabe() {
   const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
-  const nimm = (statt) => { const t = trageEinText(feld.value, statt); if (t) feld.value = ''; ohneDetails(); male(); if (t) { dazu.textContent = t.text; if (t.id) mitDetails(t.id); } feld.focus(); };
-  const ohneDetails = () => { gleich.hidden = true; $('eingabe').style.height = ''; };
-  /** Gleich nach dem Eintragen: Menge und Übliches mit einem Tipp, alles Weitere hinter „Details“. Wer weitertippt, sieht es nicht mehr.
+  const symbol = h('span', { class: 'ebenbild', hidden: true }), zurueck = h('button', { class: 'zurueck', 'data-f': 'gleich-zurueck', hidden: true }, 'Rückgängig');
+  const eben = h('div', { class: 'eben' }, h('div', { class: 'ebenkopf' }, symbol, dazu, zurueck), gleich);
+  const nimm = (statt) => {
+    const t = trageEinText(feld.value, statt);
+    if (t) feld.value = '';
+    ohneDetails(); male();
+    if (t) zeigeEben(t.text, { id: t.id, tat: t.zurueck.length > 0 && (() => { speicher.schreibe(t.zurueck); return t.neu ? (t.name ? `${t.name}: wieder entfernt` : 'Alle wieder entfernt') : `${t.name}: Menge wie vorher`; }) });
+    feld.focus();
+  };
+  /** Wächst das Blatt, lässt das iPhone den Schreibstrich dort stehen, wo das Feld vorher war. Ein kurz gesetztes Zeichen holt ihn nach. */
+  const setzeStrich = () => requestAnimationFrame(() => {
+    if (feld.value) return;
+    feld.value = ' '; requestAnimationFrame(() => { if (feld.value === ' ') feld.value = ''; });
+  });
+  const ohneDetails = () => { eben.classList.remove('da'); symbol.hidden = zurueck.hidden = gleich.hidden = true; $('eingabe').style.height = ''; };
+  /** Was gerade passiert ist, steht in einem eigenen Feld in der Farbe des Ladens, mit „Rückgängig“. `tat` nimmt es zurück und sagt, was dann gilt.
       Das Blatt behält seine Höhe: Sonst rückten die Vorschläge unter dem Finger weg. */
+  function zeigeEben(text, { id, tat }) {
+    const a = id && L.artikelVon(sicht(), id), k = id && L.kacheln(sicht(), Date.now()).find((x) => x.id === id);
+    $('eingabe').style.height = `${$('eingabe').offsetHeight}px`;
+    eben.dataset.laden = zuhause() && k ? k.laden : 'liste';
+    eben.classList.add('da'); dazu.textContent = text;
+    symbol.hidden = !a; symbol.replaceChildren(...(a ? [bild(a)] : []));
+    zurueck.hidden = !tat; zurueck.onclick = () => { const danach = tat(); ohneDetails(); male(); dazu.textContent = danach; feld.focus(); };
+    if (k) mitDetails(id);
+    if (treffer.clientHeight >= 120) return;
+    $('eingabe').style.height = ''; // zu wenig Platz für die Vorschläge: Dann wächst es doch
+    setzeStrich();
+  }
+  /** Gleich nach dem Eintragen: Menge und Übliches mit einem Tipp, alles Weitere hinter „Details“. Wer weitertippt, sieht es nicht mehr. */
   function mitDetails(id) {
     const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === id);
     if (!k) return ohneDetails();
-    if (gleich.hidden) $('eingabe').style.height = `${$('eingabe').offsetHeight}px`;
     const chip = (text, an, notiz) => h('button', { class: 'chip', 'data-f': `gleich-${text}`, 'aria-pressed': String(an), onclick: () => {
       speicher.schreibe(L.bearbeite(sicht(), id, { notiz })); dazu.textContent = `${k.name}${notiz ? ` (${notiz})` : ''}: ${zuhause() ? beiLaden(k.laden) : 'auf der Liste'}`; mitDetails(id); feld.focus();
     } }, text), rollt = gleich.dataset.id === id ? gleich.scrollLeft : 0;
@@ -677,7 +704,9 @@ function zeigeEingabe() {
   let vor = null; // Die Vorschläge stehen fest, solange das Feld offen ist. So trifft auch ein schneller zweiter Tipp.
   const vorschlag = (a, k) => h('li', {}, h('button', { class: 'chip vorschlag', 'data-laden': k && (zuhause() ? k.laden : 'liste'), 'aria-pressed': String(!!k), onclick: () => {
     if (!k) return nimm(a.name);
-    speicher.schreibe(L.vonDerListe(sicht(), a.id)); ohneDetails(); dazu.textContent = `${a.name}: von der Liste genommen`; male(); feld.focus();
+    const weg = wiederDrauf(a.id);
+    speicher.schreibe(L.vonDerListe(sicht(), a.id)); ohneDetails(); male();
+    zeigeEben(`${a.name}: von der Liste genommen`, { id: a.id, tat: () => { speicher.schreibe(weg); return `${a.name}: wieder auf der Liste`; } }); feld.focus();
   } }, k ? h('span', { class: 'bild', 'aria-hidden': 'true' }, zeichen('haken')) : bild(a), a.name));
   function male() {
     const stand = sicht(), teile = /[,;]\s*$/.test(feld.value) ? [] : L.zerlege(stand, feld.value), { name: text, notiz: menge } = teile.at(-1) || { name: '' }, id = normalisiere(text);
@@ -698,7 +727,7 @@ function zeigeEingabe() {
   $('eingabe').replaceChildren(
     h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else schliesse($('eingabe')); } },
       feld, knopf));
-  $('eingabe').prepend(treffer, dazu, gleich); $('eingabe').style.height = '';
+  $('eingabe').prepend(treffer, eben); rolleSelbst(treffer); rolleSelbst(gleich, true); $('eingabe').style.height = '';
   male();
   const stelle = window.scrollY, seite = document.documentElement;
   seite.classList.add('tippt'); document.body.scrollTop = stelle;
@@ -1008,7 +1037,7 @@ const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ rückt nach vorn, „Wenn’s passt“ ans Ende.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
-  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben.'],
+  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du an der Farbe. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],

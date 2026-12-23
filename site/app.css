@@ -229,6 +229,8 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 /* Eintragen: wie bei Bring! liegt das Feld direkt über der Tastatur, die Vorschläge darüber. --unten hält app.js auf Höhe der Tastatur. */
 #eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - var(--frei)); border-radius: var(--blattecke) var(--blattecke) 0 0; overflow: hidden;
   box-shadow: 0 90px var(--blatt), 0 180px var(--blatt), 0 270px var(--blatt), 0 360px var(--blatt); } /* reicht bis hinter die durchsichtige Tastatur */
+/* Mit offener Tastatur gibt das iPhone jede Bewegung zuerst der Seite. Darum rollt hier die App selbst (rollen.js). */
+#eingabe, #eingabe * { touch-action: none; }
 /* Solange getippt wird, steht die Liste still. Sonst schiebt das iPhone sie weg und zeigt sie hinter der durchsichtigen Tastaturleiste. */
 html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
 #eingabe[open], #eingabe.geht { display: flex; flex-direction: column; }
@@ -237,8 +239,12 @@ html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inse
 .treffer { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 0; } .treffer h2 { margin: 0 2px 11px; } .treffer .wahl { padding-bottom: 6px; }
 .zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .zeile .bild { width: 34px; font-size: 25px; text-align: center; } .zeile .bild svg { display: block; width: 24px; height: 24px; margin: 0 auto; color: var(--leise); } .zeile .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .zeile .wo { font-size: 14px; padding: 4px 10px; border-radius: 9px; background: var(--kachel); color: var(--name); white-space: nowrap; }
-.dazu { padding: 6px 20px 0; font-weight: 500; font-size: 15px; min-height: 26px; } /* Platz immer frei halten, sonst springt das Blatt beim ersten Eintrag */
-.gleich { flex: none; display: flex; gap: 8px; padding: 8px 14px 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; animation: dunkler .3s var(--feder); } .gleich::-webkit-scrollbar { display: none; } .gleich .chip { flex: none; } .gleich .chip:first-child { font-weight: 600; margin-right: 6px; }
+.eben { flex: none; } .ebenkopf { display: flex; align-items: center; } .dazu { flex: 1; min-width: 0; padding: 6px 20px 0; font-weight: 500; font-size: 15px; line-height: 1.25; min-height: 26px; } /* Platz immer frei halten, sonst springt das Blatt beim ersten Eintrag */
+/* Gerade eingetragen: ein eigenes Feld in der Farbe des Ladens, wie die Kachel, die daraus wird. So ist es kein weiterer Vorschlag. */
+.eben.da { margin: 8px 14px 0; border: 1px solid var(--rahmen); border-radius: var(--feld); background: var(--kachel); color: var(--name); overflow: hidden; animation: dunkler .3s var(--feder); }
+.da .ebenkopf { gap: 9px; padding: 6px 6px 6px 12px; } .da .dazu { padding: 4px 0; min-height: 0; font-weight: 600; } .ebenbild .bild { display: block; font-size: 25px; line-height: 1; width: 28px; text-align: center; }
+.zurueck { flex: none; min-height: 44px; padding: 0 13px; border-radius: var(--knopf); font-size: 15px; font-weight: 600; background: color-mix(in oklab, var(--name) 10%, transparent); }
+.gleich { display: flex; gap: 8px; padding: 2px 12px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .gleich::-webkit-scrollbar { display: none; } .gleich .chip { flex: none; } .gleich .chip:first-child { font-weight: 600; margin-right: 6px; }
 .suchzeile { flex: none; display: flex; align-items: center; padding: 8px 14px 14px; gap: 9px; } .suchzeile .text { flex: 1; min-width: 0; font-size: 18px; }
 
 .einst a { width: fit-content; color: inherit; font-size: 16px; font-weight: 500; text-decoration: none; display: flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: var(--knopf); background: var(--flaeche); }
@@ -256,5 +262,5 @@ input, select { -webkit-user-select: text; user-select: text; }
    Kreise, Schalter und die Pillen bei „Zuletzt verwendet“ bleiben rund. Die großen Blätter auch: Als Squircle müsste das iPhone sie bei jeder Bewegung neu ausstanzen. Und die Leiste: Safari 27.3 verliert sonst ihren Weichzeichner und Schatten. Ältere Browser zeigen die normalen Ecken. */
 @supports (corner-shape: superellipse(1.5)) {
   :root { --mal: 1.35; }
-  :is(.kachel > .haupt, .kachel .buchstabe, .luecke, .karte, .falte summary, .brauche, .plus, .rundvoll, .laden, .meldung, .meldung button, .fertig, .text, select, .chip, .fehlt, .unten button, .vorschau, .symbole button, .rund, .haendler, .einst a, .titel svg) { corner-shape: superellipse(1.5); }
+  :is(.kachel > .haupt, .eben, .zurueck, .kachel .buchstabe, .luecke, .karte, .falte summary, .brauche, .plus, .rundvoll, .laden, .meldung, .meldung button, .fertig, .text, select, .chip, .fehlt, .unten button, .vorschau, .symbole button, .rund, .haendler, .einst a, .titel svg) { corner-shape: superellipse(1.5); }
 }

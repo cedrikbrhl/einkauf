@@ -264,6 +264,7 @@ function neueNotiz(alt, neu) {
   return !alt || /^\d/.test(alt) ? neu : `${neu}, ${alt}`;
 }
 
+/** `zurueck` nimmt das Eintragen zurück, auch wenn danach noch Details dazukamen. */
 export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, liste = ZUHAUSE, notiz = '' }) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
   const id = artikelId(stand, name);
@@ -271,7 +272,8 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, lis
   const da = eintraegeVon(stand, id);
   if (da.length) {
     const alt = zusammen(da).notiz, neu = neueNotiz(alt, notiz);
-    return { ops: neu === alt ? [] : bearbeite(stand, id, { notiz: neu }), id, schonDa: true };
+    if (neu === alt) return { ops: [], zurueck: [], id, schonDa: true };
+    return { ops: bearbeite(stand, id, { notiz: neu }), zurueck: da.map(([k, e]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { notiz: e.notiz ?? '' } })), id, schonDa: true };
   }
   const ops = [];
   if (!stand.artikel[id]) {
@@ -281,7 +283,7 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, lis
     ops.push({ typ: 'merge', sammlung: 'artikel', id, daten });
   }
   ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { liste, artikel: id, nurDiesmal: null, fehlt: {}, notiz, dringend: false, angebot: false, wennspasst: false, von: ich, seit: jetzt } });
-  return { ops, id, schonDa: false };
+  return { ops, zurueck: ops.map((o) => ({ typ: 'delete', sammlung: o.sammlung, id: o.id })).reverse(), id, schonDa: false };
 }
 
 const loesche = (eintraege) => eintraege.map(([id]) => ({ typ: 'delete', sammlung: 'liste', id }));

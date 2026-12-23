@@ -739,3 +739,15 @@ test('Läden sortieren: gilt für Leiste und „Alle“, Fehlendes kommt dahinte
   assert.deepEqual(L.ordneLaeden(t, ['dm', 'lidl']), []);
   assert.deepEqual(L.laeden({ listen: { zuhause: { laeden: 'kaputt' } } }), L.laeden(leer()));
 });
+
+test('Eintragen lässt sich zurücknehmen, auch mit späteren Details', () => {
+  const opt = { jetzt: T0, ich: 'laura', neueId }, vorher = leer();
+  let r = L.eintragen(vorher, 'Zauberwürfel', opt), s = L.anwenden(vorher, r.ops);
+  s = L.anwenden(s, L.bearbeite(s, r.id, { notiz: '2, bunt' }));
+  assert.deepEqual(L.anwenden(s, r.zurueck), vorher, 'Artikel und Eintrag sind wieder weg');
+  const erst = L.eintragen(vorher, 'Gurke', { ...opt, notiz: '2' }); s = L.anwenden(vorher, erst.ops);
+  r = L.eintragen(s, 'Gurke', { ...opt, notiz: '5' }); const mehr = L.anwenden(s, r.ops);
+  assert.equal(kachel(mehr, 'gurke').notiz, '5');
+  assert.equal(kachel(L.anwenden(mehr, r.zurueck), 'gurke').notiz, '2', 'nur die Menge geht zurück');
+  assert.deepEqual(L.eintragen(s, 'Gurke', opt).zurueck, [], 'nichts geändert, nichts zurückzunehmen');
+});
