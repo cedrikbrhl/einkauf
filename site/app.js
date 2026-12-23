@@ -162,6 +162,7 @@ function zeichne() {
   else {
     faerbe(zuhause() ? 'alle' : 'liste', tonVon(dieseListe()));
     // Ein anderer Laden oder eine andere Liste ist sofort da. Ändert sich nur der Inhalt, gleitet er an seinen Platz.
+    wischen.ordne(seiten(stand, jetzt), laden);
     const ansicht = `${listeId} ${laden}`, vorher = ansicht === gezeigt ? aufnahme() : null;
     const warVoll = !!$('liste').querySelector('.gruppe');
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
@@ -181,7 +182,7 @@ function feiere() {
 
 /** Kacheln sind quadratisch. Braucht der Name zwei Zeilen, bleibt für die Details nur eine. */
 function messeNamen() {
-  const namen = [...document.querySelectorAll(':is(#liste, .nebenan) .kachel .name:has(~ .notiz)')], hoch = namen.map((el) => el.offsetHeight > 28);
+  const namen = [...document.querySelectorAll('.seite .kachel .name:has(~ .notiz)')], hoch = namen.map((el) => el.offsetHeight > 28);
   namen.forEach((el, i) => el.classList.toggle('zweizeilig', hoch[i]));
 }
 window.addEventListener('resize', messeNamen); document.addEventListener('da', messeNamen); document.addEventListener('toggle', messeNamen, true);
@@ -190,7 +191,7 @@ window.addEventListener('resize', messeNamen); document.addEventListener('da', m
 const faerbe = (l, ton) => { document.documentElement.dataset.laden = l; document.body.dataset.laden = l; document.documentElement.style.setProperty('--ton', ton); };
 
 function nurInhalt() {
-  gezeigt = '';
+  gezeigt = ''; wischen.ordne(['alle'], 'alle');
   faerbe('alle', TOENE[0]);
   for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
 }
@@ -341,7 +342,7 @@ function schalteGruppen() {
   if (!L.zaehler(stand, jetzt).alle) return;
   gruppiert = !gruppiert; merke.setze('gruppiert', gruppiert ? 'ja' : 'nein');
   const vorher = laden === 'alle' ? aufnahme() : null;
-  if (!vorher) { laden = 'alle'; betreten = null; alleLetzten = false; merke.setze('ansicht', laden); for (const b of $('leiste').querySelectorAll('.laden')) b.setAttribute('aria-pressed', String(b.dataset.laden === laden)); }
+  if (!vorher) { laden = 'alle'; betreten = null; alleLetzten = false; merke.setze('ansicht', laden); markiere(); wischen.ordne(seiten(stand, jetzt), laden); }
   ruheBis = 0; gezeigt = `${listeId} ${laden}`;
   zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt); window.scrollTo(0, 0);
   if (vorher) gleite(vorher, true);
@@ -362,7 +363,7 @@ function tippbar(id, tippen, lange, legeAb) {
     antippen: () => { erledigt = { x: e.clientX, y: e.clientY, am: Date.now() }; lange(); },
     ablegen: (ziel) => { legeAb(ziel); zeichne(); }, abbruch: zeichne });
   let warLang = false, start = null, li = null;
-  const { stopp, los: warte, bewegt } = haltezeit((e) => { warLang = true; if (legeAb) hebe(li, e); else lange(); });
+  const { stopp, los: warte, bewegt } = haltezeit((e) => { warLang = true; if (wischen.unterwegs()) return; if (legeAb) hebe(li, e); else lange(); });
   return {
     onpointerdown: (e) => {
       warLang = Date.now() < ruhtBis; // zählt wie „schon erledigt“: Dieser Tipp tut nichts
@@ -391,7 +392,6 @@ function tippbar(id, tippen, lange, legeAb) {
       start = null;
     },
     onpointercancel: () => { stopp(); start = null; }, onpointerleave: stopp,
-    onwischt: () => { stopp(); start = null; warLang = true; }, // die Seite gleitet weg: kein Abhaken, kein Anheben
     oncontextmenu: (e) => { e.preventDefault(); stopp(); if (lange && !warLang) { warLang = true; lange(); } },
     onkeydown: (e) => { if (lange && e.key === 'Enter' && e.shiftKey) { e.preventDefault(); lange(); } }, // ohne Maus und Finger
     onclick: () => { stopp(); if (warLang) { warLang = false; return; } if (!danebengerutscht(id)) tippen(); },
@@ -464,6 +464,7 @@ function wechsle(l, inline = 'nearest') {
   stelleUm(l); zeichne(); window.scrollTo(0, 0); zeigeKnopf(inline);
 }
 function stelleUm(l) { ruheBis = 0; laden = l; betreten = null; alleLetzten = false; merke.setze('ansicht', l); }
+const markiere = () => { for (const b of $('leiste').querySelectorAll('.laden')) b.setAttribute('aria-pressed', String(b.dataset.laden === laden)); };
 function zeigeKnopf(inline) {
   $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
@@ -475,22 +476,26 @@ function ordneLaeden(reihe) {
 
 /* ---------- Wischen ---------- */
 /** Gewischt wird durch „Alle“ und die Läden, bei denen etwas auf der Liste steht. Leere überspringt es, man erreicht sie über die Leiste. */
-function nebenan(r) {
-  const stand = sicht(), z = L.zaehler(stand, Date.now()), seiten = ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))];
-  return seiten[seiten.indexOf(laden) + r];
+function seiten(stand, jetzt) {
+  if (!zuhause()) return ['alle'];
+  const z = L.zaehler(stand, jetzt);
+  return ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))].concat(laden === 'egal' ? 'egal' : []);
 }
-const gebaut = {}; // je Laden, was sich beim Bauen der Nachbarseite entschieden hat
-const wischen = wacheWischen($('liste'), {
-  darf: () => zuhause() && anmeldung === 'ja' && !!ich && !zieht() && !document.querySelector('dialog[open]'),
-  nachbar: (r) => {
-    const l = nebenan(r), vorher = [laden, betreten, hattePlan, falteOffen, alleLetzten];
-    if (!l) return null;
-    try { laden = l; betreten = null; alleLetzten = false; const teile = baueListe(sicht(), Date.now()); gebaut[l] = [betreten, hattePlan, falteOffen]; return teile; } finally { [laden, betreten, hattePlan, falteOffen, alleLetzten] = vorher; }
+const gebaut = {}; // je Seite, was sich beim Bauen entschieden hat
+const zustand = () => [betreten, hattePlan, falteOffen, alleLetzten];
+const wischen = wacheWischen($('bahn'), {
+  baue: (l) => {
+    const vorher = [laden, ...zustand()];
+    try { laden = l; betreten = null; alleLetzten = false; const teile = baueListe(sicht(), Date.now()); gebaut[l] = zustand(); return teile.filter(Boolean); } finally { [laden, betreten, hattePlan, falteOffen, alleLetzten] = vorher; }
   },
-  blaettere: (r) => { const stand = sicht(), jetzt = Date.now(); finger.clear(); stelleUm(gebaut.offen = nebenan(r)); zeichneKopf(stand, jetzt); zeichneLeiste(stand, jetzt); zeigeKnopf('center'); },
-  uebernimm: (inhalt) => {
-    if (laden === gebaut.offen) [betreten, hattePlan, falteOffen] = gebaut[laden];
-    zeichneListe(sicht(), Date.now(), laden === gebaut.offen ? inhalt : null); gezeigt = `${listeId} ${laden}`; window.scrollTo(0, 0);
+  blaettere: (l) => {
+    gebaut[laden] = zustand(); stelleUm(l);
+    if (gebaut[l]) [betreten, hattePlan, falteOffen, alleLetzten] = gebaut[l];
+    zeichneKopf(sicht(), Date.now()); markiere(); zeigeKnopf('center');
+  },
+  angekommen: (neue, frisch) => {
+    if (neue && frisch && neue === laden) { gezeigt = `${listeId} ${laden}`; suchBlick(); }
+    else if (neue || laden !== $('liste').dataset.seite) { gezeigt = ''; wartet = true; }
     if (wartet) zeichne(); // inzwischen hat sich etwas geändert
   },
 });
@@ -701,6 +706,8 @@ function schliesse(dialog) {
   schleier.animate([{ opacity: dunkel }, { opacity: 0 }], zeit);
   abgang = () => { abgang = null; dialog.classList.remove('geht'); bild.cancel(); schleier.remove(); };
   bild.onfinish = abgang;
+  // Geschlossen wandert es in eine andere Ebene und wird neu gemalt. Liefe die Zeit da schon, fehlten die ersten Bilder.
+  const mein = abgang; wennGemalt([bild, ...schleier.getAnimations()], () => abgang === mein);
 }
 
 function zeichneBlatt() {
