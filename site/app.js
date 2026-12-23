@@ -476,6 +476,8 @@ function wechsle(l, inline = 'nearest') {
   stelleUm(l); zeichne(); window.scrollTo(0, 0); zeigeKnopf(inline);
 }
 function stelleUm(l) { ruheBis = 0; laden = l; betreten = null; alleLetzten = false; merke.setze('ansicht', l); }
+// Zieht man die Seite oben über den Rand, hält Safari die seitlich rollende Ladenreihe für nicht mehr sichtbar und zeichnet sie nicht. So lange rollt sie nicht, dann bleibt sie stehen.
+addEventListener('scroll', () => $('leiste').classList.toggle('gezogen', window.scrollY < 0), { passive: true });
 const markiere = () => { for (const b of $('leiste').querySelectorAll('.laden')) b.setAttribute('aria-pressed', String(b.dataset.laden === laden)); };
 function zeigeKnopf(inline) {
   $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
