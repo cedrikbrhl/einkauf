@@ -13,7 +13,7 @@ import { wacheFassung } from './fassung.js';
 import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
-import { rolleSelbst, zieheHerunter } from './rollen.js';
+import { rolleSelbst, zieheHerunter, unterwegs } from './rollen.js';
 
 const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -376,7 +376,7 @@ function tippbar(id, tippen, lange, legeAb) {
     antippen: () => { erledigt = { x: e.clientX, y: e.clientY, am: Date.now() }; lange(); },
     ablegen: (ziel) => { legeAb(ziel); zeichne(); }, abbruch: zeichne });
   let warLang = false, start = null, li = null;
-  const { stopp, los: warte, bewegt } = haltezeit((e) => { warLang = true; if (wischen.unterwegs()) return; if (legeAb) hebe(li, e); else lange(); });
+  const { stopp, los: warte, bewegt } = haltezeit((e) => { warLang = true; if (wischen.unterwegs() || unterwegs()) return; if (legeAb) hebe(li, e); else lange(); });
   return {
     onpointerdown: (e) => {
       warLang = Date.now() < ruhtBis; // zählt wie „schon erledigt“: Dieser Tipp tut nichts
@@ -401,7 +401,7 @@ function tippbar(id, tippen, lange, legeAb) {
       const ort = { x: e.clientX, y: e.clientY };
       // Lange gedrückt und trotzdem nicht angehoben: Der Finger war langsam unterwegs. Das war kein Tipp.
       if (start && lange && Date.now() - start.am > LANG_MS + 40) warLang = true;
-      if (start && !warLang && nah(start, ort)) { erledigt = { ...ort, am: Date.now() }; tippen(); }
+      if (start && !warLang && !unterwegs() && nah(start, ort)) { erledigt = { ...ort, am: Date.now() }; tippen(); }
       start = null;
     },
     onpointercancel: () => { stopp(); start = null; }, onpointerleave: stopp,
@@ -953,14 +953,15 @@ function fuelleBlatt(...teile) {
   }
   blatt.scrollTop = 0;
 }
+let neueListe = ''; // wie `entwurf`: Getipptes überlebt ein versehentliches Wegziehen
 function zeichneListen() {
   blattSichere = null;
-  const neu = h('input', { class: 'text', type: 'text', placeholder: 'Neue Liste, z. B. Geburtstag', 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30 });
+  const neu = h('input', { class: 'text', type: 'text', placeholder: 'Neue Liste, z. B. Geburtstag', 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30, value: neueListe, oninput: (e) => { neueListe = e.currentTarget.value; } });
   const lege = (e) => {
     e.preventDefault();
     const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId });
     if (!r) return neu.focus();
-    speicher.schreibe(r.ops); waehleListe(r.id);
+    neueListe = ''; speicher.schreibe(r.ops); waehleListe(r.id);
   };
   const ordne = ({ reihe }) => { speicher.schreibe(L.ordneListen(speicher.stand(), reihe.map((x) => x.slice(2)))); };
   fuelleBlatt(
@@ -1141,16 +1142,22 @@ for (const id of ['blatt', 'eingabe']) {
   $(id).addEventListener('click', (e) => { if (begann && daneben(e)) schliesse($(id)); });
 }
 for (const id of ['blatt', 'eingabe']) $(id).addEventListener('cancel', (e) => { if (e.target === $(id)) { e.preventDefault(); schliesse($(id)); } }); // Esc
-// Herunterziehen schließt: das Blatt am Kopf, die Eingabe überall. Kurz gezogen federt es zurück.
+// Herunterziehen schließt, überall im Blatt. Kurz gezogen federt es zurück. Ist der Inhalt gerollt, rollt er zuerst nach oben; am Kopf geht es immer. Die Maus zieht nur dort.
 for (const [id, darf] of [
-  ['blatt', (e) => matchMedia('(max-width: 699px)').matches && e.target.closest('.blattkopf') && !e.target.closest('button')],
-  ['eingabe', (e) => e.pointerType === 'touch' && e.clientY >= $('eingabe').getBoundingClientRect().top],
+  ['blatt', (e) => matchMedia('(max-width: 699px)').matches && (e.pointerType === 'touch' ? $('blatt').scrollTop <= 0 || e.target.closest('.blattkopf') : e.target.closest('.blattkopf') && !e.target.closest('button'))],
+  ['eingabe', (e) => e.pointerType === 'touch'],
 ]) {
   const dialog = $(id);
   zieheHerunter(dialog, {
-    darf,
-    folgt(weg) {
+    darf: (e) => e.clientY >= dialog.getBoundingClientRect().top && darf(e),
+    beginnt() {
+      if (dialog === $('blatt')) gleitet?.();
+      const steht = fahrt?.dialog === dialog ? fahrt.stand() : new DOMMatrix(getComputedStyle(dialog).transform).m42;
       if (fahrt?.dialog === dialog) { fahrt.cancel(); fahrt = null; }
+      for (const a of dialog.getAnimations()) if (a.animationName !== 'dunkler') a.cancel();
+      return steht;
+    },
+    folgt(weg) {
       dialog.classList.add('zieht'); dialog.style.transition = 'none'; dialog.style.transform = `translateY(${weg}px)`;
     },
     los(weg, zu) {
@@ -1184,7 +1191,7 @@ function neuAnfangen() {
   const zuletztDa = Number(merke.lies('da')); merke.setze('da', String(Date.now()));
   if (!zuletztDa || Date.now() - zuletztDa < NEUANFANG_MS || $('blatt').open || $('eingabe').open) return;
   laden = 'alle'; listeId = L.ZUHAUSE; merke.setze('ansicht', laden); merke.setze('liste', listeId);
-  frage = null; meldungen = []; alleLetzten = false; entwurf = ''; window.scrollTo(0, 0);
+  frage = null; meldungen = []; alleLetzten = false; entwurf = neueListe = ''; window.scrollTo(0, 0);
 }
 for (const art of ['visibilitychange', 'pagehide']) (art === 'pagehide' ? window : document).addEventListener(art, () => { if (art === 'pagehide' || document.hidden) merke.setze('da', String(Date.now())); });
 neuAnfangen();

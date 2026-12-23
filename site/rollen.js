@@ -1,6 +1,8 @@
 // Einkauf: rollen mit dem Finger, solange die Tastatur offen ist.
 // Dann kann das iPhone die ganze Seite um die Höhe der Tastatur verschieben und gibt ihr jede Bewegung zuerst: Listen im Blatt darüber
 // rollen nicht, das Blatt verrutscht. Darum ist die Bewegung dort abgeschaltet (touch-action in app.css), und das Rollen macht dieses Modul.
+// Außerdem hier: ein Blatt mit dem Finger herunterziehen, um es zu schließen. Das gilt für alle Blätter, auch die, die das iPhone selbst rollt.
+import { zieht } from './ziehen.js';
 
 const WEIT = 7, TAU = 480, LANGSAM = .03, SCHNELL = 4;
 
@@ -19,6 +21,9 @@ export const gehtZu = (weg, v) => v > -.15 && (weg > 110 || (weg > 24 && v > .5)
 
 /** Wer die laufende Fingerbewegung bekommen hat: eine Liste zum Rollen oder das Blatt zum Herunterziehen. Nie beide. */
 let hat = null;
+/** Rollt oder zieht der Finger gerade? Dann ist er weder ein Tipp noch ein langes Drücken. */
+export const unterwegs = () => !!hat;
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => { if (e.isPrimary) hat = null; }, true); // jede neue Berührung, überall auf der Seite
 
 /** `quer`: seitlich statt auf und ab. Zieht der Finger eine Liste, die schon ganz oben steht, weiter nach unten, bekommt das Blatt die Bewegung. */
 export function rolleSelbst(el, quer = false) {
@@ -28,7 +33,6 @@ export function rolleSelbst(el, quer = false) {
   el.addEventListener('pointerdown', (e) => {
     const lief = halt();
     if (e.pointerType !== 'touch' || !e.isPrimary) return;
-    hat = null;
     zug = { id: e.pointerId, von: ort(e), nebenVon: neben(e), ab: el[lage], rollt: false, punkte: [[e.timeStamp, ort(e)]] };
     if (lief) schluckt = Infinity; // Der Finger hält nur an, er meint keine Taste
     else schluckt = 0;
@@ -68,33 +72,37 @@ export function rolleSelbst(el, quer = false) {
   el.addEventListener('click', (e) => { if (e.timeStamp < schluckt) { e.preventDefault(); e.stopPropagation(); } schluckt = 0; }, true);
 }
 
-/** Ein Blatt nach unten wegziehen. `darf(e)`: ob die Bewegung hier beginnen kann. `folgt(weg)` beim Ziehen, `los(weg, zu)` beim Loslassen. */
-export function zieheHerunter(el, { darf, folgt, los }) {
+/** Ein Blatt nach unten wegziehen. `darf(e)`: ob die Bewegung hier beginnen kann. `beginnt()`: wo das Blatt gerade steht, in px unter seinem Platz. `folgt(ort)` beim Ziehen, `los(ort, zu)` beim Loslassen. */
+export function zieheHerunter(el, { darf, beginnt, folgt, los }) {
   let zug = null, schluckt = 0;
   el.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary) return;
-    hat = null; schluckt = 0; zug = null;
-    if (e.button === 0 && darf(e)) zug = { id: e.pointerId, x: e.clientX, y: e.clientY, am: e.timeStamp, imFeld: e.target.matches('input, textarea'), zieht: false, weg: 0, punkte: [] };
+    schluckt = 0; zug = null;
+    if (e.button === 0 && darf(e)) zug = { id: e.pointerId, x: e.clientX, y: e.clientY, am: e.timeStamp, ziel: e.target, imFeld: e.target.matches('input, textarea'), zieht: false, ab: 0, weg: 0, punkte: [] };
   });
+  const runter = (zug, p) => p.clientY - zug.y > Math.abs(p.clientX - zug.x);
+  // Rollt das iPhone das Blatt selbst, muss es gleich am Anfang erfahren, dass diese Bewegung nicht zum Rollen gehört. Ein Zittern zählt noch nicht: Danach soll es noch rollen können.
+  el.addEventListener('touchmove', (e) => { if (zug && e.cancelable && (zug.zieht || (e.touches.length === 1 && e.touches[0].clientY - zug.y > 3 && runter(zug, e.touches[0])))) e.preventDefault(); }, { passive: false });
   document.addEventListener('pointermove', (e) => {
     if (!zug || e.pointerId !== zug.id) return;
     if (!zug.zieht) {
       // Lange im Textfeld gehalten: Dann setzt der Finger den Schreibstrich.
-      if (hat || (zug.imFeld && e.timeStamp - zug.am > 350)) { zug = null; return; }
-      const runter = e.clientY - zug.y;
-      if (runter < WEIT || runter <= Math.abs(e.clientX - zug.x)) return;
-      hat = el; zug.zieht = true; zug.y = e.clientY; // ohne Sprung um die Schwelle
+      // Oder etwas anderes hat die Bewegung: Eine Liste rollt oder wird verschoben, oder langes Drücken hat den Inhalt gewechselt.
+      if (hat || zieht() || !zug.ziel.isConnected || zug.ziel.closest('[hidden]') || (zug.imFeld && e.timeStamp - zug.am > 350)) { zug = null; return; }
+      if (e.clientY - zug.y < WEIT || !runter(zug, e)) return;
+      hat = el; zug.zieht = true; zug.ab = beginnt(); zug.y = e.clientY; // ohne Sprung um die Schwelle
     }
     zug.punkte.push([e.timeStamp, e.clientY]);
-    folgt(zug.weg = Math.max(0, e.clientY - zug.y));
+    zug.weg = e.clientY - zug.y;
+    folgt(Math.max(0, zug.ab + zug.weg));
   });
   const ende = (e) => {
     if (!zug || e.pointerId !== zug.id) return;
-    const { zieht, weg, punkte } = zug;
+    const { zieht: gezogen, ab, weg, punkte } = zug;
     zug = null;
-    if (!zieht) return;
+    if (!gezogen) return;
     schluckt = e.timeStamp + 400;
-    los(weg, e.type === 'pointerup' && gehtZu(weg, tempo(punkte, e.timeStamp)));
+    los(Math.max(0, ab + weg), e.type === 'pointerup' && gehtZu(weg, tempo(punkte, e.timeStamp)));
   };
   for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, ende);
   el.addEventListener('click', (e) => { if (e.timeStamp < schluckt) { e.preventDefault(); e.stopPropagation(); } schluckt = 0; }, true);
