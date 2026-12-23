@@ -408,6 +408,38 @@ test('„Angebot“ und „Wenn’s passt“ stehen auf der Kachel', () => {
   assert.equal(kachel(s, 'hummus').wennspasst, true);
 });
 
+test('„Wenn’s passt“ steht am Ende, „Dringend“ vorn', () => {
+  let s = mit('Gurke', 'Hummus', 'Reis');
+  const lidl = () => L.ansicht(s, 'lidl', T0).gruppen[0].kacheln.map((k) => k.id), setze = (id, d) => { s = L.anwenden(s, L.bearbeite(s, id, d)); };
+  const vorher = lidl(), [erste, zweite, letzte] = vorher;
+  setze(erste, { wennspasst: true });
+  assert.deepEqual(lidl(), [zweite, letzte, erste]);
+  assert.equal(L.ohneGruppen(s, T0).at(-1).id, erste);
+  setze(erste, { dringend: true }); // beides: Dringend gewinnt
+  assert.deepEqual(lidl(), vorher);
+  setze(erste, { dringend: false });
+  assert.deepEqual(lidl(), [zweite, letzte, erste]);
+  setze(erste, { wennspasst: false });
+  assert.deepEqual(lidl(), vorher);
+});
+
+test('„Wenn’s passt“ von Hand nach vorn gezogen bleibt dort, bis man es neu wählt', () => {
+  let s = mit('Gurke', 'Hummus', 'Reis');
+  const lidl = () => L.ansicht(s, 'lidl', T0).gruppen[0].kacheln.map((k) => k.id);
+  const [a, b, c] = lidl();
+  s = L.anwenden(s, L.bearbeite(s, a, { wennspasst: true }));
+  const r = L.verschiebe(s, a, { reihe: [b, a, c], laden: 'lidl', jetzt: T0 }), davor = s;
+  s = L.anwenden(s, r.ops);
+  assert.deepEqual(lidl(), [b, a, c]);
+  assert.deepEqual(L.ansicht(L.anwenden(s, r.zurueck), 'lidl', T0).gruppen[0].kacheln.map((k) => k.id), [b, c, a]);
+  s = L.anwenden(s, L.bearbeite(s, a, { wennspasst: true }));
+  assert.deepEqual(lidl(), [b, c, a]);
+  // Ganz hinten abgelegt gehört es weiter ans Ende: Neues kommt davor.
+  s = L.anwenden(davor, L.verschiebe(davor, a, { reihe: [b, c, a], laden: 'lidl', jetzt: T0 }).ops);
+  assert.equal(Object.values(s.liste).some((e) => e.platziert), false);
+  assert.deepEqual(lidl(), [b, c, a]);
+});
+
 test('Details an- und abwählen, die Menge bleibt', () => {
   assert.equal(L.mitDetail('', 'alkoholfrei'), 'alkoholfrei');
   assert.equal(L.mitDetail('2', 'alkoholfrei'), '2 alkoholfrei');

@@ -14,7 +14,7 @@ import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
 
-const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, KLICK_MS = 120;
+const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
 const merke = {
   lies(k) { try { return localStorage.getItem(`einkauf-${k}`); } catch { return null; } },
@@ -119,16 +119,21 @@ const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? '
 // Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt
 // an der Stelle kurz eine Lücke, damit der nächste schnelle Tipp die Kachel trifft, die man gesehen hat.
 const finger = new Set(), gedrueckt = new Set();
+// Rückt gerade etwas nach, galt ein Tipp noch dem Bild davor: So schnell sieht niemand um. `gemeint` ist dann die Kachel, die eben noch dort
+// stand, oder '' für die Lücke. Sonst null.
+let gerutscht = null, gemeint = null;
+const eben = (e) => { for (const [s, r] of gerutscht.orte) if (s.startsWith('k-') && e.clientX >= r.x && e.clientX <= r.x + r.b && e.clientY >= r.y && e.clientY <= r.y + r.h) return s.slice(2); return ''; };
 let gezeigt = '', wartet = false, blattWartet = false, ruheBis = 0, ruheUhr = 0;
 document.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) { finger.clear(); gedrueckt.clear(); }
   finger.add(e.pointerId);
   gedrueckt.add(e.target.closest?.('[data-kachel]')?.dataset.kachel ?? '');
+  gemeint = gerutscht && e.timeStamp < gerutscht.bis ? eben(e) : null;
 }, true);
 function losgelassen(id) {
   finger.delete(id);
   if (finger.size || zieht()) return;
-  gedrueckt.clear();
+  gedrueckt.clear(); gemeint = null;
   if (wartet) zeichne();
   if (blattWartet) zeichneBlatt();
 }
@@ -151,6 +156,12 @@ document.addEventListener('click', (e) => {
 /** Gehört dieser Klick zu einer anderen Kachel als der, die gedrückt wurde? */
 const danebengerutscht = (id) => gedrueckt.size > 0 && !gedrueckt.has(id);
 
+/** Die Frist läuft erst, wenn das neue Bild wirklich zu sehen ist: Auf einem beschäftigten Gerät kommt es später. */
+function merkeOrte(orte) {
+  const g = gerutscht = { orte, bis: performance.now() + 1000 };
+  requestAnimationFrame(() => requestAnimationFrame(() => { g.bis = performance.now() + REAKTION_MS; }));
+}
+
 function zeichne() {
   if (finger.size || zieht() || wischen.unterwegs()) { wartet = true; return; }
   wartet = false;
@@ -167,7 +178,7 @@ function zeichne() {
     const ansicht = `${listeId} ${laden}`, vorher = ansicht === gezeigt ? aufnahme() : null;
     const warVoll = !!$('liste').querySelector('.gruppe');
     zeichneKopf(stand, jetzt); zeichneListe(stand, jetzt);
-    if (vorher) { gleite(vorher); if (warVoll) feiere(); }
+    if (vorher) { gleite(vorher); merkeOrte(vorher.orte); if (warVoll) feiere(); }
     gezeigt = ansicht;
   }
   zeichneLeiste(stand, jetzt); zeichneMeldungen();
@@ -549,11 +560,16 @@ function blendeAus(el) {
 
 /* ---------- Handlungen ---------- */
 function hakeAb(k, li) {
+  const statt = gemeint; gemeint = null;
+  if (statt !== null && statt !== k.id) {
+    li = [...$('liste').querySelectorAll('.gruppe [data-kachel]')].find((el) => el.dataset.kachel === statt); k = L.kacheln(sicht(), Date.now()).find((x) => x.id === statt);
+    if (!li || !k) return; // der Tipp galt der Lücke
+  }
   if (li.classList.contains('weg')) return;
   const r = L.abhaken(sicht(), k.id, { ansicht: zuhause() ? laden : 'alle', jetzt: Date.now(), ich });
   if (!r) return zeichne();
   li.classList.add('weg');
-  ruheBis = Date.now() + RUHE_MS;
+  ruheBis = Date.now() + HAKEN_MS;
   speicher.schreibe(r.ops);
   const neu = zuhause() && L.lernfrage(sicht(), k.id);
   if (neu) {
@@ -988,7 +1004,7 @@ function zeigeEinstellungen() {
 
 const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
-  ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden, „Dringend“ und mehr.'],
+  ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ rückt nach vorn, „Wenn’s passt“ ans Ende.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
   ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],

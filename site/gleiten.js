@@ -1,5 +1,5 @@
 // Einkauf: Was sich verschiebt, gleitet. Vor dem Neuzeichnen merken, wo alles steht, danach jedes Teil von dort an seinen neuen Platz schieben.
-const DAUER = 560, LUECKE = 9;
+const DAUER = 400, ORDNEN = 560, LUECKE = 9;
 
 /** '--feder' oder '--schwung' aus app.css, damit sich alles gleich anfühlt. */
 export const kurve = (name = '--feder') => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -40,21 +40,21 @@ export function aufnahme() {
 /** `gerade`: Alles wurde neu geordnet. Dann nimmt jede Kachel den direkten Weg, auch in eine andere Zeile. */
 export function gleite(vorher, gerade = false) {
   if (!vorher.orte.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const { teile, orte } = aufnahme(), KURVE = kurve();
+  const { teile, orte } = aufnahme(), KURVE = kurve(), duration = gerade ? ORDNEN : DAUER;
   // „Zuletzt verwendet“: Was schon dastand, bleibt ruhig. Nur Neues erscheint.
   if (vorher.kurze.size) for (const el of document.querySelectorAll(KURZE)) if (!vorher.kurze.has(el.dataset.f)) el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: KURVE, fill: 'backwards' });
   if (gerade) for (const o of [...vorher.orte.values(), ...orte.values()]) o.zeile = 0;
   for (const w of wege(vorher.orte, orte, innerHeight)) {
     const el = teile.get(w.schluessel);
-    if (w.neu) el.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 140, easing: KURVE, fill: 'backwards' });
+    if (w.neu) el.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 80, easing: KURVE, fill: 'backwards' });
     else if (w.umbruch) {
       // Wie auf einem Band: gleicher Weg und gleiches Tempo wie die Nachbarn in der Reihe, am Rand hinaus und am anderen herein.
       const schub = w.umbruch * (orte.get(w.schluessel).b + LUECKE);
-      el.animate([{ transform: `translate(${schub}px, ${w.dy}px)` }, { transform: 'none' }], { duration: DAUER, easing: KURVE, fill: 'backwards' });
+      el.animate([{ transform: `translate(${schub}px, ${w.dy}px)` }, { transform: 'none' }], { duration, easing: KURVE, fill: 'backwards' });
       schiebeHinaus(vorher.teile.get(w.schluessel), vorher.orte.get(w.schluessel), el.parentElement, `translate(${-schub}px, ${-w.dy}px)`);
     } else {
       if (w.mass !== 1) el.style.transformOrigin = '0 0';
-      el.animate([{ transform: `translate(${w.dx}px, ${w.dy}px)${w.mass === 1 ? '' : ` scale(${w.mass})`}` }, { transform: 'none' }], { duration: DAUER, easing: KURVE, fill: 'backwards' });
+      el.animate([{ transform: `translate(${w.dx}px, ${w.dy}px)${w.mass === 1 ? '' : ` scale(${w.mass})`}` }, { transform: 'none' }], { duration, easing: KURVE, fill: 'backwards' });
     }
   }
 }

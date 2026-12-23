@@ -163,7 +163,7 @@ export function kacheln(stand, jetzt) {
     const laden = geplanterLaden(artikel, e, jetzt);
     return {
       id, eintragIds: eintraege.map(([k]) => k), name: artikel.name, symbol: artikel.symbol, kategorie: artikel.kategorie,
-      stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, vorn: e.vorn, platz: artikel.platz, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
+      stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, rand: e.rand, platz: artikel.platz, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
       auchIn: moeglich(artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
     };
   });
@@ -178,10 +178,11 @@ export function neuVomAnderen(stand, ich, gesehen) {
 
 function zusammen(eintraege) {
   const alle = eintraege.map(([, e]) => e);
-  const fehltAlle = {};
+  const fehltAlle = {}, frei = (feld) => alle.some((e) => e[feld] && !e.platziert);
   for (const e of alle) for (const [l, t] of Object.entries(e.fehlt || {})) fehltAlle[l] = Math.max(t, fehltAlle[l] ?? 0);
   return {
-    nurDiesmal: alle.find((e) => e.nurDiesmal)?.nurDiesmal, fehlt: fehltAlle, dringend: alle.some((e) => e.dringend), vorn: alle.some((e) => e.dringend && !e.platziert),
+    nurDiesmal: alle.find((e) => e.nurDiesmal)?.nurDiesmal, fehlt: fehltAlle, dringend: alle.some((e) => e.dringend),
+    rand: frei('dringend') ? -1 : frei('wennspasst') ? 1 : 0, // Dringendes vorn, „Wenn’s passt“ hinten
     angebot: alle.some((e) => e.angebot), wennspasst: alle.some((e) => e.wennspasst),
     notiz: [...new Set(alle.map((e) => e.notiz).filter(Boolean))].join(', '), von: alle[0]?.von,
   };
@@ -192,7 +193,7 @@ const rang = (k) => { const i = KATEGORIEN.indexOf(k.kategorie); return i < 0 ? 
 const nameZahl = (name) => [...normalisiere(name).slice(0, 8)].reduce((z, c, i) => z + ((c < 'a' ? 1 : Math.min(27, c.charCodeAt(0) - 95)) / 28) * 28 ** -i, 0);
 /** Platz einer Kachel in einem Abschnitt. Ohne eigenen Platz zählen Kategorie und Alphabet. `ort` ist der Laden oder die Liste. */
 const platzVon = (k, ort) => k.platz?.[ort] ?? rang(k) * 1000 + nameZahl(k.name);
-const sortiert = (ks, ort) => [...ks].sort((a, b) => b.vorn - a.vorn || platzVon(a, ort) - platzVon(b, ort) || a.name.localeCompare(b.name, 'de'));
+const sortiert = (ks, ort) => [...ks].sort((a, b) => a.rand - b.rand || platzVon(a, ort) - platzVon(b, ort) || a.name.localeCompare(b.name, 'de'));
 
 export function ansicht(stand, laden, jetzt) {
   const alle = kacheln(stand, jetzt);
@@ -204,7 +205,7 @@ export function ansicht(stand, laden, jetzt) {
   };
 }
 
-/** „Alle“ ohne Überschriften: eine Reihe nach Kategorie, Dringendes vorn. Sie hat eigene Plätze, die Reihenfolge in den Läden bleibt. */
+/** „Alle“ ohne Überschriften: eine Reihe nach Kategorie, Dringendes vorn, „Wenn’s passt“ hinten. Sie hat eigene Plätze, die Reihenfolge in den Läden bleibt. */
 export const ohneGruppen = (stand, jetzt) => sortiert(kacheln(stand, jetzt), ZUHAUSE);
 
 /** Ansicht für Listen ohne Läden. */
@@ -344,13 +345,12 @@ export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE
       ...eintraege.map(([e, x]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { nurDiesmal: x.nurDiesmal ?? null, [`fehlt.${laden}`]: x.fehlt?.[laden] || 0 } })));
   }
   if (kategorie && kategorie !== k.kategorie) { ops.push(...setzeKategorie(stand, id, kategorie)); zurueck.push(merkeArtikel(stand, id, { kategorie: k.kategorie })); }
-  // Dringendes steht vorn. Zieht man es selbst weiter nach hinten, bleibt es dort.
+  // Dringendes steht vorn, „Wenn’s passt“ hinten. Zieht man es selbst woandershin, bleibt es dort.
   const da = (reihe || []).map((x) => nachId.get(x)).filter(Boolean), stelle = da.indexOf(k);
   if (stelle >= 0) {
-    const bleibtVorn = k.vorn && !da.slice(0, stelle).some((x) => !x.vorn);
-    if (k.vorn && !bleibtVorn) ops.push(...eintraege.map(([e]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { platziert: true } })));
-    if (k.vorn && !bleibtVorn) zurueck.push(...eintraege.map(([e]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { platziert: false } })));
-    const gleiche = da.filter((x) => x === k || x.vorn === bleibtVorn), i = gleiche.indexOf(k);
+    const seite = k.rand < 0 ? da.slice(0, stelle) : da.slice(stelle + 1), rand = seite.some((x) => x.rand !== k.rand) ? 0 : k.rand;
+    if (k.rand !== rand) for (const [wohin, platziert] of [[ops, true], [zurueck, false]]) wohin.push(...eintraege.map(([e]) => ({ typ: 'update', sammlung: 'liste', id: e, daten: { platziert } })));
+    const gleiche = da.filter((x) => x === k || x.rand === rand), i = gleiche.indexOf(k);
     const setze = (x, platz) => { ops.push(merkeArtikel(stand, x.id, { [`platz.${ort}`]: platz })); zurueck.push(merkeArtikel(stand, x.id, { [`platz.${ort}`]: x.platz?.[ort] ?? null })); };
     // Die Kategorie kann gerade gewechselt haben: Der eigene alte Platz zählt nicht, nur die Nachbarn.
     const davor = gleiche[i - 1] && platzVon(gleiche[i - 1], ort), danach = gleiche[i + 1] && platzVon(gleiche[i + 1], ort);
@@ -363,7 +363,8 @@ export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE
 
 /** Notiz, „Dringend“, „Angebot“ oder „Wenn's passt“. Bei doppelten Einträgen bekommen alle denselben Wert. */
 export function bearbeite(stand, id, daten) {
-  if (daten.dringend) daten = { ...daten, platziert: false }; // neu dringend: wieder nach vorn
+  // Neu dringend: wieder nach vorn. Neu „Wenn’s passt“: ans Ende, außer es ist dringend.
+  if (daten.dringend || (daten.wennspasst && !zusammen(eintraegeVon(stand, id)).dringend)) daten = { ...daten, platziert: false };
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
 }
 
