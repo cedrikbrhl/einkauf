@@ -175,6 +175,8 @@ dialog::backdrop { background: rgb(10 10 12 / .38); }
 #blatt[open] { animation: herein .46s var(--feder); } dialog[open]::backdrop { animation: dunkler .46s var(--feder); }
 .geht { display: block; position: fixed; z-index: 10; pointer-events: none; } #blatt.geht { inset: 0; }
 .schleier { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: rgb(10 10 12 / .38); }
+/* Unsichtbarer Rollbereich, an dem die Bewegung des Blatts hängt (antrieb.js). Er muss gemalt werden, sonst rollt er nicht. */
+.antrieb { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow-y: scroll; opacity: .01; pointer-events: none; } .antrieb i { display: block; height: 3001px; }
 @keyframes herein { from { transform: scale(.93); opacity: 0; } } @keyframes herauf { from { transform: translateY(100%); } } @keyframes dunkler { from { opacity: 0; } }
 @media (max-width: 699px) {
   #blatt { transition: transform .5s var(--feder); will-change: transform; }

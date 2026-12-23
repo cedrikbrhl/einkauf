@@ -8,6 +8,7 @@ import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
 import { aufnahme, gleite, kurve } from './gleiten.js';
+import { kannTreiben, treibe } from './antrieb.js';
 import { wacheFassung } from './fassung.js';
 import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
@@ -140,7 +141,7 @@ for (const art of ['touchend', 'touchmove']) document.addEventListener(art, (e) 
 // Loslassen ab. Kommt der Klick doch noch, wird er verschluckt: Er könnte sonst die neue Meldung an derselben Stelle treffen.
 let letzterScroll = 0, erledigt = null, ruhtBis = 0; // ruhtBis: Während die Tastatur wegklappt, rutscht die Liste noch
 const nah = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 12, nahe = (a, e) => Math.hypot(a.x - e.clientX, a.y - e.clientY) < 6;
-document.addEventListener('scroll', () => { letzterScroll = Date.now(); }, { capture: true, passive: true });
+document.addEventListener('scroll', (e) => { if (e.target.className !== 'antrieb') letzterScroll = Date.now(); }, { capture: true, passive: true });
 document.addEventListener('click', (e) => {
   finger.clear();
   const doppelt = erledigt && Date.now() - erledigt.am < 500 && nah(erledigt, { x: e.clientX, y: e.clientY });
@@ -689,7 +690,21 @@ function wennGemalt(lauf, gilt = () => true) {
   for (const a of lauf) a.pause();
   requestAnimationFrame(() => requestAnimationFrame(() => { if (gilt()) for (const a of lauf) a.play(); }));
 }
-function oeffne(dialog) { abgang?.(); dialog.showModal(); wennGemalt(dialog.getAnimations({ subtree: true }), () => dialog.open); }
+/** Läuft gerade, wenn das Blatt heraufkommt oder nach dem Ziehen zurückfedert. */
+let fahrt = null;
+function fahre(von, dauer) {
+  fahrt?.cancel();
+  const mein = fahrt = treibe($('blatt'), von, 0, dauer, kurve());
+  mein.onfinish = () => { mein.cancel(); if (fahrt === mein) fahrt = null; };
+  return mein;
+}
+function oeffne(dialog) {
+  abgang?.(); dialog.showModal();
+  let lauf = dialog.getAnimations({ subtree: true });
+  const auf = kannTreiben && lauf.find((a) => a.animationName === 'herauf');
+  if (auf) { auf.cancel(); lauf = [...lauf.filter((a) => a !== auf), fahre(dialog.offsetHeight, 560)]; }
+  wennGemalt(lauf, () => dialog.open && (!auf || lauf.at(-1) === fahrt));
+}
 const oeffneBlatt = () => oeffne($('blatt'));
 const schliesseBlatt = () => schliesse($('blatt'));
 /** Sofort zu und bedienbar, nur das Bild gleitet noch hinaus. Es startet da, wo es gerade steht: halb offen oder halb heruntergezogen. */
@@ -697,12 +712,14 @@ function schliesse(dialog) {
   if (!dialog.open) return;
   const { transform, opacity } = getComputedStyle(dialog), dunkel = getComputedStyle(dialog, '::backdrop').opacity;
   const mitte = dialog === $('blatt') && !matchMedia('(max-width: 699px)').matches;
-  dialog.close(); abgang?.();
+  const steht = dialog === $('blatt') && fahrt ? fahrt.stand() : new DOMMatrix(transform).m42;
+  dialog.close(); abgang?.(); fahrt?.cancel(); fahrt = null;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const schleier = h('div', { class: 'schleier' }), zeit = { duration: mitte ? 340 : 460, easing: kurve(), fill: 'forwards' };
   document.body.append(schleier); dialog.classList.add('geht');
   // Die Eingabe steht über der Tastatur und muss auch deren Höhe noch hinunter.
-  const bild = dialog.animate([{ transform, opacity }, mitte ? { transform: 'scale(.95)', opacity: 0 } : { transform: `translateY(calc(100% + ${dialog.id === 'eingabe' ? 'var(--unten, 0px)' : '0px'}))`, opacity: 1 }], zeit);
+  const bild = kannTreiben && !mitte ? treibe(dialog, steht, dialog.offsetHeight + (parseFloat(getComputedStyle(dialog).bottom) || 0), zeit.duration, zeit.easing) : dialog.animate([{ transform, opacity }, mitte ? { transform: 'scale(.95)', opacity: 0 } : { transform: `translateY(calc(100% + ${dialog.id === 'eingabe' ? 'var(--unten, 0px)' : '0px'}))`, opacity: 1 }], zeit);
+  if (kannTreiben && opacity < 1) dialog.animate([{ opacity }, { opacity: 1 }], 160);
   schleier.animate([{ opacity: dunkel }, { opacity: 0 }], zeit);
   abgang = () => { abgang = null; dialog.classList.remove('geht'); bild.cancel(); schleier.remove(); };
   bild.onfinish = abgang;
@@ -835,7 +852,7 @@ function gleiteBlatt(vorher, geist = null) {
   blatt.classList.add('wandelt'); if (geist) blatt.append(geist);
   if (unten && weg < 0) blatt.style.height = `${vorher}px`;
   const hoch = (y) => ({ transform: `translateY(${y}px)` });
-  const lauf = [blatt.animate(unten ? [hoch(Math.max(0, weg)), hoch(Math.max(0, -weg))] : [{ height: `${vorher}px` }, { height: `${nachher}px` }], { duration: 480, easing: kurve(), fill: 'forwards' })];
+  const lauf = [unten && kannTreiben && Math.abs(weg) >= 1 ? treibe(blatt, Math.max(0, weg), Math.max(0, -weg), 480, kurve()) : blatt.animate(unten ? [hoch(Math.max(0, weg)), hoch(Math.max(0, -weg))] : [{ height: `${vorher}px` }, { height: `${nachher}px` }], { duration: 480, easing: kurve(), fill: 'forwards' })];
   if (geist) lauf.push(geist.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }));
   const mein = gleitet = () => { gleitet = null; blatt.style.height = ''; for (const a of lauf) a.cancel(); geist?.remove(); blatt.classList.remove('wandelt'); };
   lauf[0].onfinish = mein;
@@ -1066,6 +1083,7 @@ for (const id of ['blatt', 'eingabe']) $(id).addEventListener('cancel', (e) => {
   document.addEventListener('pointermove', (e) => {
     if (!zug || e.pointerId !== zug.id) return;
     zug.weg = Math.max(0, e.clientY - zug.y);
+    fahrt?.cancel(); fahrt = null;
     blatt.style.transition = 'none'; blatt.style.transform = `translateY(${zug.weg}px)`;
   });
   const los = (e) => {
@@ -1073,6 +1091,7 @@ for (const id of ['blatt', 'eingabe']) $(id).addEventListener('cancel', (e) => {
     const { weg, am } = zug, zu = e.type === 'pointerup' && (weg > 110 || (weg > 24 && weg / (e.timeStamp - am) > .5));
     zug = null;
     if (zu) schliesseBlatt();
+    else if (kannTreiben && weg && !matchMedia('(prefers-reduced-motion: reduce)').matches) { blatt.style.transform = ''; void blatt.offsetWidth; const mein = fahre(weg, 500); wennGemalt([mein], () => fahrt === mein); }
     blatt.style.transition = ''; void blatt.offsetWidth; blatt.style.transform = '';
   };
   for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, los);
