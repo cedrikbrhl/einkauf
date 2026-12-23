@@ -151,7 +151,7 @@ document.addEventListener('click', (e) => {
 const danebengerutscht = (id) => gedrueckt.size > 0 && !gedrueckt.has(id);
 
 function zeichne() {
-  if (finger.size || zieht()) { wartet = true; return; }
+  if (finger.size || zieht() || wischen.unterwegs()) { wartet = true; return; }
   wartet = false;
   if (anmeldung !== 'ja') return zeichneAnmeldung();
   if (!ich) return zeichneStart();
@@ -288,11 +288,11 @@ function baueListe(stand, jetzt) {
   return teile;
 }
 
-function zeichneListe(stand, jetzt) {
+function zeichneListe(stand, jetzt, teile = null) {
   if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
   if (!gesehen) merkeGesehen(Object.keys(speicher.stand().liste)); // erster Start: Dann wäre alles neu
   neu = L.neuVomAnderen(stand, ich, gesehen);
-  const teile = baueListe(stand, jetzt);
+  teile ||= baueListe(stand, jetzt);
   // Beim Eintragen wächst die Liste oben. Damit nichts wegrutscht, bleibt der angetippte Abschnitt an seinem Platz.
   const wo = () => anker && $('liste').querySelector(`[data-anker="${CSS.escape(anker)}"]`)?.getBoundingClientRect().top;
   const vorher = wo();
@@ -461,8 +461,10 @@ function zeichneLeiste(stand, jetzt) {
 }
 
 function wechsle(l, inline = 'nearest') {
-  ruheBis = 0; laden = l; betreten = null; alleLetzten = false; merke.setze('ansicht', l);
-  zeichne(); window.scrollTo(0, 0);
+  stelleUm(l); zeichne(); window.scrollTo(0, 0); zeigeKnopf(inline);
+}
+function stelleUm(l) { ruheBis = 0; laden = l; betreten = null; alleLetzten = false; merke.setze('ansicht', l); }
+function zeigeKnopf(inline) {
   $('leiste').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 /** Die Reihenfolge der Läden gilt für euch beide, wie die der Listen. */
@@ -477,14 +479,20 @@ function nebenan(r) {
   const stand = sicht(), z = L.zaehler(stand, Date.now()), seiten = ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))];
   return seiten[seiten.indexOf(laden) + r];
 }
-wacheWischen($('liste'), {
-  darf: (e) => zuhause() && anmeldung === 'ja' && !!ich && !zieht() && !document.querySelector('dialog[open]') && !!e.target.closest?.('#liste'),
+const gebaut = {}; // je Laden, was sich beim Bauen der Nachbarseite entschieden hat
+const wischen = wacheWischen($('liste'), {
+  darf: () => zuhause() && anmeldung === 'ja' && !!ich && !zieht() && !document.querySelector('dialog[open]'),
   nachbar: (r) => {
     const l = nebenan(r), vorher = [laden, betreten, hattePlan, falteOffen, alleLetzten];
     if (!l) return null;
-    try { laden = l; betreten = null; alleLetzten = false; return baueListe(sicht(), Date.now()); } finally { [laden, betreten, hattePlan, falteOffen, alleLetzten] = vorher; }
+    try { laden = l; betreten = null; alleLetzten = false; const teile = baueListe(sicht(), Date.now()); gebaut[l] = [betreten, hattePlan, falteOffen]; return teile; } finally { [laden, betreten, hattePlan, falteOffen, alleLetzten] = vorher; }
   },
-  blaettere: (r) => { const l = nebenan(r); finger.clear(); if (l) wechsle(l, 'center'); },
+  blaettere: (r) => { const stand = sicht(), jetzt = Date.now(); finger.clear(); stelleUm(gebaut.offen = nebenan(r)); zeichneKopf(stand, jetzt); zeichneLeiste(stand, jetzt); zeigeKnopf('center'); },
+  uebernimm: (inhalt) => {
+    if (laden === gebaut.offen) [betreten, hattePlan, falteOffen] = gebaut[laden];
+    zeichneListe(sicht(), Date.now(), laden === gebaut.offen ? inhalt : null); gezeigt = `${listeId} ${laden}`; window.scrollTo(0, 0);
+    if (wartet) zeichne(); // inzwischen hat sich etwas geändert
+  },
 });
 
 /* ---------- Meldungen ---------- */
@@ -671,7 +679,12 @@ function zeigeBlatt(id) {
 }
 /* Blatt und Eingabe gehen weich auf und zu. Öffnen macht die CSS, schließen das hier. */
 let abgang = null;
-function oeffne(dialog) { abgang?.(); dialog.showModal(); }
+/** Bewegungen beginnen erst, wenn der neue Inhalt gemalt ist: Sonst fehlen am Anfang Bilder und es springt. */
+function wennGemalt(lauf, gilt = () => true) {
+  for (const a of lauf) a.pause();
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (gilt()) for (const a of lauf) a.play(); }));
+}
+function oeffne(dialog) { abgang?.(); dialog.showModal(); wennGemalt(dialog.getAnimations({ subtree: true }), () => dialog.open); }
 const oeffneBlatt = () => oeffne($('blatt'));
 const schliesseBlatt = () => schliesse($('blatt'));
 /** Sofort zu und bedienbar, nur das Bild gleitet noch hinaus. Es startet da, wo es gerade steht: halb offen oder halb heruntergezogen. */
@@ -699,7 +712,7 @@ function zeichneBlatt() {
   const k = drauf || (a && { ...a, id, laden: a.stammladen, notiz: '' });
   if (!k) { if ($('blatt').open) schliesseBlatt(); blattId = null; return; }
   /** Eine getippte Notiz geht nie verloren, egal welcher Knopf als Nächstes kommt. */
-  const schreibe = (aendere) => { sichere(); speicher.schreibe(aendere(sicht())); zeichneBlatt(); };
+  const schreibe = (aendere) => { sichere(); gleitet?.(); const vorher = blattHoehe(); speicher.schreibe(aendere(sicht())); zeichneBlatt(); if (vorher !== null && $('blatt').open) gleiteBlatt(vorher); };
   $('blatt').dataset.laden = zuhause() ? k.laden : 'liste';
   // Beim Planen zu Hause stört der große Knopf. Er kommt, sobald man im Laden ist.
   const nichts = drauf && (laden !== 'alle' || L.standort(stand, ich, jetzt) === k.laden) && L.gibtsNicht(stand, id, { ansicht: laden, jetzt });
@@ -758,11 +771,12 @@ function zeigeBenennen() {
   // Zuerst das eigene und das passende, dann die eigene Kategorie, dann alle übrigen mit Überschrift. Jedes Symbol nur einmal.
   const gezeigt = new Set(), einmal = (liste) => liste.filter((s) => s && !gezeigt.has(s) && gezeigt.add(s));
   const gruppen = [['', ['', ...einmal([a.symbol, imKatalog(a.name).symbol])]], ...[a.kategorie, ...KATEGORIEN.filter((k) => k !== a.kategorie)].map((k) => [k, einmal(SYMBOLE[k] || [])])];
-  // Rund 500 Bilder auf einmal würden das Aufgleiten stören: erst füllen, was man sieht, den Rest danach.
-  const zeige = ([k, liste]) => raster.append(...(k ? [h('p', { class: 'ueber' }, k)] : []), ...liste.map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-label': symbolName(s) || s || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, symbolTeil(s) || 'Aa')));
-  const voll = gruppen.filter(([, liste]) => liste.length);
+  // Rund 500 Bilder auf einmal würden stocken: erst füllen, was man sieht, den Rest danach in kleinen Portionen.
+  const zeige = ([k, liste]) => raster.append(...(k ? [h('p', { class: 'ueber' }, k)] : []), ...liste.map((s) => h('button', { type: 'button', 'data-symbol': s, 'aria-pressed': String(s === symbol), 'aria-label': symbolName(s) || s || 'Anfangsbuchstabe', onclick: () => { eigenes.value = ''; waehle(s); } }, symbolTeil(s) || 'Aa')));
+  const voll = gruppen.flatMap(([k, liste]) => Array.from({ length: Math.ceil(liste.length / 24) }, (_, i) => [i ? '' : k, liste.slice(i * 24, i * 24 + 24)]));
   while (voll.length && raster.childElementCount < 70) zeige(voll.shift());
-  setTimeout(() => { if (raster.isConnected) { voll.forEach(zeige); male(); } }, 700);
+  const rest = () => { if (!voll.length || !raster.isConnected) return; zeige(voll.shift()); setTimeout(rest, 40); };
+  setTimeout(rest, 700);
   name.addEventListener('input', male);
   eigenes.addEventListener('input', () => { const e = emojiAus(eigenes.value); if (e) waehle(e); });
   blattSichere = () => {
@@ -804,25 +818,36 @@ function zeigeListen() {
   zeichneListen();
   oeffneBlatt();
 }
-/** Wechselt den Inhalt des offenen Blatts weich: Die Höhe gleitet, das Alte liegt noch kurz darüber und blendet aus. Was gleich bleibt, etwa „Fertig“, steht dabei still. */
+/** Ändert sich die Höhe des offenen Blatts, gleitet es an seinen neuen Platz. `vorher`: Höhe vor der Änderung.
+    Auf dem Handy wird es dafür nur geschoben: Es hat gleich die größere der beiden Höhen, was zu viel ist, liegt unter dem Bildschirmrand. Eine wachsende Höhe müsste es in jedem Bild neu umbrechen, das ruckelt. */
 let gleitet = null;
-function wandle(tue) {
-  const blatt = $('blatt');
-  if (!blatt.open || matchMedia('(prefers-reduced-motion: reduce)').matches) return tue();
-  const vorher = blatt.getBoundingClientRect().height, geist = h('div', { class: 'geist', inert: true, 'aria-hidden': 'true' }), oben = blatt.scrollTop;
+function gleiteBlatt(vorher, geist = null) {
+  const blatt = $('blatt'), nachher = blatt.offsetHeight, weg = nachher - vorher, unten = matchMedia('(max-width: 699px)').matches;
   gleitet?.();
+  if (Math.abs(weg) < 1 && !geist) return;
+  blatt.classList.add('wandelt'); if (geist) blatt.append(geist);
+  if (unten && weg < 0) blatt.style.height = `${vorher}px`;
+  const hoch = (y) => ({ transform: `translateY(${y}px)` });
+  const lauf = [blatt.animate(unten ? [hoch(Math.max(0, weg)), hoch(Math.max(0, -weg))] : [{ height: `${vorher}px` }, { height: `${nachher}px` }], { duration: 480, easing: kurve(), fill: 'forwards' })];
+  if (geist) lauf.push(geist.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }));
+  const mein = gleitet = () => { gleitet = null; blatt.style.height = ''; for (const a of lauf) a.cancel(); geist?.remove(); blatt.classList.remove('wandelt'); };
+  lauf[0].onfinish = mein;
+  wennGemalt(lauf, () => gleitet === mein);
+}
+const blattHoehe = () => ($('blatt').open && !matchMedia('(prefers-reduced-motion: reduce)').matches ? $('blatt').getBoundingClientRect().height : null);
+/** Wechselt den Inhalt des offenen Blatts weich: Das Alte liegt noch kurz darüber und blendet aus. Was gleich bleibt, etwa „Fertig“, steht dabei still. */
+function wandle(tue) {
+  gleitet?.();
+  const blatt = $('blatt'), vorher = blattHoehe();
+  if (vorher === null) return tue();
+  const geist = h('div', { class: 'geist', inert: true, 'aria-hidden': 'true' }), oben = blatt.scrollTop;
   for (const el of blatt.children) if (!el.hidden) geist.append(el.cloneNode(true));
   const felder = [...blatt.querySelectorAll('input, select')].filter((el) => !el.closest('[hidden]'));
   geist.querySelectorAll('input, select').forEach((el, i) => { el.value = felder[i].value; el.checked = felder[i].checked; });
   for (const el of geist.querySelectorAll('[id]')) el.removeAttribute('id');
   geist.style.top = `${-oben}px`;
   tue();
-  const nachher = blatt.offsetHeight;
-  blatt.classList.add('wandelt'); blatt.append(geist);
-  const lauf = [blatt.animate([{ height: `${vorher}px` }, { height: `${nachher}px` }], { duration: 480, easing: kurve() }),
-    geist.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' })];
-  gleitet = () => { gleitet = null; for (const a of lauf) a.cancel(); geist.remove(); blatt.classList.remove('wandelt'); };
-  lauf[0].onfinish = gleitet;
+  if (blatt.open) gleiteBlatt(vorher, geist);
 }
 /** Neuer Inhalt fürs offene Blatt. Liegt noch ein Finger darauf, bleibt der alte bis zum Loslassen unsichtbar im Dokument: Sonst bräche das iPhone die Berührung ab. */
 function fuelleBlatt(...teile) {
@@ -905,6 +930,8 @@ function zeigeApps(hier) {
 }
 
 /* ---------- Einstellungen ---------- */
+const stelleHoehe = () => document.documentElement.classList.toggle('hoch', merke.lies('hoch') === 'ja');
+stelleHoehe();
 function zeigeEinstellungen() {
   abmeldenSicher = false;
   verlasseBlatt(); delete $('blatt').dataset.laden;
@@ -913,6 +940,9 @@ function zeigeEinstellungen() {
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => zeigeTipps(male) }, 'Tipps zur Bedienung'))),
+    matchMedia('(display-mode: standalone)').matches && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Anzeige'),
+      h('label', { class: 'schalter' }, 'Weniger Abstand oben', h('input', { type: 'checkbox', checked: merke.lies('hoch') === 'ja', onchange: (e) => { merke.setze('hoch', e.currentTarget.checked ? 'ja' : 'nein'); stelleHoehe(); } })),
+      h('p', { class: 'klein' }, 'Wird der Titel oben unscharf, schalte es wieder aus. Gilt nur auf diesem Handy.')),
     fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Version'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Nach Update suchen'))),
     zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),

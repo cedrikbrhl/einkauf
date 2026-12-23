@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blaettert, richtung, schwung } from '../site/wischen.js';
+import { ausklang, blaettert, richtung, schwung } from '../site/wischen.js';
 import { platzIn } from '../site/ziehen.js';
 
 test('Wischen: weit genug oder mit Schwung, nie gegen die Bewegung', () => {
@@ -33,4 +33,12 @@ test('Laden in der Leiste: nächster freier Platz, auch bei verschiedenen Breite
   assert.equal(platzIn([60, 100], 80, 106, 6), 1);
   assert.equal(platzIn([60, 100], 80, 400, 6), 2);
   assert.equal(platzIn([60, 100], 80, -50, 6), 0);
+});
+
+test('Ausklang: Die Seite läuft so schnell weiter, wie der Finger war', () => {
+  const anfang = ({ duration, easing }, weg) => { const [x, y] = easing.match(/[\d.]+/g).map(Number); return (y / x) * weg / duration; };
+  for (const [weg, tempo] of [[250, 1.2], [300, .9], [120, 1.5], [350, 3]]) assert.ok(Math.abs(anfang(ausklang(weg, tempo), weg) / tempo - 1) < .08, `${weg} px bei ${tempo}`);
+  assert.equal(ausklang(250, 0).duration, 420); // langsam geschoben: ruhig zu Ende
+  assert.equal(ausklang(250, -2).duration, 420); // Finger ging andersherum
+  assert.ok(ausklang(40, 6).duration >= 160); // nie ein Sprung
 });
