@@ -930,8 +930,6 @@ function zeigeApps(hier) {
 }
 
 /* ---------- Einstellungen ---------- */
-const stelleHoehe = () => document.documentElement.classList.toggle('hoch', merke.lies('hoch') === 'ja');
-stelleHoehe();
 function zeigeEinstellungen() {
   abmeldenSicher = false;
   verlasseBlatt(); delete $('blatt').dataset.laden;
@@ -940,9 +938,6 @@ function zeigeEinstellungen() {
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => zeigeTipps(male) }, 'Tipps zur Bedienung'))),
-    matchMedia('(display-mode: standalone)').matches && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Anzeige'),
-      h('label', { class: 'schalter' }, 'Weniger Abstand oben', h('input', { type: 'checkbox', checked: merke.lies('hoch') === 'ja', onchange: (e) => { merke.setze('hoch', e.currentTarget.checked ? 'ja' : 'nein'); stelleHoehe(); } })),
-      h('p', { class: 'klein' }, 'Wird der Titel oben unscharf, schalte es wieder aus. Gilt nur auf diesem Handy.')),
     fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Version'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Nach Update suchen'))),
     zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),

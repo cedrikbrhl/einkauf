@@ -62,8 +62,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 
 /* Kopf */
 #kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; background: color-mix(in oklab, var(--raum) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
-/* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über den oberen Rand, die bis gut 30 px unter die Statusleiste reicht. Der Kopf beginnt darunter. */
-@media (display-mode: standalone) { :root:not(.hoch) #kopf { padding-top: calc(env(safe-area-inset-top) + 32px); } :root:not(.hoch) { --frei: calc(env(safe-area-inset-top) + 36px); } } /* --frei: So weit oben beginnt auch kein Blatt. .hoch: Schalter in den Einstellungen, nicht jedes iPhone zeichnet die Unschärfe so tief. */
+/* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über die Statusleiste. Sie endet mit ihr, darunter ist der Kopf scharf (auf dem iPhone geprüft, 23.12.2026). */
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
 .kopfzeile h1 { flex: 1; min-width: 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--kopf); }
 .titel { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; color: inherit; max-width: 100%; min-height: 44px; letter-spacing: inherit; } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
