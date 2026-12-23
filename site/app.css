@@ -235,6 +235,9 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
 #eingabe[open], #eingabe.geht { display: flex; flex-direction: column; }
 #eingabe[open] { animation: dunkler .3s var(--feder); } /* nur einblenden: Läge das Feld beim Antippen tiefer, verschöbe das iPhone die Seite */
+/* Griff wie bei den anderen Blättern: Es lässt sich herunterziehen, überall. */
+@media (max-width: 699px) { #eingabe::before { content: ""; flex: none; width: 38px; height: 5px; margin: 7px auto 6px; border-radius: 3px; background: var(--linie); } #eingabe .treffer { padding-top: 4px; } }
+.zieht .text { caret-color: transparent; } /* Den Schreibstrich zeichnet das iPhone selbst, er hinkt beim Ziehen hinterher. */
 @media (min-width: 700px) { #blatt { margin: auto; border-radius: var(--blattecke); } }
 .treffer { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 0; } .treffer h2 { margin: 0 2px 11px; } .treffer .wahl { padding-bottom: 6px; }
 .zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .zeile .bild { width: 34px; font-size: 25px; text-align: center; } .zeile .bild svg { display: block; width: 24px; height: 24px; margin: 0 auto; color: var(--leise); } .zeile .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }

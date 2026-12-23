@@ -13,7 +13,7 @@ import { wacheFassung } from './fassung.js';
 import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
-import { rolleSelbst } from './rollen.js';
+import { rolleSelbst, zieheHerunter } from './rollen.js';
 
 const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -652,6 +652,8 @@ function vorTastatur() {
   setzeUnten(unten, hoehe - unten);
   setTimeout(() => { if ($('eingabe').open) messeTastatur(); }, 900); // keine Bildschirmtastatur: ganz nach unten
 }
+/** Getippt, aber nicht eingetragen: Wer das Blatt aus Versehen wegzieht, findet es beim nächsten Öffnen wieder. */
+let entwurf = '';
 function zeigeEingabe() {
   const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
@@ -728,10 +730,11 @@ function zeigeEingabe() {
     h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else schliesse($('eingabe')); } },
       feld, knopf));
   $('eingabe').prepend(treffer, eben); rolleSelbst(treffer); rolleSelbst(gleich, true); $('eingabe').style.height = '';
+  feld.value = entwurf; entwurf = '';
   male();
   const stelle = window.scrollY, seite = document.documentElement;
   seite.classList.add('tippt'); document.body.scrollTop = stelle;
-  $('eingabe').addEventListener('close', () => { seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
+  $('eingabe').addEventListener('close', () => { entwurf = feld.value.trim(); seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
   vorTastatur(); oeffne($('eingabe')); feld.focus();
 }
 
@@ -753,11 +756,12 @@ function wennGemalt(lauf, gilt = () => true) {
   for (const a of lauf) a.pause();
   requestAnimationFrame(() => requestAnimationFrame(() => { if (gilt()) for (const a of lauf) a.play(); }));
 }
-/** Läuft gerade, wenn das Blatt heraufkommt oder nach dem Ziehen zurückfedert. */
+/** Läuft gerade, wenn ein Blatt heraufkommt oder nach dem Ziehen zurückfedert. */
 let fahrt = null;
-function fahre(von, dauer) {
+function fahre(dialog, von, dauer) {
   fahrt?.cancel();
-  const mein = fahrt = treibe($('blatt'), von, 0, dauer, kurve());
+  const mein = fahrt = treibe(dialog, von, 0, dauer, kurve());
+  mein.dialog = dialog;
   mein.onfinish = () => { mein.cancel(); if (fahrt === mein) fahrt = null; };
   return mein;
 }
@@ -766,7 +770,7 @@ function oeffne(dialog) {
   dialog.showModal();
   let lauf = dialog.getAnimations({ subtree: true });
   const auf = kannTreiben && lauf.find((a) => a.animationName === 'herauf');
-  if (auf) { auf.cancel(); lauf = [...lauf.filter((a) => a !== auf), fahre(dialog.offsetHeight, 560)]; }
+  if (auf) { auf.cancel(); lauf = [...lauf.filter((a) => a !== auf), fahre(dialog, dialog.offsetHeight, 560)]; }
   wennGemalt(lauf, () => dialog.open && (!auf || lauf.at(-1) === fahrt));
 }
 const oeffneBlatt = () => oeffne($('blatt'));
@@ -776,7 +780,7 @@ function schliesse(dialog) {
   if (!dialog.open) return;
   const { transform, opacity } = getComputedStyle(dialog), dunkel = getComputedStyle(dialog, '::backdrop').opacity;
   const mitte = dialog === $('blatt') && !matchMedia('(max-width: 699px)').matches;
-  const steht = dialog === $('blatt') && fahrt ? fahrt.stand() : new DOMMatrix(transform).m42;
+  const steht = fahrt?.dialog === dialog ? fahrt.stand() : new DOMMatrix(transform).m42;
   dialog.close(); abgang?.(); fahrt?.cancel(); fahrt = null;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const schleier = h('div', { class: 'schleier' }), zeit = { duration: mitte ? 340 : 460, easing: kurve(), fill: 'forwards' };
@@ -1137,28 +1141,26 @@ for (const id of ['blatt', 'eingabe']) {
   $(id).addEventListener('click', (e) => { if (begann && daneben(e)) schliesse($(id)); });
 }
 for (const id of ['blatt', 'eingabe']) $(id).addEventListener('cancel', (e) => { if (e.target === $(id)) { e.preventDefault(); schliesse($(id)); } }); // Esc
-// Am Kopf lässt sich das Blatt herunterziehen. Kurz gezogen federt es zurück.
-{
-  const blatt = $('blatt');
-  let zug = null;
-  blatt.addEventListener('pointerdown', (e) => {
-    if (e.isPrimary && e.button === 0 && matchMedia('(max-width: 699px)').matches && e.target.closest('.blattkopf') && !e.target.closest('button')) zug = { y: e.clientY, am: e.timeStamp, id: e.pointerId, weg: 0 };
+// Herunterziehen schließt: das Blatt am Kopf, die Eingabe überall. Kurz gezogen federt es zurück.
+for (const [id, darf] of [
+  ['blatt', (e) => matchMedia('(max-width: 699px)').matches && e.target.closest('.blattkopf') && !e.target.closest('button')],
+  ['eingabe', (e) => e.pointerType === 'touch' && e.clientY >= $('eingabe').getBoundingClientRect().top],
+]) {
+  const dialog = $(id);
+  zieheHerunter(dialog, {
+    darf,
+    folgt(weg) {
+      if (fahrt?.dialog === dialog) { fahrt.cancel(); fahrt = null; }
+      dialog.classList.add('zieht'); dialog.style.transition = 'none'; dialog.style.transform = `translateY(${weg}px)`;
+    },
+    los(weg, zu) {
+      if (zu) schliesse(dialog);
+      dialog.classList.remove('zieht'); dialog.style.transform = ''; void dialog.offsetWidth; dialog.style.transition = '';
+      if (zu || !weg || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!kannTreiben) { dialog.animate([{ transform: `translateY(${weg}px)` }, { transform: 'none' }], { duration: 500, easing: kurve() }); return; }
+      const mein = fahre(dialog, weg, 500); wennGemalt([mein], () => fahrt === mein);
+    },
   });
-  document.addEventListener('pointermove', (e) => {
-    if (!zug || e.pointerId !== zug.id) return;
-    zug.weg = Math.max(0, e.clientY - zug.y);
-    fahrt?.cancel(); fahrt = null;
-    blatt.style.transition = 'none'; blatt.style.transform = `translateY(${zug.weg}px)`;
-  });
-  const los = (e) => {
-    if (!zug || e.pointerId !== zug.id) return;
-    const { weg, am } = zug, zu = e.type === 'pointerup' && (weg > 110 || (weg > 24 && weg / (e.timeStamp - am) > .5));
-    zug = null;
-    if (zu) schliesseBlatt();
-    else if (kannTreiben && weg && !matchMedia('(prefers-reduced-motion: reduce)').matches) { blatt.style.transform = ''; void blatt.offsetWidth; const mein = fahre(weg, 500); wennGemalt([mein], () => fahrt === mein); }
-    blatt.style.transition = ''; void blatt.offsetWidth; blatt.style.transform = '';
-  };
-  for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, los);
 }
 // Das Ereignis kommt verspätet. Ist dann schon das nächste Blatt offen, hat verlasseBlatt() bereits aufgeräumt.
 $('blatt').addEventListener('close', () => { if (!$('blatt').open) verlasseBlatt(); });
@@ -1182,7 +1184,7 @@ function neuAnfangen() {
   const zuletztDa = Number(merke.lies('da')); merke.setze('da', String(Date.now()));
   if (!zuletztDa || Date.now() - zuletztDa < NEUANFANG_MS || $('blatt').open || $('eingabe').open) return;
   laden = 'alle'; listeId = L.ZUHAUSE; merke.setze('ansicht', laden); merke.setze('liste', listeId);
-  frage = null; meldungen = []; alleLetzten = false; window.scrollTo(0, 0);
+  frage = null; meldungen = []; alleLetzten = false; entwurf = ''; window.scrollTo(0, 0);
 }
 for (const art of ['visibilitychange', 'pagehide']) (art === 'pagehide' ? window : document).addEventListener(art, () => { if (art === 'pagehide' || document.hidden) merke.setze('da', String(Date.now())); });
 neuAnfangen();
