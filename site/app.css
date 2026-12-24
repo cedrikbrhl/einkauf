@@ -111,16 +111,30 @@ h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.018
 .kachel.blass:not(.fliegt) > .haupt { background: color-mix(in oklab, var(--flaeche) 45%, transparent); border: 1.5px dashed var(--strich); padding: 4.5px 2.5px 5.5px; } .kachel.blass:not(.gehoben, .fliegt) > .haupt { box-shadow: none; } .kachel.blass.gehoben > .haupt { background: var(--flaeche); }
 /* Beim Stöbern: Was schon auf der Liste steht, ist ganz in der Farbe seines Ladens. */
 .vorrat .drauf .haupt { background: var(--kachel); color: var(--name); box-shadow: none; } .vorrat .drauf .notiz { color: var(--zusatz); } .vorrat .drauf .buchstabe { background: color-mix(in oklab, var(--flaeche) 55%, transparent); }
-/* Zuletzt verwendet: bewusst keine Kacheln. Wie eine Kachel sieht nur aus, was auf der Liste steht. */
-.zuletzt h2 { font-size: 16px; font-weight: 600; color: var(--leise); }
-.schnell { display: flex; flex-wrap: wrap; gap: 7px; }
-.kurz { max-width: 100%; transition: opacity .3s var(--feder); } .kurz.weg { opacity: 0; }
-.kurz .haupt { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 10px 0 11px; border-radius: 22px; background: var(--grau); font-size: 15px; text-align: left; -webkit-touch-callout: none; }
-@media (hover: hover) and (pointer: fine) { .kurz .haupt:active { background: color-mix(in oklab, var(--tinte) 13%, transparent); } }
-.kurz .haupt.druck { background: color-mix(in oklab, var(--tinte) 13%, transparent); }
-.kurz .bild { font-size: 19px; line-height: 1; } .kurz .buchstabe { font-size: 15px; font-weight: 700; } .kurz .name { font-weight: 500; overflow-wrap: break-word; } .kurz .notiz { color: var(--leise); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kurz svg { flex: none; width: 15px; height: 15px; color: var(--leise); }
+/* Zuletzt verwendet: bewusst keine Kacheln, sondern kleine Symbole mit dem Namen darunter, vier nebeneinander. Wie eine Kachel sieht nur aus, was auf der Liste steht. */
+.zuletzt h2 { font-size: 16px; font-weight: 600; color: var(--leise); margin-bottom: 12px; }
+.schnell { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 6px; }
+.kurz { min-width: 0; transition: opacity .3s var(--feder); } .kurz.weg { opacity: 0; }
+.kurz .haupt, .weitere { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; font-size: 13px; line-height: 1.18; text-align: center; -webkit-touch-callout: none; }
+:is(.kurz, .weitere) .bild { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 17px; background: var(--grau); font-size: 29px; line-height: 1; transition: transform .42s var(--schwung); } .kurz .buchstabe { font-size: 20px; font-weight: 600; color: var(--leise); } .weitere svg { width: 21px; height: 21px; }
+.kurz .haupt.druck .bild, .weitere.druck .bild { transition-duration: .1s; transform: scale(.9); } @media (hover: hover) and (pointer: fine) { :is(.kurz .haupt, .weitere):active .bild { transform: scale(.9); } }
+.kurz .name { max-width: 100%; font-weight: 500; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .kurz .getrennt { hyphens: manual; -webkit-hyphens: manual; } .weitere { color: var(--leise); font-weight: 500; }
 
-.weitere { min-height: 44px; padding: 0 12px; color: var(--leise); font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 4px; } .weitere svg { width: 16px; height: 16px; }
+/* Nicht vergessen: Zeilen zum Erledigen, keine Kacheln. In „Alle“ zugeklappt so hoch wie eine Zeile. */
+.merkzettel { margin-bottom: 20px; border-radius: var(--taste); background: var(--flaeche); box-shadow: var(--weich); overflow: hidden; }
+.merkkopf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 13px 0 16px; text-align: left; } .merkkopf .was { flex: none; font-weight: 650; font-size: 16px; letter-spacing: -.01em; color: var(--titel); }
+.merkkopf .namen { flex: 1; min-width: 0; font-size: 15px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .merkkopf .zahl { font-size: 15px; font-weight: 600; color: var(--titel); font-variant-numeric: tabular-nums; } .merkkopf svg { flex: none; width: 18px; height: 18px; color: var(--leise); transition: transform .4s var(--feder); } .merkkopf[aria-expanded="true"] svg { transform: rotate(180deg); }
+.merk + .merk, .merkkopf + ul { border-top: 1px solid var(--linie); } .merk { transition: opacity .3s .12s var(--feder); } .merk.weg { opacity: 0; }
+.merk .haupt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px 8px 14px; text-align: left; } :is(.merk .haupt, .merkkopf).druck { background: var(--grau); }
+.ring { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--schiene); color: var(--auf); } .ring svg { width: 15px; height: 15px; stroke-width: 3.2; opacity: 0; } .merk.weg .ring { background: var(--tat); border-color: var(--tat); } .merk.weg .ring svg { opacity: 1; }
+.merk .name { flex: 1; min-width: 0; font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; } .merk .notiz { font-weight: 400; color: var(--leise); } .merk > .haupt > .fahne { position: static; } .wohin { flex: none; font-size: 15px; font-weight: 600; color: var(--titel); }
+.merk.neu .name::after { content: "Neu"; margin-left: 8px; padding: 2px 7px 3px; border-radius: 9px; background: var(--tat); color: var(--auf); font-size: 12px; font-weight: 700; animation: neu 6s var(--ab, 0ms) both; }
+
+/* Angebote, die erst noch beginnen, warten klein unter ihrem Laden. Am ersten Tag trägt die Kachel „Ab heute“. */
+.baldreihe { display: flex; flex-wrap: wrap; gap: 7px; } .kacheln:not(:empty) + .baldreihe { margin-top: 9px; }
+.bald { display: flex; align-items: center; gap: 7px; max-width: 100%; min-height: 40px; padding: 0 14px 0 10px; border: 1.5px dashed var(--strich); border-radius: 20px; font-size: 15px; } .bald .bild { font-size: 20px; line-height: 1; } .bald .buchstabe { font-size: 15px; font-weight: 700; } .bald .name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bald .ab { flex: none; font-weight: 600; color: var(--angebot); } .bald.druck { background: var(--grau); }
+.kachel.heute:not(.neu, .weg)::before { content: "Ab heute"; position: absolute; z-index: 2; top: -7px; left: 7px; padding: 2px 8px 3px; border-radius: 9px; background: var(--angebot); color: var(--fahnenschrift); font-size: 12px; line-height: 1.2; font-weight: 700; pointer-events: none; }
+.abwann { margin-top: 14px; } .abwann .wahl { gap: 6px; } .abwann .chip { padding-inline: 10px; } .datum { position: relative; display: inline-flex; align-items: center; } .datum input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* Neu vom anderen: Die Kachel atmet einmal auf und trägt ein paar Sekunden ein „Neu“ auf der Kante, das von selbst geht. */
 .kachel.neu::before { content: "Neu"; position: absolute; z-index: 2; top: -7px; right: -3px; padding: 2px 7px 3px; border-radius: 9px; background: var(--tat); color: var(--auf); font-size: 12px; line-height: 1.2; font-weight: 700; pointer-events: none; animation: neu 6s var(--ab, 0ms) both; }

@@ -23,7 +23,7 @@ export function wege(vorher, nachher, hoehe) {
 }
 
 const KURZE = '#liste .kurz > .haupt';
-const TEILE = '#liste .kachel[data-kachel], #liste .schnell, #liste h2, #liste .falte > summary, #kopf .titel > *, #kopf .haendler';
+const TEILE = '#liste .kachel[data-kachel], #liste .merk, #liste .merkkopf, #liste .bald, #liste .schnell, #liste h2, #liste .falte > summary, #kopf .titel > *, #kopf .haendler';
 const schluesselVon = (el) => (el.dataset.kachel ? `k-${el.dataset.kachel}` : `${el.parentElement.closest('[class]')?.classList[0]}-${el.classList[0] || el.localName}-${el.matches('h2, summary') ? [...el.childNodes].find((n) => n.nodeType === 3 || n.localName === 'span' && !n.className)?.textContent : ''}`);
 
 export function aufnahme() {

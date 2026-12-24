@@ -147,7 +147,7 @@ test('Abhaken und Rückgängig', () => {
   const danach = L.anwenden(s, r.ops);
   assert.deepEqual(L.kacheln(danach, T0), []);
   const [kauf] = Object.values(danach.kaeufe);
-  assert.deepEqual(kauf, { liste: 'zuhause', artikel: 'hummus', laden: 'lidl', sicher: false, notiz: '', am: T0, von: 'laura' });
+  assert.deepEqual(kauf, { liste: 'zuhause', artikel: 'hummus', laden: 'lidl', sicher: false, am: T0, von: 'laura' });
   assert.deepEqual(L.anwenden(danach, r.zurueck), s);
 });
 
@@ -460,14 +460,19 @@ test('Stöbern: eigene Artikel stehen mit in ihrer Kategorie', () => {
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test('Zuletzt verwendet merkt sich die Notiz', () => {
+test('Zuletzt verwendet: nur der Artikel, ohne die Angaben vom letzten Mal. Rückgängig bringt sie zurück', () => {
   let s = mit('Linsen');
   s = L.anwenden(s, L.bearbeite(s, 'linsen', { notiz: 'rote' }));
-  s = L.anwenden(s, L.abhaken(s, 'linsen', { ansicht: 'alle', jetzt: T0, ich: 'laura' }).ops);
+  const r = L.abhaken(s, 'linsen', { ansicht: 'alle', jetzt: T0, ich: 'laura' });
+  s = L.anwenden(s, r.ops);
+  assert.ok(Object.values(s.kaeufe).every((k) => !('notiz' in k)));
+  assert.equal(kachel(L.anwenden(s, r.zurueck), 'linsen').notiz, 'rote');
+  // Käufe von früher tragen die Notiz noch. Auch die zählt nicht mehr.
+  s = L.anwenden(s, [{ typ: 'update', sammlung: 'kaeufe', id: Object.keys(s.kaeufe)[0], daten: { notiz: 'rote' } }]);
   const [a] = L.zuletzt(s);
-  assert.equal(a.notiz, 'rote');
-  s = L.anwenden(s, L.eintragen(s, a.name, { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle', notiz: a.notiz }).ops);
-  assert.equal(kachel(s, 'linsen').notiz, 'rote');
+  assert.equal(a.notiz, undefined);
+  s = L.anwenden(s, L.eintragen(s, a.name, { jetzt: T0, ich: 'laura', neueId, ansicht: 'alle' }).ops);
+  assert.equal(kachel(s, 'linsen').notiz, '');
 });
 
 test('Eintragen: Einzahl, Mehrzahl und andere Namen ergeben eine Kachel', () => {
@@ -780,4 +785,56 @@ test('Vorschläge für einen Laden: nur, was es dort gibt', () => {
   // Auch, was erst gestern gekauft wurde: Bei einem Laden allein gibt es sonst oft nichts zu zeigen.
   const s = kaufe(kaufe(leer(), 'Duschgel', 'dm', T0), 'Hummus', 'lidl', T0);
   assert.deepEqual(L.vorschlaege(s, T0 + TAG, { laden: 'dm' }).map((v) => v.name), ['Duschgel', 'Toilettenpapier']);
+});
+
+test('Erinnerungen: am Namen erkannt, stehen für sich und gelten überall, bis sie einen Laden haben', () => {
+  for (const n of ['Pfand wegbringen', 'Altbatterien zurückgeben', 'Altbatterien', 'Pfand', 'neue CO2 Kartusche für den Sodastream', 'CO₂-Zylinder tauschen', 'Leergut', 'Paket abholen', 'Retoure']) assert.equal(L.istMerk(n), true, n);
+  for (const n of ['Pfannkuchen', 'Pfanne', 'Batterien', 'Brot', 'Altbier', 'Gebäck', 'Holzkohle', 'Kakao', 'Nudeln', 'Papier', 'Milch']) assert.equal(L.istMerk(n), false, n);
+  let s = mit('Hummus', 'Pfand wegbringen');
+  assert.equal(planer(s, 'pfand-wegbringen'), 'egal'); assert.equal(L.artikelVon(s, 'pfand-wegbringen').symbol, '🔔');
+  assert.deepEqual(L.merkzettel(s, 'alle', T0).map((k) => k.id), ['pfand-wegbringen']);
+  assert.equal(L.merkzettel(s, 'dm', T0).length, 1);
+  assert.deepEqual(L.ansicht(s, 'alle', T0).gruppen.map((g) => g.laden), ['lidl']);
+  assert.deepEqual(L.ansicht(s, 'rewe', T0).vielleicht.map((k) => k.id), ['hummus']);
+  assert.deepEqual(L.ohneGruppen(s, T0).map((k) => k.id), ['hummus']);
+  s = L.anwenden(s, L.setzeLaden(s, 'pfand-wegbringen', 'lidl', false, T0));
+  assert.equal(L.merkzettel(s, 'dm', T0).length, 0);
+  assert.equal(L.merkzettel(s, 'lidl', T0).length, 1);
+  assert.equal(L.zaehler(s, T0).lidl, 2);
+  // Mit dem Plus an einem Laden gehört sie gleich dorthin.
+  const p = rein(leer(), 'Pakete abholen', { fuer: 'rewe' });
+  assert.equal(planer(p, 'pakete-abholen'), 'rewe');
+});
+
+test('Erinnerung von Hand an und aus, erledigt kommt sie unter „Zuletzt verwendet“ wieder', () => {
+  let s = mit('Schuhe vom Schuster', 'Pfand');
+  assert.equal(kachel(s, 'schuhe-vom-schuster').merk, false);
+  s = L.anwenden(s, L.setzeMerk(s, 'schuhe-vom-schuster', true));
+  assert.equal(kachel(s, 'schuhe-vom-schuster').laden, 'egal');
+  assert.equal(L.merkzettel(s, 'alle', T0).length, 2);
+  s = L.anwenden(s, L.setzeMerk(s, 'pfand', false));
+  assert.deepEqual(L.merkzettel(s, 'alle', T0).map((k) => k.id), ['schuhe-vom-schuster']);
+  const { id } = L.benenneUm(s, 'schuhe-vom-schuster', 'Schuhe Schuster'); s = L.anwenden(s, L.benenneUm(s, 'schuhe-vom-schuster', 'Schuhe Schuster').ops);
+  assert.equal(kachel(s, id).merk, true);
+  s = L.anwenden(s, L.abhaken(s, id, { ansicht: 'alle', jetzt: T0, ich: 'cedrik' }).ops);
+  assert.deepEqual(L.zuletzt(s).map((a) => a.id), [id]);
+});
+
+test('Angebot ab einem Tag: wartet, steht am ersten Tag vorn, danach normal', () => {
+  const tag = (n) => new Date(2026, 11, 24 + n, 9).getTime();
+  assert.equal(L.tagVon(tag(0)), '2026-12-24');
+  assert.equal(L.naechster(1, tag(0)), '2026-12-28');
+  assert.equal(L.naechster(4, tag(0)), '2026-12-31'); // heute ist Donnerstag: erst der nächste
+  let s = mit('Bananen', 'Hummus', 'Kaffee');
+  s = L.anwenden(s, L.bearbeite(s, 'kaffee', { angebot: true })); s = L.anwenden(s, L.bearbeite(s, 'kaffee', { angebotAb: '2026-12-28' }));
+  const lidl = (n) => L.ansicht(s, 'alle', tag(n)).gruppen.find((g) => g.laden === 'lidl');
+  assert.ok(!lidl(0).kacheln.some((k) => k.id === 'kaffee'));
+  assert.deepEqual(lidl(3).bald.map((k) => k.id), ['kaffee']);
+  assert.equal(L.zaehler(s, tag(0)).alle, 2);
+  assert.equal(L.ohneGruppen(s, tag(0)).length, 2);
+  assert.equal(lidl(4).kacheln[0].id, 'kaffee'); assert.equal(lidl(4).kacheln[0].abHeute, true); assert.equal(lidl(4).bald.length, 0);
+  assert.equal(kachel(s, 'kaffee', tag(5)).rand, 0); assert.equal(kachel(s, 'kaffee', tag(5)).angebot, true);
+  s = L.anwenden(s, L.bearbeite(s, 'kaffee', { angebot: false }));
+  assert.equal(kachel(s, 'kaffee', tag(0)).wartet, false);
+  assert.equal(kachel(s, 'kaffee', tag(0)).ab, null);
 });

@@ -119,6 +119,15 @@ export function artikelId(stand, name) {
   return a ? normalisiere(a.name) : Object.keys(stand.artikel).find((k) => gleichesWort(k, id)) || id;
 }
 
+/** Erinnerungen sind Artikel, die man nicht kauft, sondern erledigt: „Pfand wegbringen“. Am Namen erkannt oder von Hand gesetzt (`merk`). Ohne eigenen Laden gelten sie überall. */
+const MERK = /(?:bringen|geben|holen|tauschen|einlösen|mitnehmen|entsorgen|reklamieren)$|^(?:alt(?:batterien?|glas|papier|kleider|öl)|leergut)(?!\p{L})|(?<!\p{L})(?:pfand|retouren?|co[2₂])(?!\p{L})|pfandflaschen/iu;
+export const istMerk = (name) => !katalogArtikel(name) && MERK.test(name.trim());
+
+/** Der Tag als „2026-12-28“, nach der Uhr des Handys. */
+export const tagVon = (ms) => { const d = new Date(ms), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+/** Der nächste Montag (1), Donnerstag (4) …, frühestens morgen: Dann beginnen meist die Angebote. */
+export function naechster(wochentag, jetzt) { const d = new Date(jetzt); d.setHours(12, 0, 0, 0); do d.setDate(d.getDate() + 1); while (d.getDay() !== wochentag); return tagVon(d.getTime()); }
+
 /** Kennt diese Version einen Laden noch nicht, weil das andere Handy schon weiter ist, gilt er als anderer Markt. */
 const bekannt = (l) => (LADEN_IDS.includes(l) ? l : 'andere');
 
@@ -126,7 +135,8 @@ export function artikelVon(stand, id) {
   const a = stand.artikel[id];
   const name = a?.name || katalogArtikel(id)?.name || id;
   // null heißt „wieder wie in der Artikelliste“, so nimmt „Rückgängig“ etwas zurück.
-  const daten = { ...imKatalog(name), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name };
+  const merk = a?.merk ?? istMerk(name);
+  const liste = imKatalog(name), daten = { ...liste, ...(merk && { stammladen: 'egal', symbol: liste.symbol || '🔔' }), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name, merk };
   return { ...daten, stammladen: bekannt(daten.stammladen) };
 }
 const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
@@ -160,10 +170,11 @@ export function kacheln(stand, jetzt) {
     const artikel = artikelVon(stand, id);
     const eintraege = eintraegeVon(stand, id);
     const e = zusammen(eintraege);
-    const laden = geplanterLaden(artikel, e, jetzt);
+    const laden = geplanterLaden(artikel, e, jetzt), heute = tagVon(jetzt);
     return {
       id, eintragIds: eintraege.map(([k]) => k), name: artikel.name, symbol: artikel.symbol, kategorie: artikel.kategorie,
       stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, rand: e.rand, platz: artikel.platz, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
+      merk: artikel.merk, ab: e.ab, wartet: !artikel.merk && !!e.ab && e.ab > heute, abHeute: e.ab === heute, ...(e.ab === heute && e.rand === 0 && e.frei && { rand: -1 }), // Am ersten Tag des Angebots steht es vorn
       auchIn: moeglich(artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
     };
   });
@@ -178,12 +189,13 @@ export function neuVomAnderen(stand, ich, gesehen) {
 
 function zusammen(eintraege) {
   const alle = eintraege.map(([, e]) => e);
+  const angebote = alle.filter((e) => e.angebot), ab = angebote.map((e) => e.angebotAb || '').sort()[0] || null;
   const fehltAlle = {}, frei = (feld) => alle.some((e) => e[feld] && !e.platziert);
   for (const e of alle) for (const [l, t] of Object.entries(e.fehlt || {})) fehltAlle[l] = Math.max(t, fehltAlle[l] ?? 0);
   return {
     nurDiesmal: alle.find((e) => e.nurDiesmal)?.nurDiesmal, fehlt: fehltAlle, dringend: alle.some((e) => e.dringend),
     rand: frei('dringend') ? -1 : frei('wennspasst') ? 1 : 0, // Dringendes vorn, „Wenn’s passt“ hinten
-    angebot: alle.some((e) => e.angebot), wennspasst: alle.some((e) => e.wennspasst),
+    ab, frei: alle.some((e) => !e.platziert), angebot: angebote.length > 0, wennspasst: alle.some((e) => e.wennspasst),
     notiz: [...new Set(alle.map((e) => e.notiz).filter(Boolean))].join(', '), von: alle[0]?.von,
   };
 }
@@ -195,23 +207,30 @@ const nameZahl = (name) => [...normalisiere(name).slice(0, 8)].reduce((z, c, i) 
 const platzVon = (k, ort) => k.platz?.[ort] ?? rang(k) * 1000 + nameZahl(k.name);
 const sortiert = (ks, ort) => [...ks].sort((a, b) => a.rand - b.rand || platzVon(a, ort) - platzVon(b, ort) || a.name.localeCompare(b.name, 'de'));
 
+/** `bald`: Angebote, die erst noch beginnen. Sie stehen klein unter ihrem Laden. Erinnerungen stehen für sich (merkzettel). */
 export function ansicht(stand, laden, jetzt) {
-  const alle = kacheln(stand, jetzt);
-  const gruppe = (l) => ({ laden: l, kacheln: sortiert(alle.filter((k) => k.laden === l), l) });
+  const da = kacheln(stand, jetzt).filter((k) => !k.merk), alle = da.filter((k) => !k.wartet);
+  const gruppe = (l) => ({ laden: l, kacheln: sortiert(alle.filter((k) => k.laden === l), l), bald: wartende(da).filter((k) => k.laden === l) });
   const reihe = laeden(stand), offen = laden === 'alle' ? reihe : [...new Set([laden, 'egal'])];
   return {
-    gruppen: offen.map(gruppe).filter((g) => g.kacheln.length),
+    gruppen: offen.map(gruppe).filter((g) => g.kacheln.length || g.bald.length),
     vielleicht: laden === 'alle' ? [] : reihe.flatMap((l) => sortiert(alle.filter((k) => k.laden === l && l !== laden && k.auchIn.includes(laden)), l)),
   };
 }
 
 /** „Alle“ ohne Überschriften: eine Reihe nach Kategorie, Dringendes vorn, „Wenn’s passt“ hinten. Sie hat eigene Plätze, die Reihenfolge in den Läden bleibt. */
-export const ohneGruppen = (stand, jetzt) => sortiert(kacheln(stand, jetzt), ZUHAUSE);
+export const ohneGruppen = (stand, jetzt) => sortiert(kacheln(stand, jetzt).filter((k) => !k.merk && !k.wartet), ZUHAUSE);
+export const wartende = (ks) => ks.filter((k) => k.wartet).sort((a, b) => (a.ab < b.ab ? -1 : a.ab > b.ab ? 1 : a.name.localeCompare(b.name, 'de')));
+/** Erinnerungen: in „Alle“ jede, im Laden nur, was dort oder überall zu erledigen ist. In der Reihenfolge der Läden. */
+export function merkzettel(stand, laden, jetzt) {
+  const reihe = laeden(stand);
+  return kacheln(stand, jetzt).filter((k) => k.merk && (laden === 'alle' || k.laden === laden || k.laden === 'egal')).sort((a, b) => b.dringend - a.dringend || reihe.indexOf(a.laden) - reihe.indexOf(b.laden) || a.name.localeCompare(b.name, 'de'));
+}
 
 /** Ansicht für Listen ohne Läden. */
 export function nachKategorie(stand, jetzt, liste) {
-  const alle = kacheln(stand, jetzt);
-  return KATEGORIEN.map((kategorie) => ({ kategorie, kacheln: sortiert(alle.filter((k) => k.kategorie === kategorie), liste) })).filter((g) => g.kacheln.length);
+  const alle = kacheln(stand, jetzt).filter((k) => !k.merk), wartet = wartende(alle);
+  return KATEGORIEN.map((kategorie) => ({ kategorie, kacheln: sortiert(alle.filter((k) => k.kategorie === kategorie && !k.wartet), liste), bald: wartet.filter((k) => k.kategorie === kategorie) })).filter((g) => g.kacheln.length || g.bald.length);
 }
 
 /** Alle bekannten Artikel einer Kategorie zum Stöbern: erst die der Artikelliste, dann eigene. */
@@ -226,7 +245,7 @@ export function artikelIn(stand, kategorie) {
 
 export function zaehler(stand, jetzt) {
   const z = Object.fromEntries(['alle', ...LADEN_IDS].map((l) => [l, 0]));
-  for (const k of kacheln(stand, jetzt)) { z.alle++; z[k.laden]++; }
+  for (const k of kacheln(stand, jetzt)) if (!k.wartet) { z.alle++; z[k.laden]++; }
   return z;
 }
 
@@ -298,7 +317,7 @@ export function abhaken(stand, id, { ansicht: wo, jetzt, ich }) {
   const laden = sicher ? wo : geplanterLaden(artikelVon(stand, id), zusammen(eintraege), jetzt);
   const kaufId = eintraege[0][0];
   return {
-    ops: [...loesche(eintraege), { typ: 'set', sammlung: 'kaeufe', id: kaufId, daten: { liste: gehoert(eintraege[0][1]), artikel: id, laden, sicher, notiz: zusammen(eintraege).notiz, am: jetzt, von: ich } }],
+    ops: [...loesche(eintraege), { typ: 'set', sammlung: 'kaeufe', id: kaufId, daten: { liste: gehoert(eintraege[0][1]), artikel: id, laden, sicher, am: jetzt, von: ich } }],
     zurueck: [...stelleHer(eintraege), { typ: 'delete', sammlung: 'kaeufe', id: kaufId }],
   };
 }
@@ -367,6 +386,8 @@ export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE
 
 /** Notiz, „Dringend“, „Angebot“ oder „Wenn's passt“. Bei doppelten Einträgen bekommen alle denselben Wert. */
 export function bearbeite(stand, id, daten) {
+  if (daten.angebot === false) daten = { ...daten, angebotAb: null };
+  if (daten.angebotAb) daten = { ...daten, platziert: false };
   // Neu dringend: wieder nach vorn. Neu „Wenn’s passt“: ans Ende, außer es ist dringend.
   if (daten.dringend || (daten.wennspasst && !zusammen(eintraegeVon(stand, id)).dringend)) daten = { ...daten, platziert: false };
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
@@ -412,6 +433,7 @@ export function benenneUm(stand, id, eingabe) {
     const quelle = imKatalog(name).symbol ? alt : artikelVon(stand, id);
     for (const feld of ['symbol', 'kategorie', 'stammladen', 'lernenAb', 'platz']) if (quelle[feld]) daten[feld] = quelle[feld];
     if (alt.symbol === '') daten.symbol = '';
+    if (typeof alt.merk === 'boolean') daten.merk = alt.merk;
   }
   const ops = [{ typ: 'merge', sammlung: 'artikel', id: neu, daten }];
   const ziehe = (sammlung) => Object.entries(stand[sammlung]).filter(([, x]) => x.artikel === id).map(([k]) => ({ typ: 'update', sammlung, id: k, daten: { artikel: neu } }));
@@ -420,6 +442,8 @@ export function benenneUm(stand, id, eingabe) {
   return { ops, id: neu };
 }
 
+/** Erinnerung oder Einkauf. */
+export const setzeMerk = (stand, id, merk) => [merkeArtikel(stand, id, { merk })];
 export const setzeKategorie = (stand, id, kategorie) => [merkeArtikel(stand, id, { kategorie })];
 export const vonDerListe = (stand, id) => loesche(eintraegeVon(stand, id));
 export const loescheArtikel = (stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }];
@@ -449,12 +473,12 @@ export function appLaden(stand, ich, jetzt, wahl) {
   return gilt ? wahl.laden : standort(stand, ich, jetzt);
 }
 
-/** Wie bei Bring! mit der Notiz vom letzten Mal, damit „Linsen, rote“ beim nächsten Mal wieder rote sind. */
+/** Nur die Artikel, ohne die Angaben vom letzten Mal: Die passen beim nächsten Einkauf meist nicht mehr. */
 export function zuletzt(stand, anzahl = 24) {
   const aufListe = new Set(Object.values(stand.liste).map((e) => e.artikel));
   const letzte = new Map();
   for (const k of neueste(stand)) if (!letzte.has(k.artikel) && stand.artikel[k.artikel] && !aufListe.has(k.artikel)) letzte.set(k.artikel, k);
-  return [...letzte].slice(0, anzahl).map(([id, k]) => ({ id, ...artikelVon(stand, id), notiz: k.notiz || '' }));
+  return [...letzte].slice(0, anzahl).map(([id]) => ({ id, ...artikelVon(stand, id) }));
 }
 
 /** `laden`: nur, was dort geplant wäre. Dann zählt alles schon Gekaufte, auch wenn es noch nicht wieder fällig ist. */
