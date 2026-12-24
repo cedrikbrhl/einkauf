@@ -7,6 +7,7 @@ import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
+import { logo } from './logo.js';
 import { ERSTER, codeText, liesCode, mitgliederVon, namenVon, anleitung, fehlerText, EINLADEWEG } from './haushalt.js';
 import { aufnahme, gleite, kurve } from './gleiten.js';
 import { kannTreiben, treibe } from './antrieb.js';
@@ -111,15 +112,6 @@ function zeichen(name) {
   for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
   const p = document.createElementNS(svg.namespaceURI, 'path');
   p.setAttribute('d', PFADE[name]); svg.append(p);
-  return svg;
-}
-/** Das Logo, gezeichnet wie in tools/make_icon.py. Die vierte Kachel wechselt mit Hell und Dunkel, sonst verschwände sie im Dunkeln. */
-function logo() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [k, v] of Object.entries({ class: 'logo', viewBox: '0 0 758 758', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
-  const teil = (art, eig) => { const e = document.createElementNS(svg.namespaceURI, art); for (const [k, v] of Object.entries(eig)) e.setAttribute(k, v); svg.append(e); };
-  for (const [x, y] of [[0, 0], [396, 0], [0, 396], [396, 396]]) teil('rect', { x, y, width: 362, height: 362, rx: 104 });
-  teil('path', { d: 'M488 582l66 64 110-132' });
   return svg;
 }
 /** Inhalt austauschen und den Fokus (Tastatur, VoiceOver) auf demselben Knopf lassen. */
