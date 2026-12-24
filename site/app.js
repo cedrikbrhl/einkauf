@@ -734,7 +734,15 @@ function zeigeEingabe(fuer = null) {
     } }, text), rollt = gleich.dataset.id === id ? gleich.scrollLeft : 0;
     gleich.replaceChildren(
       h('button', { class: 'chip', 'data-f': 'gleich-details', 'aria-label': `Details zu ${k.name}`, onclick: () => { schliesse($('eingabe')); zeigeBlatt(id); } }, 'Details'),
-      ...(k.merk || eigen(k) ? [h('button', { class: 'chip', 'data-f': 'gleich-merk', 'aria-pressed': String(k.merk), onclick: () => { speicher.schreibe(L.setzeMerk(sicht(), id, !k.merk)); dazu.textContent = `${k.name}: ${k.merk ? 'als Einkauf' : 'als Erinnerung'}`; mitDetails(id); feld.focus(); } }, 'Erinnerung')] : []),
+      // Kein Schalter: Der Knopf sagt, was er tut. Was gerade gilt, steht schon in der Zeile darüber.
+      ...(k.merk || eigen(k) ? [h('button', { class: 'chip', 'data-f': 'gleich-merk', onclick: () => {
+        speicher.schreibe(L.setzeMerk(sicht(), id, !k.merk));
+        const { laden: dort } = L.kacheln(sicht(), Date.now()).find((x) => x.id === id);
+        dazu.textContent = `${k.name}: ${!k.merk ? 'als Erinnerung' : zuhause() ? `jetzt ${beiLaden(dort)}` : 'als Einkauf'}`;
+        symbol.replaceChildren(bild(L.artikelVon(sicht(), id)));
+        if (zuhause()) eben.dataset.laden = dort;
+        mitDetails(id); feld.focus();
+      } }, k.merk ? 'Doch ein Einkauf' : 'Als Erinnerung')] : []),
       ...k.merk ? [] : [...[1, 2, 3].map((n) => chip(String(n), L.mengeVon(k.notiz) === n, L.mitMenge(k.notiz, n))),
       ...detailsVon(k.name, k.kategorie).map((d) => chip(d, L.hatDetail(k.notiz, d), L.mitDetail(k.notiz, d)))]);
     gleich.dataset.id = id; gleich.hidden = false; gleich.scrollLeft = rollt;
@@ -1102,7 +1110,7 @@ const TIPPS = [
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
   ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
-  ['🔔', 'Nicht vergessen', 'Trag ein, was ihr nur erledigen müsst: „Pfand wegbringen“ oder „Altbatterien abgeben“. Es steht ganz oben als Zeile, bis ihr es abhakt. Erkennt die App es nicht, tippe nach dem Eintragen auf „Erinnerung“.'],
+  ['🔔', 'Nicht vergessen', 'Trag ein, was ihr nur erledigen müsst: „Pfand wegbringen“ oder „Altbatterien abgeben“. Es steht ganz oben als Zeile, bis ihr es abhakt. Erkennt die App es nicht, tippe nach dem Eintragen auf „Als Erinnerung“.'],
   ['🏷️', 'Angebot ab einem Tag', 'Tippe in den Details auf „Angebot“ und wähle, ab wann. Bis dahin wartet der Artikel klein unter seinem Laden, dann rückt er nach vorn.'],
   ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du am farbigen Kreis. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
