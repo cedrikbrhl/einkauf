@@ -56,7 +56,7 @@ function beginne() {
   clearTimeout(zug.uhr);
   const { li } = zug, r = li.getBoundingClientRect(), ul = li.parentElement;
   const bild = li.cloneNode(true);
-  bild.removeAttribute('data-kachel'); bild.className = `${li.classList[0]} fliegt`; bild.inert = true;
+  bild.removeAttribute('data-kachel'); bild.className = `${li.classList[0]}${li.classList.contains('bunt') ? ' bunt' : ''} fliegt`; bild.inert = true;
   bild.dataset.laden = li.closest('[data-laden]').dataset.laden;
   zug.farbe = bild.dataset.laden;
   if (bild.dataset.laden === 'liste') bild.style.setProperty('--ton', getComputedStyle(li).getPropertyValue('--ton'));
@@ -68,6 +68,8 @@ function beginne() {
   li.before(luecke); li.classList.remove('gehoben'); li.classList.add('versteckt');
   innen.style.transition = 'none'; innen.style.transform = gross;
   (zug.blatt || document.body).append(bild);
+  // Das Blatt hat `will-change: transform`: Darin säße das Bild um den Abstand des Blatts zu tief. Als Popover gilt für es wieder der Bildschirm.
+  if (zug.blatt && bild.showPopover) { bild.popover = 'manual'; bild.showPopover(); }
   void innen.offsetWidth; innen.style.transition = innen.style.transform = '';
   if (!ruhig()) innen.animate([{ translate: `${-dx}px ${-dy}px` }, { translate: '0px 0px' }], { duration: 260, easing: kurve() });
   document.documentElement.classList.add('zieht');
@@ -105,7 +107,7 @@ function erfuelle() {
   setzeLuecke(w.ul, w.ziel);
 }
 /** Über einem anderen Laden nimmt die Kachel gleich dessen Farbe an. */
-function faerbe(laden) { if (zug.bild.dataset.laden !== laden) zug.bild.dataset.laden = laden; }
+function faerbe(laden) { if (zug.bild.dataset.laden === laden) return; zug.bild.dataset.laden = laden; zug.bild.classList.toggle('woanders', laden !== zug.farbe); }
 
 function bewege() {
   const { punkt: p, bild, griff, blatt, farbe } = zug;

@@ -83,6 +83,7 @@ const PFADE = {
   karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
   haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
+  dringend: 'M12 5.200v8.400M12 18.300v.1', angebot: 'M17.500 6.500l-11 11M9.900 8a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0M17.900 16a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0',
 };
 function zeichen(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -426,12 +427,14 @@ function haltbar(lange, tippen) {
   };
 }
 
-const zusatz = (k) => [k.notiz, k.angebot && 'Angebot', k.wennspasst && 'Wenn’s passt'].filter(Boolean).join(', ');
+/** Kennzeichen in der Ecke statt Text, damit der Name immer an derselben Stelle steht. „Wenn’s passt“ hat keins: Dort ist die ganze Kachel blass. */
+const fahne = (art) => h('span', { class: `fahne ${art}`, 'aria-hidden': 'true' }, art !== 'wennspasst' && zeichen(art));
 
+/** `mitLaden`: in der Reihe ohne Läden. Nur dort trägt das Bild einen Kreis in der Farbe seines Ladens, sonst sagt es die Überschrift. */
 function kachel(k, mitLaden) {
-  const li = h('li', { class: 'kachel', 'data-kachel': k.id, 'data-neu': neu.has(k.id) }), mehr = zusatz(k), text = [k.dringend && 'Dringend', mehr].filter(Boolean).join(', ');
+  const li = h('li', { class: `kachel${mitLaden ? ' bunt' : ''}${k.wennspasst && !k.dringend ? ' blass' : ''}`, 'data-kachel': k.id, 'data-neu': neu.has(k.id) }), text = [k.notiz, k.dringend && 'Dringend', k.angebot && 'Angebot', k.wennspasst && 'Wenn’s passt'].filter(Boolean).join(', ');
   li.append(h('button', { class: 'haupt', 'data-f': `kachel-${k.id}`, 'aria-label': `${k.name}${text ? `, ${text}` : ''}${mitLaden ? `, ${ladenName(k.laden)}` : ''}${neu.has(k.id) || neuSeit.has(k.id) ? `, neu von ${k.von === 'laura' ? 'Laura' : 'Cedrik'}` : ''}: ${zuhause() ? 'gekauft' : 'erledigt'}`, ...tippbar(k.id, () => hakeAb(k, li), () => zeigeBlatt(k.id), (ziel) => verschiebe(k, ziel)) },
-    imPlatz(k), nameVon(k.name), text && h('span', { class: 'notiz' }, k.dringend && h('b', {}, 'Dringend'), k.dringend && mehr && ', ', mehr)));
+    imPlatz(k), nameVon(k.name), k.notiz && h('span', { class: 'notiz' }, k.notiz), k.dringend && fahne('dringend'), k.angebot && fahne('angebot')));
   if (neuSeit.has(k.id)) zeigeNeu(li);
   return li;
 }
@@ -827,7 +830,7 @@ function zeichneBlatt() {
   // Hier nicht neu zeichnen: Der Tipp, der das Feld verlässt, soll seinen Knopf noch treffen.
   notiz.addEventListener('change', sichere);
   notiz.addEventListener('keydown', (e) => { if (e.key === 'Enter') { sichere(); schliesseBlatt(); } });
-  const merkmal = (feld, text) => h('button', { class: 'chip', 'data-f': feld, 'aria-pressed': String(k[feld]), onclick: () => schreibe((s) => L.bearbeite(s, id, { [feld]: !k[feld] })) }, text);
+  const merkmal = (feld, text) => h('button', { class: 'chip', 'data-f': feld, 'aria-pressed': String(k[feld]), onclick: () => schreibe((s) => L.bearbeite(s, id, { [feld]: !k[feld] })) }, fahne(feld), text);
   ersetze($('blatt'),
     h('div', { class: 'blattkopf' }, bild(k), h('h2', { tabindex: -1, autofocus: true }, k.name),
       h('button', { class: 'rund', 'data-f': 'benennen', 'aria-label': 'Artikel bearbeiten: Name, Symbol, Kategorie', onclick: () => { sichere(); wandle(zeigeBenennen); } }, zeichen('stift')), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
@@ -1044,11 +1047,11 @@ function zeigeEinstellungen() {
 
 const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
-  ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ rückt nach vorn, „Wenn’s passt“ ans Ende.'],
+  ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ (oranges Ausrufezeichen) rückt nach vorn, „Wenn’s passt“ (blasse Kachel) ans Ende. Das grüne Prozent heißt Angebot.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
   ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
-  ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du an der Farbe. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
+  ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du am farbigen Kreis. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['↔️', 'Wischen und sortieren', 'Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern. Sie gilt für euch beide.'],
