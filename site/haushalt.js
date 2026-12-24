@@ -44,6 +44,7 @@ export const FEHLER = {
   'auth/operation-not-allowed': 'Neue Konten sind gerade nicht freigeschaltet.', 'auth/admin-restricted-operation': 'Neue Konten sind gerade nicht freigeschaltet.',
   unavailable: 'Keine Verbindung. Dafür brauchst du kurz Netz.', 'deadline-exceeded': 'Keine Verbindung. Dafür brauchst du kurz Netz.',
   'code-unbekannt': 'Diesen Code gibt es nicht. Vielleicht wurde er schon benutzt.', 'code-abgelaufen': 'Dieser Code ist abgelaufen. Lass dir einen neuen schicken.', 'code-verbraucht': 'Dieser Code wurde schon benutzt. Lass dir einen neuen schicken.',
+  'inzwischen-allein': 'Inzwischen bist du allein im Haushalt. Beim Löschen sind alle Listen weg.', 'inzwischen-zusammen': 'Inzwischen ist noch jemand im Haushalt. Die Listen bleiben dort.',
   'permission-denied': 'Das hat die Datenbank abgelehnt. Versuche es noch einmal.',
 };
 export const fehlerText = (e) => FEHLER[e?.code] || `Das hat nicht geklappt (${e?.code || 'unbekannt'}).`;

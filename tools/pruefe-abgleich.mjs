@@ -94,9 +94,9 @@ try {
   await a.anmelden('cedrik', 'falsch-falsch');
   pruefe('falsches Passwort: verständlicher Hinweis', await a.bis(`/stimmt nicht/.test(document.querySelector('.fehler')?.textContent)`) !== null);
   await Promise.all([a.anmelden('cedrik'), b.anmelden('laura'), f.anmelden('fremd')]);
-  for (const [g, n] of [[a, 'Cedrik'], [b, 'Laura'], [f, 'Cedrik']]) { await g.bis(g.knopf(n)); await g.tippe(g.knopf(n)); }
+  for (const [g, n] of [[a, 'Cedrik'], [b, 'Laura']]) { await g.bis(`document.querySelector('[name=vorname]')`); await g.tippe(`document.querySelector('[name=vorname]')`); await g.schreibe(n); await g.tippe(`document.querySelector('.anmeldung button')`); }
   pruefe('angemeldet, leere Liste ohne Beispieldaten', (await Promise.all([a, b].map((g) => g.bis(`document.querySelector('[data-f=brauche]') && !document.querySelector('.gruppe') && !/wird geladen/.test(document.body.textContent)`)))).every((x) => x !== null));
-  pruefe('fremder Zugang: Hinweis statt Liste', await f.bis(`/nicht freigeschaltet/.test(document.querySelector('.lage')?.textContent) && /Kein Zugriff/.test(document.querySelector('main').innerText)`) !== null);
+  pruefe('fremder Zugang: Seite für den Code statt Liste', await f.bis(`!!document.querySelector('[data-anmeldung=haushalt]')`) !== null);
 
   await a.eintragen('Hafermilch');
   const t1 = await b.bis(b.kachel('hafermilch')); pruefe('Eintrag erscheint beim anderen', t1 !== null, `${t1} ms`);

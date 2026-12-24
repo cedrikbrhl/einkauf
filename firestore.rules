@@ -13,6 +13,8 @@ service cloud.firestore {
     function ort(sammlung, id) { return /databases/$(database)/documents/$(sammlung)/$(id); }
     function istCode(c) { return c is string && c.matches('^[A-Z0-9]{8}$'); }
     function istMensch(m) { return m.keys().hasOnly(['name', 'seit']) && m.name is string && m.name.size() > 0 && m.name.size() <= 30 && m.seit is number; }
+    /** `seit` entscheidet über die Nachfolge. Darum gilt beim Eintreten die Zeit des Servers, mit einem Tag Spielraum für falsche Uhren. */
+    function ebenErst(m) { return istMensch(m) && m.seit > request.time.toMillis() - 86400000; }
 
     match /{sammlung}/{id} {
       allow read, write: if wir() && sammlung in daten();
@@ -21,7 +23,8 @@ service cloud.firestore {
     /** Welcher Haushalt gehört zu mir? Nur ein Wegweiser, er gibt keine Rechte. */
     match /nutzer/{uid} {
       allow get, delete: if angemeldet() && ich() == uid;
-      allow create, update: if angemeldet() && ich() == uid && request.resource.data.keys().hasOnly(['haushalt']) && request.resource.data.haushalt is string && request.resource.data.haushalt.size() <= 40;
+      allow create, update: if angemeldet() && ich() == uid && request.resource.data.keys().hasOnly(['haushalt']) && request.resource.data.haushalt is string
+        && ich() in getAfter(ort('haushalte', request.resource.data.haushalt)).data.mitglieder; // sonst könnte jedes leere Konto endlos schreiben
     }
 
     match /haushalte/{h} {
@@ -41,7 +44,7 @@ service cloud.firestore {
 
       // Beitreten: nur sich selbst, nur mit gültiger Einladung in genau diesen Haushalt. Sie ist danach verbraucht.
       allow update: if angemeldet() && !(ich() in vorher().mitglieder) && felder(['mitglieder', 'code'])
-        && wechsel().affectedKeys().hasOnly([ich()]) && ich() in nachher().mitglieder && istMensch(nachher().mitglieder[ich()])
+        && wechsel().affectedKeys().hasOnly([ich()]) && ich() in nachher().mitglieder && ebenErst(nachher().mitglieder[ich()]) && !vorher().get('zu', false)
         && nachher().mitglieder.size() <= 12 && istCode(nachher().code)
         && get(ort('einladungen', nachher().code)).data.haushalt == h
         && get(ort('einladungen', nachher().code)).data.bis > request.time
@@ -54,10 +57,12 @@ service cloud.firestore {
         && (nachher().gruender == vorher().gruender || vorher().gruender == ich())
         && wechsel().addedKeys().size() == 0 && wechsel().changedKeys().hasOnly([ich()])
         && (wechsel().removedKeys().hasOnly([ich()]) || vorher().gruender == ich())
-        && (!(ich() in nachher().mitglieder) || istMensch(nachher().mitglieder[ich()]));
+        && (!(ich() in nachher().mitglieder) || (istMensch(nachher().mitglieder[ich()]) && nachher().mitglieder[ich()].seit == vorher().mitglieder[ich()].seit));
 
-      // Auflösen kann nur, wer als Letztes übrig ist.
-      allow delete: if angemeldet() && ich() in vorher().mitglieder && vorher().mitglieder.size() == 1;
+      // Auflösen kann nur, wer als Letztes übrig ist: erst zuschließen (niemand tritt mehr bei), dann leeren, dann bleibt nur ein Grabstein.
+      // Gelöscht wird das Dokument nie. Sonst könnte jemand unter derselben Kennung neu gründen und fände Reste.
+      allow update: if angemeldet() && ich() in vorher().mitglieder && vorher().mitglieder.size() == 1
+        && ((felder(['zu']) && nachher().zu is bool) || (vorher().get('zu', false) && nachher().keys().hasOnly(['ende']) && nachher().ende is number));
 
       match /{sammlung}/{id} {
         allow read, write: if angemeldet() && sammlung in daten() && ich() in get(ort('haushalte', h)).data.mitglieder;

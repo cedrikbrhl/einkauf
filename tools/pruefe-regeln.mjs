@@ -34,7 +34,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const wer of ['cedrik', 'fremd', 'niemand']) { await pruefe(wer, 'anderes', false); await pruefe(wer, 'liste/x/unter', false); }
 
   // ---------- Weitere Haushalte: Mia gründet, Ben kommt dazu, „fremd“ versucht alles andere ----------
-  const wert = (v) => (v instanceof Date ? { timestampValue: v.toISOString() } : typeof v === 'number' ? { integerValue: String(v) } : typeof v === 'string' ? { stringValue: v } : { mapValue: { fields: felder(v) } });
+  const wert = (v) => (v instanceof Date ? { timestampValue: v.toISOString() } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : typeof v === 'string' ? { stringValue: v } : { mapValue: { fields: felder(v) } });
   const felder = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, wert(v)]));
   const name = (pfad) => `projects/${P}/databases/(default)/documents/${pfad}`;
   const lege = (pfad, daten, maske) => ({ update: { name: name(pfad), fields: felder(daten) }, ...(maske && { updateMask: { fieldPaths: maske } }) }), weg = (pfad) => ({ delete: name(pfad) });
@@ -42,10 +42,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let gut = 0;
   const soll = async (text, status, erlaubt) => { const s = await status, ok = erlaubt ? s === 200 : s === 403; if (ok) gut++; else { fehler++; console.log('FEHLER', text, s); } };
   const ja = (text, s) => soll(text, s, true), nein = (text, s) => soll(text, s, false);
-  const mensch = (n) => ({ name: n, seit: 1 }), morgen = new Date(Date.now() + 864e5), gestern = new Date(Date.now() - 864e5);
+  const mensch = (n, seit = Date.now()) => ({ name: n, seit }), morgen = new Date(Date.now() + 864e5), gestern = new Date(Date.now() - 864e5);
   const gruende = (wer, h, code, daten = {}) => tue(wer, lege(`haushalte/${h}`, { gruender: wer, mitglieder: { [wer]: mensch(wer) }, seit: 1, code, ...daten }), lege(`gruendung/${code}`, { haushalt: h }, ['haushalt']));
   const trittBei = (wer, h, code, ...mehr) => tue(wer, lege(`haushalte/${h}`, { mitglieder: { [wer]: mensch(wer) }, code }, [`mitglieder.${wer}`, 'code']), weg(`einladungen/${code}`), ...mehr);
-  const A = 'AAAAAAA1', B = 'BBBBBBB2', C = 'CCCCCCC3', D = 'DDDDDDD4', E = 'EEEEEEE5', F = 'FFFFFFF6';
+  const A = 'AAAAAAA1', B = 'BBBBBBB2', C = 'CCCCCCC3', D = 'DDDDDDD4', E = 'EEEEEEE5', F = 'FFFFFFF6', G = 'GGGGGGG7', H = 'HHHHHHH8';
 
   await nein('Laura gibt keinen Gründungscode aus', tue('laura', lege(`gruendung/${A}`, { seit: 1 })));
   await nein('Fremde auch nicht', tue('fremd', lege(`gruendung/${A}`, { seit: 1 })));
@@ -82,11 +82,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await nein('Beitritt und dabei Mia hinauswerfen', tue('ben', lege('haushalte/h1', { mitglieder: { ben: mensch('ben') }, code: C }, ['mitglieder', 'code']), weg(`einladungen/${C}`)));
   await nein('Beitritt und dabei Gründer werden', tue('ben', lege('haushalte/h1', { mitglieder: { ben: mensch('ben') }, code: C, gruender: 'ben' }, ['mitglieder.ben', 'code', 'gruender']), weg(`einladungen/${C}`)));
   await nein('Beitritt für jemand anderen', tue('ben', lege('haushalte/h1', { mitglieder: { fremd: mensch('f') }, code: C }, ['mitglieder.fremd', 'code']), weg(`einladungen/${C}`)));
+  await nein('Sich beim Beitritt vordrängeln', tue('ben', lege('haushalte/h1', { mitglieder: { ben: mensch('ben', -9) }, code: C }, ['mitglieder.ben', 'code']), weg(`einladungen/${C}`)));
   await ja('Ben tritt bei', trittBei('ben', 'h1', C)); await nein('Derselbe Code noch einmal', trittBei('fremd', 'h1', C));
   await ja('Ben liest die Liste', lies('ben', 'haushalte/h1/liste')); await ja('Ben schreibt', tue('ben', lege('haushalte/h1/liste/z', { name: 'z' })));
 
-  await ja('Ben ändert seinen Namen', tue('ben', lege('haushalte/h1', { mitglieder: { ben: mensch('Benni') } }, ['mitglieder.ben'])));
-  await nein('Ben ändert Mias Namen', tue('ben', lege('haushalte/h1', { mitglieder: { mia: mensch('X') } }, ['mitglieder.mia']))); await nein('Leerer Name', tue('ben', lege('haushalte/h1', { mitglieder: { ben: mensch('') } }, ['mitglieder.ben'])));
+  await ja('Ben ändert seinen Namen', tue('ben', lege('haushalte/h1', { mitglieder: { ben: { name: 'Benni' } } }, ['mitglieder.ben.name']))); await nein('Ben drängelt sich in der Nachfolge vor', tue('ben', lege('haushalte/h1', { mitglieder: { ben: mensch('Benni', -9) } }, ['mitglieder.ben']))); await nein('Ben schließt zu, obwohl Mia da ist', tue('ben', lege('haushalte/h1', { zu: true }, ['zu'])));
+  await nein('Ben ändert Mias Namen', tue('ben', lege('haushalte/h1', { mitglieder: { mia: mensch('X') } }, ['mitglieder.mia']))); await nein('Leerer Name', tue('ben', lege('haushalte/h1', { mitglieder: { ben: { name: '' } } }, ['mitglieder.ben.name'])));
   await nein('Ben wirft Mia hinaus', tue('ben', lege('haushalte/h1', {}, ['mitglieder.mia']))); await nein('Ben macht sich zum Gründer', tue('ben', lege('haushalte/h1', { gruender: 'ben' }, ['gruender'])));
   await nein('Ben holt jemanden ohne Einladung', tue('ben', lege('haushalte/h1', { mitglieder: { fremd: mensch('f') } }, ['mitglieder.fremd']))); await nein('Ben löst den Haushalt auf', tue('ben', weg('haushalte/h1')));
   await nein('Mia geht, ohne zu übergeben', tue('mia', lege('haushalte/h1', {}, ['mitglieder.mia']))); await ja('Mia geht und übergibt an Ben', tue('mia', lege('haushalte/h1', { gruender: 'ben' }, ['mitglieder.mia', 'gruender'])));
@@ -95,11 +96,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await nein('Einladung auf fremden Namen', tue('mia', lege(`einladungen/${F}`, { haushalt: 'h1', von: 'ben', bis: morgen }))); await ja('Mia lädt vor dem Rauswurf ein', tue('mia', lege(`einladungen/${F}`, { haushalt: 'h1', von: 'mia', bis: morgen })));
   await ja('Ben entfernt Mia', tue('ben', lege('haushalte/h1', {}, ['mitglieder.mia'])));
   await nein('Mia kommt mit ihrem alten Code nicht zurück', trittBei('mia', 'h1', F)); await nein('Und auch sonst niemand', trittBei('fremd', 'h1', F));
-  await ja('Ben räumt aus und löst auf', (async () => { for (const x of ['liste/z', 'liste/x']) await tue('ben', weg(`haushalte/h1/${x}`)); return tue('ben', weg('haushalte/h1')); })());
+  await nein('Auflösen, ohne vorher zuzuschließen', tue('ben', lege('haushalte/h1', { ende: 1 }))); await nein('Dokument ganz löschen', tue('ben', weg('haushalte/h1')));
+  await ja('Ben lädt noch jemanden ein', tue('ben', lege(`einladungen/${G}`, { haushalt: 'h1', von: 'ben', bis: morgen }))); await ja('Ben schließt zu', tue('ben', lege('haushalte/h1', { zu: true }, ['zu']))); await nein('Beitritt beim Auflösen', trittBei('fremd', 'h1', G));
+  await ja('Ben räumt aus, bis auf einen Rest', tue('ben', weg('haushalte/h1/liste/z'))); await ja('Ben löst auf', tue('ben', lege('haushalte/h1', { ende: 1 })));
+  await ja('Cedrik gibt noch einen Code aus', tue('cedrik', lege(`gruendung/${H}`, { seit: 1 }))); await nein('Unter derselben Kennung neu gründen', gruende('mia', 'h1', H)); await nein('Rest lesen', lies('mia', 'haushalte/h1/liste')); await nein('Grabstein ändern', tue('ben', lege('haushalte/h1', { ende: 2 })));
   await nein('Danach ist alles zu', lies('ben', 'haushalte/h1/kaeufe'));
 
-  await ja('Eigener Wegweiser', tue('mia', lege('nutzer/mia', { haushalt: 'h1' }))); await ja('lesen', lies('mia', 'nutzer/mia')); await nein('fremder Wegweiser', lies('ben', 'nutzer/mia')); await nein('fremden ändern', tue('ben', lege('nutzer/mia', { haushalt: 'h2' }))); await nein('Ballast im Wegweiser', tue('mia', lege('nutzer/mia', { haushalt: 'h1', x: 'y' })));
-  await nein('Wegweiser hilft nicht in fremde Haushalte', (async () => { await tue('mia', lege('nutzer/mia', { haushalt: 'h2' })); return lies('mia', 'haushalte/h2/liste'); })()); await ja('Wegweiser löschen', tue('mia', weg('nutzer/mia')));
+  await ja('Eigener Wegweiser', tue('fremd', lege('nutzer/fremd', { haushalt: 'h2' }))); await ja('lesen', lies('fremd', 'nutzer/fremd')); await nein('fremder Wegweiser', lies('ben', 'nutzer/fremd')); await nein('fremden ändern', tue('ben', lege('nutzer/fremd', { haushalt: 'h2' }))); await nein('Ballast im Wegweiser', tue('fremd', lege('nutzer/fremd', { haushalt: 'h2', x: 'y' }))); await ja('Wegweiser löschen', tue('fremd', weg('nutzer/fremd')));
+  await nein('Wegweiser in einen fremden Haushalt', tue('mia', lege('nutzer/mia', { haushalt: 'h2' }))); await nein('Wegweiser ins Leere', tue('mia', lege('nutzer/mia', { haushalt: 'gibtsnicht' })));
   console.log(`${gut} Zugriffe auf Haushalte wie gewünscht`);
   console.log(fehler ? `${fehler} Fehler` : 'Regeln in Ordnung');
   process.exitCode = fehler ? 1 : 0;

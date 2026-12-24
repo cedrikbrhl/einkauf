@@ -116,15 +116,21 @@ export function starteFirebase(config, emulator) {
     },
     benenne: (h, name) => tue((t) => { t.update(doc(db, 'haushalte', h), { [`mitglieder.${uid()}.name`]: name }); }).then(() => updateProfile(auth.currentUser, { displayName: name })),
     entferne: (h, wen) => tue((t) => { t.update(doc(db, 'haushalte', h), { [`mitglieder.${wen}`]: deleteField() }); }),
-    /** Gehen. Wer als Letztes geht, nimmt alle Daten mit. */
-    async verlasse(h) {
+    giltEinladung: async (code) => !!await lies('einladungen', code),
+    ziehZurueck: (code) => tue((t) => { t.delete(doc(db, 'einladungen', code)); }),
+    /** Gehen. Wer als Letztes geht, nimmt alle Daten mit. `allein`: So stand es in der Nachfrage. Sieht es der Server anders, wird neu gefragt (`daten`). */
+    async verlasse(h, allein) {
       const da = await lies('haushalte', h), ich = uid(), erbe = nachfolge(da, ich), hier = doc(db, 'haushalte', h);
+      if (allein !== !erbe) throw { code: erbe ? 'inzwischen-zusammen' : 'inzwischen-allein', daten: da };
       if (erbe) return tue((t) => { t.update(hier, { [`mitglieder.${ich}`]: deleteField(), ...(da.gruender === ich && { gruender: erbe }) }); t.delete(doc(db, 'nutzer', ich)); });
-      for (const s of SAMMLUNGEN) {
-        const { docs } = await mitFrist(getDocsFromServer(collection(db, wurzel(h) + s)));
-        for (let i = 0; i < docs.length; i += STAPEL) await tue((t) => { for (const d of docs.slice(i, i + STAPEL)) t.delete(d.ref); });
-      }
-      return tue((t) => { t.delete(hier); t.delete(doc(db, 'nutzer', ich)); });
+      await tue((t) => { t.update(hier, { zu: true }); });
+      try {
+        for (const s of SAMMLUNGEN) {
+          const { docs } = await mitFrist(getDocsFromServer(collection(db, wurzel(h) + s)));
+          for (let i = 0; i < docs.length; i += STAPEL) await tue((t) => { for (const d of docs.slice(i, i + STAPEL)) t.delete(d.ref); });
+        }
+        await tue((t) => { t.set(hier, { ende: Date.now() }); t.delete(doc(db, 'nutzer', ich)); });
+      } catch (e) { tue((t) => { t.update(hier, { zu: false }); }).catch(() => {}); throw e; }
     },
     pruefePasswort: (passwort) => reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, passwort)),
     async loescheKonto() { await tue((t) => { t.delete(doc(db, 'nutzer', uid())); }); await deleteUser(auth.currentUser); },

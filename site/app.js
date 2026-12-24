@@ -39,15 +39,15 @@ const speicher = zugang ? abgleichSpeicher({ ablage }) : lokalerSpeicher({ ablag
 const personen = () => (!zugang ? (probe ? 1 : 2) : haushalt === ERSTER ? 2 : Math.max(1, mitglieder().length));
 const jeNach = (ihr, du) => (personen() > 1 ? ihr : du), euchAlle = () => (personen() === 2 ? 'euch beide' : 'euch alle');
 let ich = merke.lies('ich') || (zugang ? null : 'cedrik');
-/** Der Haushalt dieses Geräts: ERSTER oder eine Kennung. Geräte von vor den Konten kennen ihn nicht, sie gehören alle zum ersten. */
-let haushalt = merke.lies('haushalt') || (merke.lies('angemeldet') && ich ? ERSTER : null), haushaltDaten = null;
+/** Der Haushalt dieses Geräts: ERSTER oder eine Kennung. Geräte von vor den Konten kennen den Merker gar nicht (null, nicht leer), sie gehören alle zum ersten. */
+let haushalt = merke.lies('haushalt') || (zugang && merke.lies('haushalt') === null && ich ? ERSTER : null), haushaltDaten = null;
 try { haushaltDaten = JSON.parse(merke.lies('mitglieder')); } catch { /* unlesbar: kommt gleich vom Server */ }
 const mitglieder = () => mitgliederVon(haushaltDaten);
 /** 'ja', 'nein', 'offen' (Firebase hat noch nicht geantwortet), 'haushalt' (angemeldet, aber noch ohne) oder 'stoerung' (kein Netz beim ersten Mal). Wer schon angemeldet war, sieht die Liste sofort. */
 let anmeldung = !zugang || (merke.lies('angemeldet') && haushalt) ? 'ja' : 'offen', firebase = null, ohneNetz = false, neuerName = '', frischAngemeldet = false;
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 /** Was wird benutzt, was korrigiert, was hakt? Nur für die eigene Auswertung (protokoll.js). */
-const buch = protokollbuch({ ablage, wer: () => ich, neueId, vorgabe: () => haushalt === ERSTER, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
+const buch = protokollbuch({ ablage, wer: () => ich, neueId, vorgabe: () => !zugang || haushalt === ERSTER, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
 document.addEventListener('click', (e) => { const n = knopfName(e.target.closest?.('[data-f]')?.dataset.f); if (n) buch.notiere(n); });
 for (const art of ['error', 'unhandledrejection']) addEventListener(art, (e) => {
   const f = e.reason ?? e.error; if (!f && !e.message) return;
@@ -280,7 +280,7 @@ function zeichneEingang(art = 'anmelden', bisher = '') {
     los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { symbol: '📬', titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
   zeichneSeite('nein', { symbol: '🛒', titel: 'Einkauf', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
-    los: async () => { frischAngemeldet = true; try { await firebase.anmelden(mail.value.trim(), wort.value); } catch (e) { frischAngemeldet = false; throw e; } },
+    los: () => firebase.anmelden(mail.value.trim(), wort.value),
     neben: [zu('neu', 'Konto anlegen'), zu('vergessen', 'Passwort vergessen?')] });
 }
 /** Angemeldet, aber noch ohne Haushalt: Ein Code führt in einen bestehenden oder gründet einen neuen. */
@@ -291,7 +291,8 @@ function zeichneBeitritt() {
     los: async () => {
       const c = liesCode(code.value), n = bekannt || name.value.trim();
       if (!n) throw 'Gib deinen Vornamen ein.'; if (!c) throw 'Ein Code hat acht Zeichen, zum Beispiel ABCD-2345.';
-      const da = await firebase.loeseEin(c, n); if (!firebase.name()) firebase.setzeName(n).catch(() => {});
+      // Vielleicht klappte es doch: Die Antwort kam zu spät, oder dasselbe Konto ist auf einem anderen Gerät schon eingetreten.
+      const da = await firebase.loeseEin(c, n).catch(async (e) => await firebase.findeHaushalt().catch(() => null) || Promise.reject(e)); if (!firebase.name()) firebase.setzeName(n).catch(() => {});
       raus = null; merke.setze('raus', ''); betrete(da);
     },
     neben: [['Abmelden', (e) => { e.currentTarget.disabled = true; verlasseGeraet(true); }], ['Konto löschen', () => zeigeKontoLoeschen()]] });
@@ -1242,29 +1243,34 @@ function zeigeHaushalt(zurueck) {
   let einladung = null;
   try { einladung = JSON.parse(merke.lies('einladung')); } catch { /* unlesbar: neue */ }
   if (!(einladung?.bis > Date.now())) einladung = null;
-  const chef = () => mitglieder().find((m) => m.uid === ich)?.gruender, wen = h('ul', { class: 'mitglieder' }), laden = h('div', {}), unten = h('div', { class: 'unten' });
-  const maleLaden = () => laden.replaceChildren(...(einladung ? [codeKarte(einladung.code, 'einladung', `Gilt bis ${tagText(einladung.bis)} und nur einmal.`)]
+  const chef = () => mitglieder().find((m) => m.uid === ich)?.gruender, wen = h('ul', { class: 'mitglieder' }), laden = h('div', {}), hinweis = h('p', { class: 'fehler', role: 'alert' }), unten = h('div', { class: 'unten' });
+  const maleLaden = () => laden.replaceChildren(...(einladung ? [codeKarte(einladung.code, 'einladung', `Gilt bis ${tagText(einladung.bis)} und nur einmal.`), h('span', { class: 'tat mitte' }, tatknopf({ text: 'Code zurückziehen', f: 'zurueckziehen', tue: async () => { await firebase.ziehZurueck(einladung.code); vergissCode(); } }))]
     : tatknopf({ text: 'Jemanden einladen', klasse: 'chip voll', f: 'einladen', waehrend: 'Code wird erstellt …', tue: async () => { einladung = await firebase.ladeEin(haushalt); merke.setze('einladung', JSON.stringify(einladung)); maleLaden(); } })));
-  let anzahl = 0;
+  const vergissCode = () => { einladung = null; merke.setze('einladung', ''); maleLaden(); };
+  /** Eingelöst ist er, sobald ihn der Server nicht mehr kennt. */
+  const pruefeCode = () => { const c = einladung?.code; if (c) firebase.giltEinladung(c).then((ja) => { if (!ja && einladung?.code === c) vergissCode(); }, () => {}); };
   const male = () => {
     const alle = mitglieder(), allein = alle.length < 2;
-    if (anzahl && alle.length > anzahl && einladung) { einladung = null; merke.setze('einladung', ''); maleLaden(); } // der Code ist verbraucht
-    anzahl = alle.length;
+    hinweis.textContent = ''; pruefeCode();
     wen.replaceChildren(...alle.map((m) => h('li', {}, h('span', { class: 'name' }, m.name, m.uid === ich && h('span', { class: 'leise' }, ' (du)')),
       chef() && m.uid !== ich && h('span', { class: 'tat' }, tatknopf({ text: 'Entfernen', frage: `${m.name} wirklich entfernen?`, f: `entferne-${m.uid}`, tue: () => firebase.entferne(haushalt, m.uid) })))));
     unten.replaceChildren(...tatknopf({ text: allein ? 'Haushalt löschen' : 'Haushalt verlassen', klasse: 'loeschen', f: 'verlassen', waehrend: allein ? 'Wird gelöscht …' : 'Einen Moment …',
-      frage: allein ? 'Wirklich löschen? Alle Listen und Einkäufe sind dann weg' : 'Wirklich verlassen? Die Listen bleiben bei den anderen', tue: async () => { await verlasseHaushalt(); await verlasseGeraet(false, true); } }));
+      frage: allein ? 'Wirklich löschen? Alle Listen und Einkäufe sind dann weg' : 'Wirklich verlassen? Die Listen bleiben bei den anderen', tue: async () => {
+        try { await verlasseHaushalt(allein); } catch (e) { if (!e?.daten) throw e; haushaltDaten = e.daten; male(); hinweis.textContent = fehlerText(e); return; }
+        await verlasseGeraet(false, true);
+      } }));
   };
   maleLaden(); male();
   unterseite('Haushalt', zurueck, h('div', { class: 'feld' }, wen), h('div', { class: 'feld' }, laden),
-    h('p', { class: 'klein' }, 'Alle im Haushalt sehen und ändern dieselben Listen.'), unten);
+    h('p', { class: 'klein' }, 'Alle im Haushalt sehen und ändern dieselben Listen.'), hinweis, unten);
   haushaltNeu = () => { if (wen.isConnected) male(); };
 }
 /** Erst den Abgleich anhalten: Sonst sähe man beim Löschen zu, wie sich die Liste leert. */
-async function verlasseHaushalt() {
+async function verlasseHaushalt(allein) {
   gehtGerade = true; speicher.trenne();
-  try { await firebase.verlasse(haushalt); } catch (e) { gehtGerade = false; speicher.verbinde(firebase.tor); throw e; }
-  haushalt = null; merke.setze('haushalt', '');
+  try { await firebase.verlasse(haushalt, allein); } catch (e) { gehtGerade = false; speicher.verbinde(firebase.tor); throw e; }
+  const konto = merke.lies('konto');
+  haushalt = null; speicher.leeren(); buch.vergiss(); merke.vergiss(); merke.setze('haushalt', ''); merke.setze('konto', konto); // bricht es danach ab, liegt hier nichts Altes mehr
 }
 function zeigeKonto(zurueck) {
   abmeldenSicher = false;
@@ -1281,11 +1287,20 @@ function zeigeKonto(zurueck) {
     h('div', { class: 'unten' }, h('button', { class: 'loeschen', 'data-f': 'abmelden', onclick: meldeAb }, 'Auf diesem Gerät abmelden'), !erster && h('button', { class: 'loeschen', 'data-f': 'konto-loeschen', onclick: () => wandle(() => zeigeKontoLoeschen(() => wandle(() => zeigeKonto(zurueck)))) }, 'Konto löschen')));
 }
 /** Aus den Einstellungen oder, ohne `zurueck`, von der Seite für den Code. */
-function zeigeKontoLoeschen(zurueck) {
-  const wort = wortFeld(false), fehler = h('p', { class: 'fehler', role: 'alert' }), knopf = h('button', { class: 'chip voll', 'data-f': 'endgueltig' }, 'Konto endgültig löschen'), allein = haushalt && mitglieder().length < 2;
+function zeigeKontoLoeschen(zurueck, hinweis = '') {
+  const wort = wortFeld(false), fehler = h('p', { class: 'fehler', role: 'alert' }, hinweis), knopf = h('button', { class: 'chip voll gefahr', 'data-f': 'endgueltig' }, 'Konto endgültig löschen'), allein = haushalt && mitglieder().length < 2;
   const los = async (e) => {
     e.preventDefault(); fehler.textContent = ''; knopf.disabled = true; knopf.textContent = 'Wird gelöscht …';
-    try { await firebase.pruefePasswort(wort.value); if (haushalt) await verlasseHaushalt(); gehtGerade = true; await firebase.loescheKonto(); await verlasseGeraet(true); return; } catch (f) { fehler.textContent = f?.code === 'auth/invalid-credential' ? 'Das Passwort stimmt nicht.' : fehlerText(f); }
+    try {
+      await firebase.pruefePasswort(wort.value);
+      const sonst = !haushalt && await firebase.findeHaushalt(); // auf einem anderen Gerät eingetreten: erst zeigen, was mitgelöscht würde
+      if (sonst) { schliesseBlatt(); betrete(sonst); melde('Dein Konto gehört schon zu einem Haushalt. Löschen geht in den Einstellungen.'); return; }
+      if (haushalt) await verlasseHaushalt(allein);
+      try { await firebase.loescheKonto(); } catch (f) { if (gehtGerade) return await verlasseGeraet(false, true); throw f; } // schon ausgetreten: Auf der Seite für den Code geht es weiter
+      await verlasseGeraet(true); return;
+    } catch (f) {
+      if (f?.daten) { haushaltDaten = f.daten; return zeigeKontoLoeschen(zurueck, fehlerText(f)); }
+      fehler.textContent = f?.code === 'auth/invalid-credential' ? 'Das Passwort stimmt nicht.' : fehlerText(f); }
     knopf.disabled = false; knopf.textContent = 'Konto endgültig löschen';
   };
   const text = !haushalt ? 'Deine E-Mail-Adresse und dein Name werden gelöscht.' : allein ? 'Dein Konto, alle Listen und alle Einkäufe werden gelöscht. Das lässt sich nicht zurücknehmen.' : 'Dein Konto wird gelöscht. Die Listen bleiben bei den anderen im Haushalt. Das lässt sich nicht zurücknehmen.';
@@ -1419,7 +1434,7 @@ function weiseHin() {
 }
 
 /* ---------- Abgleich ---------- */
-let abmeldenSicher = false, gehtGerade = false, haushaltNeu = null, betrete = () => {}, findeHeim = async () => {};
+let abmeldenSicher = false, gehtGerade = false, raeumt = false, haushaltNeu = null, betrete = () => {}, findeHeim = async () => {};
 async function meldeAb(e) {
   const knopf = e.currentTarget;
   if (!firebase) return;
@@ -1435,7 +1450,7 @@ async function meldeAb(e) {
 /** Räumt dieses Gerät leer und beginnt neu. Mit `abmelden` auch ohne Konto, sonst bleibt es angemeldet. */
 async function verlasseGeraet(abmelden, notiz) {
   const konto = merke.lies('konto');
-  speicher.leeren(); buch.vergiss(); merke.vergiss();
+  raeumt = true; speicher.leeren(); buch.vergiss(); merke.vergiss();
   if (!abmelden && konto) merke.setze('konto', konto);
   if (notiz) merke.setze('raus', 'ja');
   try { await (abmelden ? firebase.abmelden() : firebase.raeumeGeraet()); } catch { /* der Rest gelingt beim Neuladen */ }
@@ -1486,12 +1501,17 @@ async function verbinde() {
     let neu;
     try { neu = await firebase.findeHaushalt(); } catch { anmeldung = 'stoerung'; return zeichne(); }
     if (haushalt && neu !== haushalt) return verlasseGeraet(false); // was hier lag, gehört woandershin
+    if (!haushalt) speicher.leeren(); // Reste ohne Haushalt gehören niemandem
     if (neu) return betrete(neu);
     anmeldung = 'haushalt'; zeichne();
   };
   firebase.beiAnmeldung((wer) => {
-    nutzer = wer;
-    if (!wer) { da = false; anmeldung = 'nein'; merke.setze('angemeldet', ''); horcheHaushalt?.(); horcheHaushalt = null; speicher.trenne(); return zeichne(); }
+    const warDa = !!nutzer; nutzer = wer;
+    if (!wer) {
+      if (raeumt) return;
+      if (warDa && !merke.lies('konto')) return verlasseGeraet(true); // in einem anderen Fenster abgemeldet: Dieses darf den alten Stand nicht zurückschreiben
+      frischAngemeldet = true; // wer sich jetzt anmeldet, ist vielleicht jemand anderes: nicht dem Gedächtnis dieses Fensters trauen
+      da = false; anmeldung = 'nein'; merke.setze('angemeldet', ''); horcheHaushalt?.(); horcheHaushalt = null; speicher.trenne(); return zeichne(); }
     const vorher = merke.lies('konto'), frisch = frischAngemeldet; frischAngemeldet = false;
     merke.setze('konto', wer.uid);
     if (vorher && vorher !== wer.uid) return verlasseGeraet(false);
@@ -1501,6 +1521,7 @@ async function verbinde() {
   const nochmal = () => { if (da && speicher.status().fehler) speicher.verbinde(firebase.tor); };
   setInterval(() => { if (!document.hidden) nochmal(); }, 60e3);
   document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && anmeldung === 'haushalt') firebase.findeHaushalt().then((h) => { if (h && anmeldung === 'haushalt') betrete(h); }, () => {}); // auf einem anderen Gerät eingetreten
     if (document.hidden) { wegSeit = Date.now(); ohneSeit = 0; clearTimeout(netzUhr); netzUhr = 0; speicher.sichere(); return; }
     if (!speicher.status().verbunden) { ohneNetz = false; zaehle(); }
     if (speicher.status().gestoert && speicher.gesichert()) return ladeNeu(); // hilft wie Schließen und Öffnen
