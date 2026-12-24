@@ -30,7 +30,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if (!ok) console.log('FEHLER', wer, tat, sammlung, r.status);
     }
   };
-  for (const s of ['artikel', 'liste', 'kaeufe', 'listen']) for (const wer of ['cedrik', 'laura', 'fremd', 'niemand']) await pruefe(wer, s, wer === 'cedrik' || wer === 'laura');
+  for (const s of ['artikel', 'liste', 'kaeufe', 'listen', 'protokoll']) for (const wer of ['cedrik', 'laura', 'fremd', 'niemand']) await pruefe(wer, s, wer === 'cedrik' || wer === 'laura');
   for (const wer of ['cedrik', 'fremd', 'niemand']) { await pruefe(wer, 'anderes', false); await pruefe(wer, 'liste/x/unter', false); }
   console.log(fehler ? `${fehler} Fehler` : 'Regeln in Ordnung');
   process.exitCode = fehler ? 1 : 0;

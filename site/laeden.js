@@ -25,6 +25,9 @@ export const APPS = {
   payback: { name: 'PAYBACK', link: 'pbmobil://feed', store: store(363126964) },
 };
 
+/** Ohne eigene Wahl aus: Diese Karte habt ihr nicht. Umschalten geht in den Einstellungen. */
+export const OHNE_KARTE = ['rewe'];
+
 /** Wohin ein Artikel wandert, wenn es ihn im Stammladen nicht gibt. */
 export const KETTEN = {
   lebensmittel: ['lidl', 'rewe', 'andere'],

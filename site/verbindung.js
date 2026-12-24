@@ -3,7 +3,7 @@ import { initializeApp } from './firebase/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, connectAuthEmulator } from './firebase/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager, connectFirestoreEmulator, collection, doc, query, where, onSnapshot, writeBatch, setDoc, updateDoc,
-  getDocFromCache, getDocFromServer, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
+  getDocFromCache, getDocFromServer, getDocs, deleteDoc, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
 } from './firebase/firebase-firestore.js';
 import { verschachtelt } from './logic.js';
 
@@ -63,6 +63,11 @@ export function starteFirebase(config, emulator) {
 
   return {
     tor,
+    /** Das Nutzungsprotokoll läuft neben dem Abgleich her: Scheitert es, merkt die Liste nichts davon. */
+    protokoll: {
+      schreibe: (id, daten) => setDoc(doc(db, 'protokoll', id), daten),
+      raeume: async (ab) => { for (const d of (await getDocs(query(collection(db, 'protokoll'), where('tag', '<', ab)))).docs) await deleteDoc(d.ref); },
+    },
     beiAnmeldung: (fn) => onAuthStateChanged(auth, (nutzer) => fn(!!nutzer)),
     anmelden: (mail, passwort) => signInWithEmailAndPassword(auth, mail, passwort),
     /** Nach langer Pause hält das iPhone tote Leitungen für offen. Einmal trennen und neu verbinden. */

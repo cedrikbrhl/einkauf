@@ -7,7 +7,7 @@
 //                Jedes update einzeln schreiben: In einem Firestore-Batch würde ein fehlendes Dokument alles verwerfen.
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
-import { LADEN_IDS, KETTEN, AUCH } from './laeden.js';
+import { LADEN_IDS, KETTEN, AUCH, APPS, OHNE_KARTE } from './laeden.js';
 import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, gleichesWort, artVon } from './katalog.js';
 
 const TAG = 864e5;
@@ -97,6 +97,15 @@ export function laeden(stand) {
 export function ordneLaeden(stand, reihe) {
   const neu = laeden({ listen: { [ZUHAUSE]: { laeden: reihe } } });
   return neu.join() === laeden(stand).join() ? [] : aendereListe(stand, ZUHAUSE, { laeden: neu.slice(0, -1) });
+}
+
+/** Karten und Händler-Apps, die ihr benutzt, in der Reihenfolge eurer Läden. Gilt für beide, darum steht es bei „Zuhause“. */
+const ohneKarte = (stand) => { const o = stand.listen?.[ZUHAUSE]?.ohneKarte; return Array.isArray(o) ? o : OHNE_KARTE; };
+export const alleKarten = (stand) => [...laeden(stand), 'payback'].filter((l) => APPS[l]);
+export const karten = (stand) => alleKarten(stand).filter((l) => !ohneKarte(stand).includes(l));
+export function setzeKarte(stand, laden, an) {
+  if (an === !ohneKarte(stand).includes(laden)) return [];
+  return aendereListe(stand, ZUHAUSE, { ohneKarte: an ? ohneKarte(stand).filter((l) => l !== laden) : [...ohneKarte(stand), laden] });
 }
 
 /** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug. */

@@ -14,6 +14,7 @@ import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
 import { rolleSelbst, zieheHerunter, unterwegs } from './rollen.js';
+import { protokollbuch, versand, knopfName, grenze } from './protokoll.js';
 
 const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,13 @@ const speicher = zugang ? abgleichSpeicher({ ablage }) : lokalerSpeicher({ ablag
 let anmeldung = !zugang || merke.lies('angemeldet') ? 'ja' : 'offen', firebase = null, ohneNetz = false;
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let ich = merke.lies('ich');
+/** Was wird benutzt, was korrigiert, was hakt? Nur für die eigene Auswertung (protokoll.js). */
+const buch = protokollbuch({ ablage, wer: () => ich, neueId, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
+document.addEventListener('click', (e) => { const n = knopfName(e.target.closest?.('[data-f]')?.dataset.f); if (n) buch.notiere(n); });
+for (const art of ['error', 'unhandledrejection']) addEventListener(art, (e) => {
+  const f = e.reason ?? e.error; if (!f && !e.message) return;
+  buch.notiere('fehler', { text: String(f?.message || f || e.message).slice(0, 200), wo: String(f?.stack || `${e.filename}:${e.lineno}`).split('\n').find((z) => /\.js/.test(z))?.trim().slice(0, 160) || '' });
+});
 let laden = merke.lies('ansicht');
 if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
 let listeId = merke.lies('liste') || L.ZUHAUSE;
@@ -256,7 +264,7 @@ function zeichneStart() {
 let farbUhr = 0;
 function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.appLaden(stand, ich, jetzt, appWahl) : laden;
-  const app = hier && APPS[hier];
+  const app = L.karten(stand).includes(hier) && APPS[hier];
   // Steht der Laden schon im Titel, reicht „App“, sonst sein Name: Der Titel braucht den Platz. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
   const appName = app && app.name.replace(/^(.*)-App$/, laden === hier ? 'App' : '$1');
   const titel = zuhause() && laden !== 'alle' ? h('h1', { 'data-laden': laden }, ladenName(laden))
@@ -388,6 +396,7 @@ function klappeMerkzettel() {
 function schalteGruppen() {
   const stand = sicht(), jetzt = Date.now();
   if (!L.zaehler(stand, jetzt).alle) return;
+  buch.notiere('gruppen');
   gruppiert = !gruppiert; merke.setze('gruppiert', gruppiert ? 'ja' : 'nein');
   const vorher = laden === 'alle' ? aufnahme() : null;
   if (!vorher) { laden = 'alle'; betreten = null; alleLetzten = false; merke.setze('ansicht', laden); markiere(); wischen.ordne(seiten(stand, jetzt), laden); }
@@ -522,7 +531,7 @@ function zeigeKnopf(inline) {
 }
 /** Die Reihenfolge der Läden gilt für euch beide, wie die der Listen. */
 function ordneLaeden(reihe) {
-  if (reihe) speicher.schreibe(L.ordneLaeden(speicher.stand(), reihe));
+  if (reihe) { speicher.schreibe(L.ordneLaeden(speicher.stand(), reihe)); buch.notiere('laeden-sortiert'); }
   finger.clear(); zeichne();
 }
 
@@ -541,6 +550,7 @@ const wischen = wacheWischen($('bahn'), {
     try { laden = l; betreten = null; alleLetzten = false; const teile = baueListe(sicht(), Date.now()); gebaut[l] = zustand(); return teile.filter(Boolean); } finally { [laden, betreten, hattePlan, falteOffen, alleLetzten] = vorher; }
   },
   blaettere: (l) => {
+    buch.notiere('gewischt');
     gebaut[laden] = zustand(); stelleUm(l);
     if (gebaut[l]) [betreten, hattePlan, falteOffen, alleLetzten] = gebaut[l];
     zeichneKopf(sicht(), Date.now()); markiere(); zeigeKnopf('center');
@@ -553,7 +563,8 @@ const wischen = wacheWischen($('bahn'), {
 });
 
 /* ---------- Meldungen ---------- */
-function melde(text, { knopf, tat, auf, laden: farbe } = {}) {
+function melde(text, { knopf, tat: nimmZurueck, auf, laden: farbe, was } = {}) {
+  const tat = nimmZurueck && (() => { buch.notiere('zurueck', { von: was, text }); nimmZurueck(); });
   // Rücknehmbares stapelt sich: Nach „Rückgängig“ erscheint der Schritt davor. Ein bloßer Hinweis beendet den Stapel.
   meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, farbe }] : [{ text, knopf, auf, farbe }];
   zeigeMeldungen();
@@ -567,7 +578,7 @@ function zeichneMeldungen() {
   const teile = [];
   if (frage) {
     const f = frage;
-    const antwort = (ja) => () => { frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(sicht(), f.id, f.laden, ja, Date.now())); };
+    const antwort = (ja) => () => { buch.notiere('lernfrage', { artikel: L.artikelVon(sicht(), f.id).name, laden: f.laden, ja }); frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(sicht(), f.id, f.laden, ja, Date.now())); };
     teile.push(h('div', { class: 'meldung', 'data-art': 'frage', 'data-laden': f.laden }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
@@ -610,25 +621,27 @@ function hakeAb(k, li) {
   if (!r) return zeichne();
   li.classList.add('weg');
   ruheBis = Date.now() + HAKEN_MS;
-  speicher.schreibe(r.ops);
+  speicher.schreibe(r.ops); buch.notiere(k.merk ? 'erledigt' : !zuhause() ? 'haken-liste' : laden === 'alle' ? 'haken-alle' : 'haken-laden');
   const neu = zuhause() && L.lernfrage(sicht(), k.id);
   if (neu) {
     // Wer nicht antwortet, wird beim nächsten Kauf wieder gefragt. Die Frage soll nicht ewig über der Liste liegen.
     const f = frage = { id: k.id, laden: neu };
     setTimeout(() => { if (frage === f) { frage = null; zeichneMeldungen(); } }, FRAGE_MS);
   }
-  melde(`${k.name} ${zuhause() && !k.merk ? 'gekauft' : 'erledigt'}`, { knopf: 'Rückgängig', tat: () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); }, laden: zuhause() && (laden === 'alle' ? k.laden : laden) });
+  melde(`${k.name} ${zuhause() && !k.merk ? 'gekauft' : 'erledigt'}`, { was: 'abhaken', knopf: 'Rückgängig', tat: () => { if (frage?.id === k.id) frage = null; speicher.schreibe(r.zurueck); }, laden: zuhause() && (laden === 'alle' ? k.laden : laden) });
 }
 
 /** Abgelegt in einem Abschnitt oder auf einem Laden in der Leiste. */
 function verschiebe(k, { laden: aufLaden, abschnitt, reihe }) {
   // Ohne Gruppen ändert Ziehen nur die Reihenfolge, nicht den Laden.
+  buch.notiere('gezogen');
   if (!aufLaden && abschnitt === 'alle') return speicher.schreibe(L.verschiebe(sicht(), k.id, { reihe, jetzt: Date.now() }).ops);
   const wo = aufLaden || abschnitt, r = L.verschiebe(sicht(), k.id, { reihe, liste: listeId, jetzt: Date.now(), ...(zuhause() ? { laden: wo } : { kategorie: wo }) });
   speicher.schreibe(r.ops);
   if (wo === (zuhause() ? k.laden : k.kategorie)) return;
   if (frage?.id === k.id) frage = null;
-  melde(zuhause() ? `${k.name}: künftig ${beiLaden(wo)}` : `${k.name}: jetzt unter „${wo}“`, { knopf: 'Rückgängig', tat: () => speicher.schreibe(r.zurueck), laden: zuhause() && wo });
+  if (zuhause()) buch.notiere('laden', { artikel: k.name, von: k.laden, nach: wo, wie: 'gezogen' });
+  melde(zuhause() ? `${k.name}: künftig ${beiLaden(wo)}` : `${k.name}: jetzt unter „${wo}“`, { was: 'verschieben', knopf: 'Rückgängig', tat: () => speicher.schreibe(r.zurueck), laden: zuhause() && wo });
 }
 
 /** Einträge einer gelöschten Liste nach Hause holen. Mit Bedacht: Eine ganz neue Liste vom anderen kommt vielleicht einen Moment nach ihren Artikeln an. */
@@ -648,7 +661,9 @@ function holeHeimlose() {
 function trageEin(name, notiz = '', fuer = null) {
   const r = L.eintragen(sicht(), name, { jetzt: Date.now(), ich, neueId, fuer, ansicht: fuer || (zuhause() ? laden : 'alle'), liste: listeId, notiz });
   if (!r) return null;
-  speicher.schreibe(r.ops);
+  const kannte = !!speicher.stand().artikel[r.id] || !eigen({ name });
+  speicher.schreibe(r.ops); buch.notiere($('eingabe').open ? 'eingetragen' : 'eingetragen-liste');
+  if (!kannte) buch.notiere('unbekannt', { artikel: name });
   const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
   const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
@@ -667,8 +682,8 @@ function trageEinText(eingabe, statt, fuer) {
 const wiederDrauf = (id) => Object.entries(sicht().liste).filter(([, e]) => e.artikel === id).map(([k, daten]) => ({ typ: 'set', sammlung: 'liste', id: k, daten }));
 function nimmHerunter(id, name) {
   const weg = wiederDrauf(id);
-  speicher.schreibe(L.vonDerListe(sicht(), id));
-  melde(`${name} von der Liste genommen`, { knopf: 'Rückgängig', tat: () => speicher.schreibe(weg) });
+  speicher.schreibe(L.vonDerListe(sicht(), id)); buch.notiere('heruntergenommen');
+  melde(`${name} von der Liste genommen`, { was: 'herunternehmen', knopf: 'Rückgängig', tat: () => speicher.schreibe(weg) });
 }
 
 /* ---------- Eintragen ---------- */
@@ -698,11 +713,12 @@ function zeigeEingabe(fuer = null) {
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
   const symbol = h('span', { class: 'ebenbild', hidden: true }), zurueck = h('button', { class: 'zurueck', 'data-f': 'gleich-zurueck', hidden: true }, 'Rückgängig');
   const eben = h('div', { class: 'eben' }, h('div', { class: 'ebenkopf' }, symbol, dazu, zurueck), gleich);
+  if (fuer) buch.notiere('plus-am-laden');
   const nimm = (statt) => {
     const t = trageEinText(feld.value, statt, fuer);
     if (t) feld.value = '';
     ohneDetails(); male();
-    if (t) zeigeEben(t.text, { id: t.id, tat: t.zurueck.length > 0 && (() => { speicher.schreibe(t.zurueck); return t.neu ? (t.name ? `${t.name}: wieder entfernt` : 'Alle wieder entfernt') : `${t.name}: Menge wie vorher`; }) });
+    if (t) zeigeEben(t.text, { id: t.id, tat: t.zurueck.length > 0 && (() => { buch.notiere('zurueck', { von: 'eintragen', text: t.text }); speicher.schreibe(t.zurueck); return t.neu ? (t.name ? `${t.name}: wieder entfernt` : 'Alle wieder entfernt') : `${t.name}: Menge wie vorher`; }) });
     feld.focus();
   };
   /** Wächst das Blatt, lässt das iPhone den Schreibstrich dort stehen, wo das Feld vorher war. Ein kurz gesetztes Zeichen holt ihn nach. */
@@ -795,7 +811,7 @@ function zeigeBlatt(id) {
   blattId = id; benennt = false; blattOhne = !L.kacheln(sicht(), Date.now()).some((k) => k.id === id);
   blattVorher = L.artikelVon(sicht(), id).stammladen;
   nurDiesmal = !!L.kacheln(sicht(), Date.now()).find((k) => k.id === id)?.nurDiesmal;
-  zeichneBlatt();
+  buch.notiere('details'); zeichneBlatt();
   if (blattId && !$('blatt').open) oeffneBlatt();
 }
 /* Blatt und Eingabe gehen weich auf und zu. Öffnen macht die CSS, schließen das hier. */
@@ -899,10 +915,10 @@ function zeichneBlatt() {
       (k.merk || eigen(k)) && h('label', { class: 'schalter' }, 'Erinnerung, kein Einkauf', h('input', { type: 'checkbox', 'data-f': 'merk', checked: k.merk, onchange: () => schreibe((s) => L.setzeMerk(s, id, !k.merk)) }))),
     zuhause() && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Laden'),
       nichts && h('button', { class: 'fehlt', 'data-laden': hier, 'data-f': 'fehlt', onclick: () => {
-        sichere(); speicher.schreibe(nichts.ops); schliesseBlatt();
-        melde(nichts.ziel === k.laden ? `${k.name}: weiter ${beiLaden(nichts.ziel)}` : `${k.name}: jetzt ${beiLaden(nichts.ziel)}`, { knopf: 'Rückgängig', tat: () => speicher.schreibe(nichts.zurueck), laden: nichts.ziel });
+        sichere(); speicher.schreibe(nichts.ops); schliesseBlatt(); buch.notiere('laden', { artikel: k.name, von: hier, nach: nichts.ziel, wie: 'gibts-nicht' });
+        melde(nichts.ziel === k.laden ? `${k.name}: weiter ${beiLaden(nichts.ziel)}` : `${k.name}: jetzt ${beiLaden(nichts.ziel)}`, { was: 'gibts-nicht', knopf: 'Rückgängig', tat: () => speicher.schreibe(nichts.zurueck), laden: nichts.ziel });
       } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
-      h('div', { class: 'wahl' }, L.laeden(stand).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())) }, ladenName(l)))),
+      h('div', { class: 'wahl' }, L.laeden(stand).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => { if (l !== gewaehlt) buch.notiere('laden', { artikel: k.name, von: gewaehlt, nach: l, wie: nurDiesmal ? 'nur-diesmal' : 'details' }); schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())); } }, ladenName(l)))),
       drauf && h('label', { class: 'schalter' }, 'Nur für diesen Einkauf', h('input', { type: 'checkbox', 'data-f': 'nurdiesmal', checked: nurDiesmal, onchange: (e) => {
         nurDiesmal = e.currentTarget.checked;
         schreibe((s) => L.schalteNurDiesmal(s, id, nurDiesmal, blattVorher, Date.now()));
@@ -943,6 +959,8 @@ function zeigeBenennen() {
     if (frage?.id === id && r.id !== id) frage = null;
     if (blattId) { blattId = r.id; blattRuht = true; }
     speicher.schreibe(r.ops);
+    if (symbol !== a.symbol) buch.notiere('symbol', { artikel: name.value.trim() || a.name }); // Das Bild passte nicht
+    if (r.id !== id) buch.notiere('umbenannt', { von: a.name, nach: name.value.trim() });
     if (symbol !== a.symbol) speicher.schreibe(L.setzeSymbol(speicher.stand(), r.id, symbol));
     if (kategorie.value !== a.kategorie) speicher.schreibe(L.setzeKategorie(speicher.stand(), r.id, kategorie.value));
     blattRuht = false;
@@ -965,6 +983,7 @@ function zeigeBenennen() {
 
 /* ---------- Meine Listen ---------- */
 function waehleListe(id) {
+  if (id !== listeId) buch.notiere('liste-gewechselt');
   listeId = id; merke.setze('liste', id);
   // „Rückgängig“ gehört zur alten Liste: Nach deren Löschen würde es verwaiste Einträge zurückholen.
   frage = null; meldungen = []; ruheBis = 0; offen.clear();
@@ -1082,7 +1101,7 @@ function zeigeApps(hier) {
   const waehle = (l) => { appWahl = { laden: l, am: Date.now() }; merke.setze('app', JSON.stringify(appWahl)); schliesseBlatt(); zeichne(); };
   fuelleBlatt(
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Welche App?'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('ul', { class: 'listen apps' }, [...L.laeden(speicher.stand()), 'payback'].filter((l) => APPS[l]).map((l) => [l, APPS[l]]).map(([l, app]) => h('li', {},
+    h('ul', { class: 'listen apps' }, L.karten(speicher.stand()).map((l) => [l, APPS[l]]).map(([l, app]) => h('li', {},
       h('a', { class: 'karte', 'data-laden': l, 'data-f': `app-${l}`, href: app.link, draggable: 'false', 'aria-current': l === hier ? 'true' : null, onclick: () => waehle(l) },
         h('span', { class: 'name' }, app.name), zeichen('karte'))))));
   oeffneBlatt();
@@ -1097,6 +1116,11 @@ function zeigeEinstellungen() {
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => wandle(() => zeigeTipps(() => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus(); }))) }, 'Tipps zur Bedienung'))),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Kundenkarten'),
+      h('p', { class: 'klein' }, 'Für diese Apps gibt es oben im Laden einen Knopf. Gilt für euch beide.'),
+      h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } }))))),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Auswertung'), h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+      h('p', { class: 'klein' }, 'Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für euch beide. Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.')),
     fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Version'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Nach Update suchen'))),
     zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
@@ -1117,10 +1141,11 @@ const TIPPS = [
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['↔️', 'Wischen und sortieren', 'Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern. Sie gilt für euch beide.'],
   ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
-  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK.'],
+  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ihr nicht habt, schaltest du in den Einstellungen aus.'],
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
 function zeigeTipps(zurueck) {
+  buch.notiere('tipps');
   $('blatt').replaceChildren(h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Tipps'), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('ul', { class: 'tipps' }, TIPPS.map(([symbol, titel, text]) => h('li', {}, bild({ symbol }), h('div', {}, h('h3', {}, titel), h('p', {}, text))))));
   $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus();
@@ -1145,6 +1170,16 @@ async function sucheFassung(e) {
   knopf.disabled = false; knopf.textContent = r === 'aktuell' ? 'Du hast die neueste Version' : 'Keine Verbindung. Nochmal versuchen';
 }
 
+/** Mitschreiben soll niemanden überraschen: Beim ersten Mal sagt es die App auf jedem Gerät. */
+function weiseHin() {
+  if (merke.lies('protokoll-hinweis') || !buch.an()) return;
+  const uhr = setInterval(() => {
+    if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || document.querySelector('dialog[open]')) return;
+    clearInterval(uhr); merke.setze('protokoll-hinweis', 'ja');
+    melde('Neu: Die App schreibt mit, wie ihr sie nutzt', { knopf: 'Ansehen', auf: zeigeEinstellungen });
+  }, 1500);
+}
+
 /* ---------- Abgleich ---------- */
 let abmeldenSicher = false;
 async function meldeAb(e) {
@@ -1162,20 +1197,25 @@ async function meldeAb(e) {
   location.reload();
 }
 async function verbinde() {
-  let netzUhr = 0, wegSeit = 0, wache = null;
+  let netzUhr = 0, wegSeit = 0, wache = null, ohneSeit = 0, letzterFehler = null;
   // Beim Öffnen und nach jeder Pause dauert die Verbindung kurz: erst nach einigen Sekunden vor den Augen davon reden.
   function zaehle() {
     clearTimeout(netzUhr);
-    netzUhr = setTimeout(() => { ohneNetz = !document.hidden && !speicher.status().verbunden; zeichne(); }, 7000);
+    netzUhr = setTimeout(() => { ohneNetz = !document.hidden && !speicher.status().verbunden; if (ohneNetz) ohneSeit = Date.now(); zeichne(); }, 7000);
   }
   speicher.beiStatus((s) => {
     holeHeimlose();
+    if (ohneSeit && s.verbunden) { buch.notiere('ohne-netz', { sekunden: Math.round((Date.now() - ohneSeit) / 1000) + 7, laut: navigator.onLine ? 'online' : 'offline' }); ohneSeit = 0; }
+    const f = s.gestoert ? 'gestoert' : s.fehler; if (f && f !== letzterFehler) buch.notiere('abgleich', { fehler: f }); letzterFehler = f;
     if (s.verbunden) { clearTimeout(netzUhr); netzUhr = 0; ohneNetz = false; } else if (!netzUhr) zaehle();
     zeichne();
   });
   zaehle();
   const { starteFirebase } = await import('./verbindung.js');
   firebase = starteFirebase(zugang, emulator);
+  const sende = versand({ buch, tor: firebase.protokoll, bereit: () => da && speicher.status().verbunden });
+  setInterval(() => { if (!document.hidden) { raeumeProtokoll(); sende(); } }, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { buch.sichere(); sende(); raeumeProtokoll(); } });
   let da = false;
   wache = leitungswache({ verbunden: () => speicher.status().verbunden, probe: firebase.probe, aufwecken: firebase.aufwecken });
   const horche = (pause) => { if (da && !document.hidden && !speicher.status().fehler) wache.pruefe(pause); };
@@ -1187,17 +1227,24 @@ async function verbinde() {
     merke.setze('angemeldet', angemeldet ? 'ja' : '');
     if (angemeldet) speicher.verbinde(firebase.tor); else speicher.trenne();
     zeichne();
+    if (angemeldet) setTimeout(() => { raeumeProtokoll(); sende(); }, 5000);
   });
   const nochmal = () => { if (da && speicher.status().fehler) speicher.verbinde(firebase.tor); };
   setInterval(() => { if (!document.hidden) nochmal(); }, 60e3);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { wegSeit = Date.now(); clearTimeout(netzUhr); netzUhr = 0; speicher.sichere(); return; }
+    if (document.hidden) { wegSeit = Date.now(); ohneSeit = 0; clearTimeout(netzUhr); netzUhr = 0; speicher.sichere(); return; }
     if (!speicher.status().verbunden) { ohneNetz = false; zaehle(); }
     if (speicher.status().gestoert && speicher.gesichert()) return ladeNeu(); // hilft wie Schließen und Öffnen
     if (da && Date.now() - wegSeit > 2000) wache.wecke();
     nochmal();
   });
   window.addEventListener('pagehide', () => speicher.sichere());
+  /** Einmal am Tag verschwinden die Tage, die älter als 90 Tage sind. Monatssummen haben keinen `tag` und bleiben. Auch wenn dieses Gerät selbst nichts mitschreibt. */
+  function raeumeProtokoll() {
+    const ab = grenze(Date.now());
+    if (merke.lies('protokoll-geraeumt') === ab || !speicher.status().verbunden) return;
+    firebase.protokoll.raeume(ab).then(() => merke.setze('protokoll-geraeumt', ab), () => {}); // ohne die Regel in der Datenbank: später
+  }
 }
 
 /* ---------- Start ---------- */
@@ -1248,6 +1295,7 @@ speicher.beiAenderung(() => {
 document.addEventListener('visibilitychange', () => {
   finger.clear();
   if (document.hidden) return;
+  if (Date.now() - Number(merke.lies('da')) > 5 * 60e3) buch.notiere('geoeffnet', {});
   sichtbarSeit = Date.now(); spaeter = false;
   neuAnfangen();
   zeichne(); neueFassung(); fassung?.sucheBald();
@@ -1262,8 +1310,9 @@ function neuAnfangen() {
   frage = null; meldungen = []; alleLetzten = false; entwurf = neueListe = ''; window.scrollTo(0, 0);
 }
 for (const art of ['visibilitychange', 'pagehide']) (art === 'pagehide' ? window : document).addEventListener(art, () => { if (art === 'pagehide' || document.hidden) merke.setze('da', String(Date.now())); });
-neuAnfangen();
+neuAnfangen(); buch.notiere('geoeffnet', {});
 zeichne();
+if (zugang) weiseHin();
 // Auf diesem Rechner nur mit ?dienst, damit beim Entwickeln nie eine alte Fassung aus dem Zwischenspeicher kommt.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('dienst'))) {
   fassung = wacheFassung({ dienst: navigator.serviceWorker, neu: () => { fassungDa = true; neueFassung(); } });

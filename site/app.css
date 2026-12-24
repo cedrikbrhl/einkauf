@@ -214,6 +214,7 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .chip.vorschlag { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px 0 12px; } .vorschlag .bild { width: 26px; font-size: 21px; text-align: center; } .vorschlag svg { display: block; width: 22px; height: 22px; margin: 0 auto; stroke-width: 3; }
 .fehlt { width: 100%; margin-bottom: 12px; padding: 12px 18px; border-radius: var(--taste); background: var(--kapsel); text-align: left; font-weight: 600; } .fehlt span { display: block; font-weight: 400; font-size: 15px; }
 .schalter { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 6px 2px 0; } .schalter input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 58px; height: 32px; margin: 0; border: 1px solid var(--schiene); border-radius: 16px; background: var(--schiene); cursor: pointer; transition: background .34s var(--feder); }
+.schalterreihe .schalter { margin-top: 0; } .schalterreihe .schalter + .schalter { border-top: 1px solid var(--linie); }
 .schalter input::after { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 34px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 4px rgb(0 0 0 / .3); transition: transform .4s var(--schwung); }
 .schalter input:checked { background: var(--tat); border-color: transparent; } .schalter input:checked::after { transform: translateX(18px); }
 .klein { font-size: 15px; color: var(--leise); margin: 4px 2px 0; }

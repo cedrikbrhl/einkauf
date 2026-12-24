@@ -838,3 +838,12 @@ test('Angebot ab einem Tag: wartet, steht am ersten Tag vorn, danach normal', ()
   assert.equal(kachel(s, 'kaffee', tag(0)).wartet, false);
   assert.equal(kachel(s, 'kaffee', tag(0)).ab, null);
 });
+
+test('Kundenkarten: REWE ist anfangs aus, die Wahl gilt für beide und folgt der Ladenreihe', () => {
+  const s = { artikel: {}, liste: {}, kaeufe: {}, listen: {} };
+  assert.deepEqual(L.karten(s), ['lidl', 'dm', 'rossmann', 'payback']); assert.deepEqual(L.alleKarten(s), ['lidl', 'rewe', 'dm', 'rossmann', 'payback']);
+  const [op] = L.setzeKarte(s, 'rewe', true); assert.deepEqual([op.typ, op.id, op.daten.name, op.daten.ohneKarte], ['merge', 'zuhause', 'Zuhause', []]);
+  const t = { ...s, listen: { zuhause: { name: 'Zuhause', laeden: ['dm', 'rewe'], ohneKarte: [] } } };
+  assert.deepEqual(L.karten(t), ['dm', 'rewe', 'lidl', 'rossmann', 'payback']);
+  assert.deepEqual(L.setzeKarte(t, 'payback', false)[0].daten, { ohneKarte: ['payback'] }); assert.deepEqual(L.setzeKarte(t, 'dm', true), []);
+});
