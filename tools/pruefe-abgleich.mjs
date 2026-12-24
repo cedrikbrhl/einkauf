@@ -165,7 +165,7 @@ try {
   const t6 = await b.bis(b.kachel('tomaten'), 40000); pruefe('wieder verbunden: Eintrag kommt beim anderen an', t6 !== null, `${t6} ms`);
   await warte(300); pruefe('… genau einmal', (await server('liste')).filter((e) => e.artikel?.stringValue === 'tomaten').length === 1);
 
-  const einstellungen = async () => { await b.tippe(`document.querySelector('[data-f=einst]')`); await b.bis(b.knopf('Auf diesem Gerät abmelden')); await warte(600); await b.tippe(b.knopf('Auf diesem Gerät abmelden')); };
+  const einstellungen = async () => { await b.tippe(`document.querySelector('[data-f=einst]')`); await b.bis(`document.querySelector('#blatt[open] [data-f=konto]')`); await warte(600); await b.tippe(`document.querySelector('[data-f=konto]')`); await b.bis(b.knopf('Auf diesem Gerät abmelden')); await warte(600); await b.tippe(b.knopf('Auf diesem Gerät abmelden')); };
   await einstellungen(); await b.bis(b.knopf('Wirklich abmelden?')); await b.js(`document.querySelector('dialog[open]').close()`); await warte(500);
   await einstellungen(); pruefe('Abmelden fragt jedes Mal nach', await b.bis(b.knopf('Wirklich abmelden?')) !== null);
   await b.bis(b.knopf('Wirklich abmelden?')); await b.tippe(b.knopf('Wirklich abmelden?'));
