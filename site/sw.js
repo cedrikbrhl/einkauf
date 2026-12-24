@@ -1,4 +1,4 @@
-// Einkauf: startet sofort und ohne Netz. Alle Dateien kommen aus einem gemeinsamen Zwischenspeicher;
+// Kauyo: startet sofort und ohne Netz. Alle Dateien kommen aus einem gemeinsamen Zwischenspeicher;
 // eine neue Fassung wird erst ganz geladen und löst die alte dann als Ganzes ab.
 // Unter derselben Adresse liegen weitere Apps: nur eigene Zwischenspeicher anfassen.
 const VORSATZ = 'einkauf-';

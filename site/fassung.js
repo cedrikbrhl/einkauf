@@ -1,4 +1,4 @@
-// Einkauf: merkt, wenn eine neue Fassung der App veröffentlicht wurde. `dienst` ist navigator.serviceWorker.
+// Kauyo: merkt, wenn eine neue Fassung der App veröffentlicht wurde. `dienst` ist navigator.serviceWorker.
 // Der Service Worker lädt sie im Hintergrund ganz und übernimmt dann; `neu()` heißt: Einmal neu laden, und sie ist da.
 export function wacheFassung({ dienst, neu, jetzt = Date.now, pause = 60e3 }) {
   let hatte = !!dienst.controller, da = false, zuletzt = jetzt();

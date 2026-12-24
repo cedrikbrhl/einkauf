@@ -1,4 +1,4 @@
-# Einkauf App-Symbol: vier Pastellkacheln in den Ladenfarben, eine kräftig und abgehakt.
+# Kauyo App-Symbol: vier Pastellkacheln in den Ladenfarben, eine kräftig und abgehakt.
 from PIL import Image, ImageDraw
 import os
 S = 1024

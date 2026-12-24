@@ -1,4 +1,4 @@
-// Einkauf: die Laden-Logik. Alles reine Funktionen über den Stand {artikel, liste, kaeufe, listen}.
+// Kauyo: die Laden-Logik. Alles reine Funktionen über den Stand {artikel, liste, kaeufe, listen}.
 // „Zuhause“ kennt Läden. Weitere Listen (Urlaub …) sind einfach nach Kategorie geordnet; nurListe() blendet die übrigen aus.
 // Änderungen kommen als Schreibbefehle zurück: {typ, sammlung, id, daten?}.
 //   set, delete  ganzes Dokument. Alle zusammen in einem Schreibvorgang.

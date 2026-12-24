@@ -1,4 +1,4 @@
-// Einkauf: die Verbindung zu Firebase. Nur hier kommt die Bibliothek vor. Anmeldung plus das „Tor“ für abgleich.js.
+// Kauyo: die Verbindung zu Firebase. Nur hier kommt die Bibliothek vor. Anmeldung plus das „Tor“ für abgleich.js.
 import { initializeApp } from './firebase/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, connectAuthEmulator,
   createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider, deleteUser,

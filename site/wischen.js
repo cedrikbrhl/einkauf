@@ -1,4 +1,4 @@
-// Einkauf: seitlich wischen, von „Alle“ zu Lidl, REWE und weiter. Alle Seiten liegen fertig nebeneinander in #bahn.
+// Kauyo: seitlich wischen, von „Alle“ zu Lidl, REWE und weiter. Alle Seiten liegen fertig nebeneinander in #bahn.
 // Bewegt werden sie vom iPhone selbst, wie beim Rollen: Das läuft im vollen Takt des Bildschirms, auch wenn die App gerade rechnet.
 // Die offene Seite heißt immer #liste. Kommt eine andere an, wandert nur der Name. Es wird nichts umgebaut und nichts zurückgesetzt.
 

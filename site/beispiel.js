@@ -1,4 +1,4 @@
-// Einkauf: erfundene Beispieldaten zum Ausprobieren, solange es keinen Abgleich gibt.
+// Kauyo: erfundene Beispieldaten zum Ausprobieren, solange es keinen Abgleich gibt.
 import { eintragen, abhaken, bearbeite, anwenden, nurListe } from './logic.js';
 
 const TAG = 864e5;

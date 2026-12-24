@@ -1,4 +1,4 @@
-// Einkauf: Stand für den Abgleich zwischen den Handys. Kennt Firebase nicht, nur ein „Tor“ zur Datenbank:
+// Kauyo: Stand für den Abgleich zwischen den Handys. Kennt Firebase nicht, nur ein „Tor“ zur Datenbank:
 //   lausche(sammlung, melde({daten, vomServer, offen}), fehler(code)) → beenden()
 //   schreibe(ops) → Promise, erfüllt, sobald die Datenbank auf diesem Gerät die Änderung kennt (nicht erst der Server).
 //     Lehnt mit {geraet: true} ab, wenn das Gerät sie nicht speichern konnte. Dann bleibt sie in der Warteschlange.

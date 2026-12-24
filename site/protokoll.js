@@ -1,4 +1,4 @@
-// Einkauf: ein kleines Nutzungsprotokoll, nur für Cedrik und Laura. Es zählt, welche Funktionen benutzt werden, und hält fest, was korrigiert wird oder hakt.
+// Kauyo: ein kleines Nutzungsprotokoll, nur für Cedrik und Laura. Es zählt, welche Funktionen benutzt werden, und hält fest, was korrigiert wird oder hakt.
 // Was jemand kauft, steht schon in den Käufen und wird hier nicht noch einmal aufgeschrieben.
 // Je Gerät und Tag ein Blatt, dazu je Monat eine Summe ohne Einzelheiten. Die Tage verschwinden nach 90 Tagen, die Summen bleiben für den Jahresrückblick. Alles liegt zuerst auf dem Gerät und geht gesammelt in die eigene Datenbank, nie an andere Dienste.
 export const TAGE = 90; // so lange bleibt es liegen

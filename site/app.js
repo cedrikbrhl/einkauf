@@ -1,4 +1,4 @@
-// Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
+// Kauyo: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { APPS } from './laeden.js';
 import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, symbolName, imKatalog, katalogArtikel, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
 import { bildAdresse, istBild } from './bilder.js';
@@ -279,7 +279,7 @@ function zeichneEingang(art = 'anmelden', bisher = '') {
   if (art === 'vergessen') return zeichneSeite('nein', { symbol: '🔑', titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
     los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { symbol: '📬', titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
-  zeichneSeite('nein', { symbol: '🛒', titel: 'Einkauf', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
+  zeichneSeite('nein', { symbol: '🛒', titel: 'Kauyo', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
     los: () => firebase.anmelden(mail.value.trim(), wort.value),
     neben: [zu('neu', 'Konto anlegen'), zu('vergessen', 'Passwort vergessen?')] });
 }

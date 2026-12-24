@@ -1,4 +1,4 @@
-// Einkauf: rollen mit dem Finger, solange die Tastatur offen ist.
+// Kauyo: rollen mit dem Finger, solange die Tastatur offen ist.
 // Dann kann das iPhone die ganze Seite um die Höhe der Tastatur verschieben und gibt ihr jede Bewegung zuerst: Listen im Blatt darüber
 // rollen nicht, das Blatt verrutscht. Darum ist die Bewegung dort abgeschaltet (touch-action in app.css), und das Rollen macht dieses Modul.
 // Außerdem hier: ein Blatt mit dem Finger herunterziehen, um es zu schließen. Das gilt für alle Blätter, auch die, die das iPhone selbst rollt.

@@ -1,4 +1,4 @@
-/* Einkauf: ruhig und hell wie die neuen iPhone-Apps. Weiße Kacheln mit weichem Schatten, Knöpfe als Kapseln, keine Rahmen und Kanten. Kopf und Leiste sind Glas.
+/* Kauyo: ruhig und hell wie die neuen iPhone-Apps. Weiße Kacheln mit weichem Schatten, Knöpfe als Kapseln, keine Rahmen und Kanten. Kopf und Leiste sind Glas.
    Farbregel: Listenfarbe (--tat) heißt Hauptknopf oder gewählt, der Raum ist zart davon getönt. Pastell (--kachel) heißt Laden: die Händler-App und, nur in der Reihe ohne Läden, der Kreis hinter dem Bild. Weiß oder Grau heißt antippbar. Rot heißt löschen.
    Jeder Laden und jede Liste ist nur ein Farbton (--h), Helligkeit und Sättigung sind für alle gleich. So bleibt der Kontrast überall derselbe. */
 /* Als Farbe angemeldet, können Raum und Knöpfe beim Wechsel der Liste weich überblenden. */

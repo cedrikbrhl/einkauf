@@ -1,4 +1,4 @@
-// Einkauf: Was sich verschiebt, gleitet. Vor dem Neuzeichnen merken, wo alles steht, danach jedes Teil von dort an seinen neuen Platz schieben.
+// Kauyo: Was sich verschiebt, gleitet. Vor dem Neuzeichnen merken, wo alles steht, danach jedes Teil von dort an seinen neuen Platz schieben.
 const DAUER = 400, ORDNEN = 560, LUECKE = 9;
 
 /** '--feder' oder '--schwung' aus app.css, damit sich alles gleich anfühlt. */

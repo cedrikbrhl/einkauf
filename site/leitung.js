@@ -1,4 +1,4 @@
-// Einkauf: merkt, wenn die Leitung zur Datenbank tot ist. Nach einem Funkwechsel (WLAN, Mobilfunk) oder einer Pause im Hintergrund
+// Kauyo: merkt, wenn die Leitung zur Datenbank tot ist. Nach einem Funkwechsel (WLAN, Mobilfunk) oder einer Pause im Hintergrund
 // hält das iPhone sie oft weiter für offen. Von selbst fiele das erst nach über einer halben Minute auf, und so lange fehlte, was der andere einträgt.
 // probe() fragt den Server etwas Kleines, aufwecken() trennt und verbindet neu.
 export function leitungswache({ verbunden, probe, aufwecken, jetzt = Date.now, alle = 15e3, frist = 4e3 }) {

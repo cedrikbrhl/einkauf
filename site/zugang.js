@@ -1,4 +1,4 @@
-// Einkauf: Angaben zum Firebase-Projekt. Sie sind öffentlich und kein Geheimnis: Den Schutz machen die Datenbankregeln
+// Kauyo: Angaben zum Firebase-Projekt. Sie sind öffentlich und kein Geheimnis: Den Schutz machen die Datenbankregeln
 // (nur die zwei Zugänge) und die Anmeldung. Solange hier null steht, läuft die Vorschau mit Beispieldaten.
 export const FIREBASE = {
   apiKey: 'AIzaSyBLyTHZdH4yL6NFNEYYHPhXlplNfR9qtG0',

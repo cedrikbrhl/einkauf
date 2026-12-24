@@ -1,4 +1,4 @@
-// Einkauf: Ablage auf diesem Gerät. Der Abgleich bekommt später dieselbe Schnittstelle.
+// Kauyo: Ablage auf diesem Gerät. Der Abgleich bekommt später dieselbe Schnittstelle.
 import { anwenden } from './logic.js';
 
 const SCHLUESSEL = 'einkauf-stand';

@@ -1,4 +1,4 @@
-// Einkauf: eigene kleine Bilder für Artikel, zu denen es kein passendes Emoji gibt. Selbst gezeichnet, 64 × 64.
+// Kauyo: eigene kleine Bilder für Artikel, zu denen es kein passendes Emoji gibt. Selbst gezeichnet, 64 × 64.
 // Im Artikel steht als Symbol „bild:zucchini“. Verläufe: v(Farbe hell, Farbe dunkel) liefert eine Füllung.
 const VORSATZ = 'bild:';
 const S = 'stroke-linecap="round" stroke-linejoin="round" fill="none"';

@@ -1,4 +1,4 @@
-// Einkauf: Läden der Liste „Zuhause“, Reihenfolgen und die Adressen der Händler-Apps.
+// Kauyo: Läden der Liste „Zuhause“, Reihenfolgen und die Adressen der Händler-Apps.
 // Weitere Läden: hier ergänzen, Farbe in app.css. Eigene Läden eines Haushalts stehen im Stand (logic.js, ladenwahl).
 
 const store = (id) => `https://apps.apple.com/de/app/id${id}`;

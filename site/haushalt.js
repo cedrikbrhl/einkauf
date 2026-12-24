@@ -1,4 +1,4 @@
-// Einkauf: Haushalte und Codes, ohne Datenbank und ohne Oberfläche.
+// Kauyo: Haushalte und Codes, ohne Datenbank und ohne Oberfläche.
 // Der erste Haushalt liegt in den Sammlungen ganz oben und ist fest eingerichtet. Alle weiteren liegen unter haushalte/{id} (Regeln: firestore.rules).
 export const ERSTER = 'erster';
 export const wurzel = (haushalt) => (haushalt === ERSTER ? '' : `haushalte/${haushalt}/`);
@@ -29,7 +29,7 @@ export const nachfolge = (haushalt, uid) => mitgliederVon(haushalt).find((m) => 
 export const namenVon = (mitglieder, ich) => [...mitglieder].sort((a, b) => (b.uid === ich) - (a.uid === ich)).map((m) => m.name).join(', ');
 
 export const anleitung = (adresse, code, art) => [
-  art === 'einladung' ? 'Lass uns die Einkaufsliste teilen:' : 'Hier ist dein Zugang zur Einkaufsliste:',
+  art === 'einladung' ? 'Lass uns unsere Einkaufsliste mit Kauyo teilen:' : 'Hier ist dein Zugang zu Kauyo, der Einkaufsliste fürs Handy:',
   `1. Öffne ${adresse} in Safari. Tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“.`,
   '2. Öffne die App dort und lege ein Konto an.',
   `3. Gib diesen Code ein: ${codeText(code)}`,
