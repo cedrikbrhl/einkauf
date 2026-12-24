@@ -7,16 +7,18 @@ const zwei = (n) => String(n).padStart(2, '0');
 export const tagVon = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`; };
 export const grenze = (jetzt) => tagVon(jetzt - TAGE * 864e5);
 
-export function protokollbuch({ ablage, wer, art, neueId, jetzt = Date.now }) {
+/** `vorgabe`: Wird mitgeschrieben, solange niemand den Schalter berührt hat? */
+export function protokollbuch({ ablage, wer, art, neueId, vorgabe = () => true, jetzt = Date.now }) {
   const lies = (k) => { try { return ablage.getItem(k); } catch { return null; } };
   const lege = (k, v) => { try { ablage.setItem(k, v); } catch { /* voll oder gesperrt: nur im Arbeitsspeicher */ } };
   let buch = null, uhr = 0;
   try { buch = JSON.parse(lies(BUCH)); } catch { /* kaputt: neu anfangen */ }
   const leer = () => ({ geraet: neueId(), blaetter: {}, monate: {} }), neuesBlatt = () => ({ zahlen: {}, ereignisse: [], stand: 0, gesendet: 0 });
   if (!buch?.geraet || !buch.blaetter || !buch.monate) buch = leer();
-  let an = !lies(AUS);
+  let aus = lies(AUS) ?? null;
+  const an = () => (aus === null ? vorgabe() : !aus);
 
-  const sichere = () => { clearTimeout(uhr); uhr = 0; if (an) lege(BUCH, JSON.stringify(buch)); };
+  const sichere = () => { clearTimeout(uhr); uhr = 0; if (an()) lege(BUCH, JSON.stringify(buch)); };
   const sichereBald = () => { if (!uhr) { uhr = setTimeout(sichere, 1000); uhr.unref?.(); } };
   function blattVonHeute() {
     const tag = tagVon(jetzt());
@@ -29,14 +31,14 @@ export function protokollbuch({ ablage, wer, art, neueId, jetzt = Date.now }) {
     return buch.blaetter[tag];
   }
   return {
-    an: () => an,
+    an,
     schalte(neu) {
-      an = neu; lege(AUS, neu ? '' : 'ja');
+      aus = neu ? '' : 'ja'; lege(AUS, aus);
       if (!neu) { buch = leer(); /* neue Kennung: Sonst überschriebe ein Neuanfang die alte Monatssumme */ clearTimeout(uhr); uhr = 0; lege(BUCH, JSON.stringify(buch)); }
     },
     /** Zählt `was`. Mit `mehr` steht es auch einzeln mit Uhrzeit da. */
     notiere(was, mehr) {
-      if (!an || !wer()) return;
+      if (!an() || !wer()) return;
       const b = blattVonHeute(), zahl = b.zahlen[was] = (b.zahlen[was] || 0) + 1;
       const m = buch.monate[tagVon(jetzt()).slice(0, 7)] ??= neuesBlatt(); m.zahlen[was] = (m.zahlen[was] || 0) + 1;
       for (const x of [b, m]) { x.wer = wer(); x.stand++; }
@@ -44,10 +46,12 @@ export function protokollbuch({ ablage, wer, art, neueId, jetzt = Date.now }) {
       sichereBald();
     },
     sichere,
+    /** Neue Person oder neuer Haushalt auf diesem Gerät: Das Alte gehört dort nicht hinein. */
+    vergiss() { buch = leer(); clearTimeout(uhr); uhr = 0; try { ablage.removeItem(BUCH); } catch { /* gesperrt */ } },
     /** Was noch hinaus muss: [{id, stand, daten}]. */
     offen() {
       const hinaus = (blaetter, daten) => Object.entries(blaetter).filter(([, b]) => b.stand !== b.gesendet).map(([k, b]) => ({ id: `${k}_${buch.geraet}`, stand: b.stand, daten: { geraet: buch.geraet, wer: b.wer, art, zahlen: { ...b.zahlen }, ...daten(k, b) } }));
-      return an ? [...hinaus(buch.blaetter, (tag, b) => ({ tag, ereignisse: [...b.ereignisse] })), ...hinaus(buch.monate, (monat) => ({ monat }))] : [];
+      return an() ? [...hinaus(buch.blaetter, (tag, b) => ({ tag, ereignisse: [...b.ereignisse] })), ...hinaus(buch.monate, (monat) => ({ monat }))] : [];
     },
     gesendet({ daten, stand }) { const b = daten.geraet === buch.geraet && (daten.tag ? buch.blaetter[daten.tag] : buch.monate[daten.monat]); if (b) { b.gesendet = stand; sichereBald(); } },
   };

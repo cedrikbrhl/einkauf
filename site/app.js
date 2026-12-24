@@ -7,6 +7,7 @@ import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
+import { ERSTER, codeText, liesCode, mitgliederVon, namenVon, anleitung, fehlerText } from './haushalt.js';
 import { aufnahme, gleite, kurve } from './gleiten.js';
 import { kannTreiben, treibe } from './antrieb.js';
 import { wacheFassung } from './fassung.js';
@@ -21,6 +22,8 @@ const $ = (id) => document.getElementById(id);
 const merke = {
   lies(k) { try { return localStorage.getItem(`einkauf-${k}`); } catch { return null; } },
   setze(k, v) { try { localStorage.setItem(`einkauf-${k}`, v); } catch { /* gesperrt: gilt nur bis zum Schließen */ } },
+  /** Alles von der letzten Person. Nur Eigenheiten des Geräts bleiben und wer das Mitschreiben ausgeschaltet hat. */
+  vergiss() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('einkauf-') && k !== 'einkauf-tastatur' && !(k === 'einkauf-protokoll-aus' && localStorage.getItem(k))) localStorage.removeItem(k); } catch { /* gesperrt */ } },
 };
 const gesperrt = { getItem() { throw new Error('kein Speicher'); }, setItem() { throw new Error('kein Speicher'); } };
 let ablage = gesperrt;
@@ -33,14 +36,18 @@ const zugang = emulator ? { apiKey: 'demo', projectId: 'demo-einkauf' } : FIREBA
 const probe = !zugang && new URLSearchParams(location.search).has('neu');
 const speicher = zugang ? abgleichSpeicher({ ablage }) : lokalerSpeicher({ ablage, start: () => (probe ? { artikel: {}, liste: {}, kaeufe: {}, listen: {} } : beispiel(Date.now())) });
 /** Wie viele hier zusammen einkaufen. Wer allein ist, wird geduzt; sobald jemand dazukommt, heißt es „ihr“. */
-const personen = () => (probe ? 1 : 2);
+const personen = () => (!zugang ? (probe ? 1 : 2) : haushalt === ERSTER ? 2 : Math.max(1, mitglieder().length));
 const jeNach = (ihr, du) => (personen() > 1 ? ihr : du), euchAlle = () => (personen() === 2 ? 'euch beide' : 'euch alle');
-/** 'ja', 'nein' oder 'offen' (Firebase hat noch nicht geantwortet). Wer schon angemeldet war, sieht die Liste sofort. */
-let anmeldung = !zugang || merke.lies('angemeldet') ? 'ja' : 'offen', firebase = null, ohneNetz = false;
+let ich = merke.lies('ich') || (zugang ? null : 'cedrik');
+/** Der Haushalt dieses Geräts: ERSTER oder eine Kennung. Geräte von vor den Konten kennen ihn nicht, sie gehören alle zum ersten. */
+let haushalt = merke.lies('haushalt') || (merke.lies('angemeldet') && ich ? ERSTER : null), haushaltDaten = null;
+try { haushaltDaten = JSON.parse(merke.lies('mitglieder')); } catch { /* unlesbar: kommt gleich vom Server */ }
+const mitglieder = () => mitgliederVon(haushaltDaten);
+/** 'ja', 'nein', 'offen' (Firebase hat noch nicht geantwortet), 'haushalt' (angemeldet, aber noch ohne) oder 'stoerung' (kein Netz beim ersten Mal). Wer schon angemeldet war, sieht die Liste sofort. */
+let anmeldung = !zugang || (merke.lies('angemeldet') && haushalt) ? 'ja' : 'offen', firebase = null, ohneNetz = false, neuerName = '', frischAngemeldet = false;
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-let ich = merke.lies('ich');
 /** Was wird benutzt, was korrigiert, was hakt? Nur für die eigene Auswertung (protokoll.js). */
-const buch = protokollbuch({ ablage, wer: () => ich, neueId, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
+const buch = protokollbuch({ ablage, wer: () => ich, neueId, vorgabe: () => haushalt === ERSTER, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
 document.addEventListener('click', (e) => { const n = knopfName(e.target.closest?.('[data-f]')?.dataset.f); if (n) buch.notiere(n); });
 for (const art of ['error', 'unhandledrejection']) addEventListener(art, (e) => {
   const f = e.reason ?? e.error; if (!f && !e.message) return;
@@ -191,8 +198,8 @@ function zeichne() {
   if (finger.size || zieht() || wischen.unterwegs()) { wartet = true; return; }
   wartet = false;
   if (anmeldung !== 'ja') return zeichneAnmeldung();
-  if (!ich) return zeichneStart();
-  if (probe && L.brauchtStart(speicher.stand())) return zeichneStartfragen();
+  if (!ich) return zeichneName();
+  if ((zugang ? haushalt !== ERSTER && speicher.status().geladen : probe) && L.brauchtStart(speicher.stand())) { if (!$('liste').querySelector('.start.fragen')) zeichneStartfragen(); return; }
   for (const id of ['kopf', 'leiste', 'meldungen']) $(id).hidden = false;
   const stand = sicht(), jetzt = Date.now(), geladen = !zugang || speicher.status().geladen;
   if (geladen && laden !== 'alle' && !L.ladenwahl(stand).an.has(laden)) stelleUm('alle');
@@ -236,23 +243,58 @@ function nurInhalt() {
   for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
 }
 
-const ANMELDEFEHLER = {
-  'auth/invalid-credential': 'E-Mail oder Passwort stimmt nicht.', 'auth/wrong-password': 'E-Mail oder Passwort stimmt nicht.', 'auth/user-not-found': 'E-Mail oder Passwort stimmt nicht.', 'auth/invalid-email': 'Diese E-Mail-Adresse ist unvollständig.',
-  'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten.', 'auth/network-request-failed': 'Keine Verbindung. Zum Anmelden brauchst du einmal Netz.', 'auth/user-disabled': 'Dieser Zugang ist gesperrt.',
-};
-function zeichneAnmeldung() {
-  if ($('liste').querySelector(`[data-anmeldung="${anmeldung}"]`)) return; // Getipptes nicht wegwerfen
+/** Seite vor der Liste: Bild, Überschrift, Text, Formular. `los` wirft bei Fehlern, der Text steht dann über dem Knopf. */
+function zeichneSeite(kennung, { symbol, titel, text, felder = [], knopf, waehrend, los, neben = [], klein }) {
   nurInhalt();
-  if (anmeldung === 'offen') return $('liste').replaceChildren(h('div', { class: 'start', 'data-anmeldung': 'offen' }, h('p', {}, 'Einen Moment …')));
-  const mail = h('input', { class: 'text', type: 'email', placeholder: 'E-Mail', 'aria-label': 'E-Mail', autocomplete: 'username', autocapitalize: 'none', required: true });
-  const wort = h('input', { class: 'text', type: 'password', placeholder: 'Passwort', 'aria-label': 'Passwort', autocomplete: 'current-password', required: true });
-  const fehler = h('p', { class: 'fehler', role: 'alert' }), knopf = h('button', { class: 'chip voll' }, 'Anmelden');
-  const los = async (e) => {
-    e.preventDefault(); fehler.textContent = ''; knopf.disabled = true; knopf.textContent = 'Anmelden …';
-    try { await firebase.anmelden(mail.value.trim(), wort.value); } catch (f) { fehler.textContent = ANMELDEFEHLER[f.code] || `Das hat nicht geklappt (${f.code || 'unbekannt'}).`; }
-    knopf.disabled = false; knopf.textContent = 'Anmelden';
+  const fehler = h('p', { class: 'fehler', role: 'alert' }), taste = knopf && h('button', { class: 'chip voll', 'data-f': 'weiter' }, knopf);
+  const sende = async (e) => {
+    e.preventDefault(); fehler.textContent = ''; taste.disabled = true; taste.textContent = waehrend || 'Einen Moment …';
+    try { await los(); } catch (f) { fehler.textContent = typeof f === 'string' ? f : fehlerText(f); }
+    taste.disabled = false; taste.textContent = knopf;
   };
-  $('liste').replaceChildren(h('div', { class: 'start', 'data-anmeldung': 'nein' }, bild({ symbol: '🛒' }), h('h1', {}, 'Einkauf'), h('p', {}, 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.'), h('form', { class: 'anmeldung', onsubmit: los }, mail, wort, fehler, knopf)));
+  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, symbol && bild({ symbol }), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
+    knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder, fehler, taste),
+    neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein)));
+  window.scrollTo(0, 0);
+}
+const feld = (name, eig) => h('input', { class: 'text', type: 'text', placeholder: name, 'aria-label': name, required: true, ...eig });
+const nameFeld = (value = '') => feld('Dein Vorname', { name: 'vorname', autocomplete: 'given-name', autocapitalize: 'words', maxlength: 30, value });
+const wortFeld = (neu) => feld(neu ? 'Passwort, mindestens 8 Zeichen' : 'Passwort', { type: 'password', autocomplete: neu ? 'new-password' : 'current-password', minlength: neu ? 8 : null });
+
+let raus = merke.lies('raus');
+function zeichneAnmeldung(neu) {
+  if (!neu && $('liste').querySelector(`[data-anmeldung="${anmeldung}"]`)) return; // Getipptes nicht wegwerfen
+  if (anmeldung === 'offen') return zeichneSeite('offen', { text: 'Einen Moment …' });
+  if (anmeldung === 'stoerung') return zeichneSeite('stoerung', { symbol: '📶', titel: 'Keine Verbindung', text: 'Beim ersten Mal braucht die App kurz Netz. Danach geht es auch ohne.', knopf: 'Nochmal versuchen', waehrend: 'Wird versucht …', los: () => findeHeim() });
+  if (anmeldung === 'haushalt') return zeichneBeitritt();
+  zeichneEingang(neu?.art, neu?.mail);
+}
+/** Anmelden, Konto anlegen oder Passwort vergessen. Die E-Mail wandert beim Wechseln mit. */
+function zeichneEingang(art = 'anmelden', bisher = '') {
+  const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
+  const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
+  if (art === 'neu') return zeichneSeite('nein', { symbol: '🛒', titel: 'Konto anlegen', text: 'Du brauchst dazu einen Code. Den bekommst du von der Person, die dich eingeladen hat.', felder: [name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
+    los: async () => { neuerName = name.value.trim(); if (!neuerName) throw 'Gib deinen Vornamen ein.'; await firebase.registriere(mail.value.trim(), wort.value, neuerName); },
+    neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'Die Listen liegen bei Google Firebase in Frankfurt. Wer die App betreibt, könnte sie technisch einsehen.' });
+  if (art === 'vergessen') return zeichneSeite('nein', { symbol: '🔑', titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
+    los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { symbol: '📬', titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ mail: an })]] }); },
+    neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
+  zeichneSeite('nein', { symbol: '🛒', titel: 'Einkauf', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
+    los: async () => { frischAngemeldet = true; try { await firebase.anmelden(mail.value.trim(), wort.value); } catch (e) { frischAngemeldet = false; throw e; } },
+    neben: [zu('neu', 'Konto anlegen'), zu('vergessen', 'Passwort vergessen?')] });
+}
+/** Angemeldet, aber noch ohne Haushalt: Ein Code führt in einen bestehenden oder gründet einen neuen. */
+function zeichneBeitritt() {
+  const bekannt = firebase.name() || neuerName, name = nameFeld(), code = feld('Code, z. B. ABCD-2345', { autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', 'data-f': 'code' });
+  zeichneSeite('haushalt', { symbol: '🏡', titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Code geht es weiter.' : 'Gib den Code ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.',
+    felder: [!bekannt && name, code], knopf: 'Weiter', waehrend: 'Wird geprüft …',
+    los: async () => {
+      const c = liesCode(code.value), n = bekannt || name.value.trim();
+      if (!n) throw 'Gib deinen Vornamen ein.'; if (!c) throw 'Ein Code hat acht Zeichen, zum Beispiel ABCD-2345.';
+      const da = await firebase.loeseEin(c, n); if (!firebase.name()) firebase.setzeName(n).catch(() => {});
+      raus = null; merke.setze('raus', ''); betrete(da);
+    },
+    neben: [['Abmelden', (e) => { e.currentTarget.disabled = true; verlasseGeraet(true); }], ['Konto löschen', () => zeigeKontoLoeschen()]] });
 }
 
 /** Eine Zeile unter dem Titel, nur wenn etwas nicht stimmt. */
@@ -265,14 +307,14 @@ function lage() {
   return !ohneNetz ? null : navigator.onLine === false ? 'Ohne Netz. Änderungen werden nachgeholt.' : 'Verbindung wird gesucht. Änderungen werden nachgeholt.';
 }
 
-function zeichneStart() {
-  nurInhalt();
-  $('liste').replaceChildren(h('div', { class: 'start' }, bild({ symbol: '👋' }),
-    h('h1', {}, 'Wer kauft ein?'),
-    h('p', {}, 'Die App merkt sich das auf diesem Gerät. So weiß sie, wer etwas eingetragen hat und in welchem Laden du gerade bist.'),
-    h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', onclick: () => {
-      ich = n.toLowerCase(); merke.setze('ich', ich); zeichne();
-    } }, n)))));
+/** Nur der erste Haushalt, und nur, wenn das Konto noch keinen Namen hat: Unter ihm stehen dort die alten Einkäufe. */
+function zeichneName() {
+  if ($('liste').querySelector('[data-anmeldung=name]')) return;
+  const name = nameFeld();
+  zeichneSeite('name', { symbol: '👋', titel: 'Wie heißt du?', text: 'Die App fragt nur einmal. So weiß sie, wer etwas eingetragen hat.', felder: [name], knopf: 'Weiter', los: async () => {
+    const n = name.value.trim(); if (!n) throw 'Gib deinen Vornamen ein.';
+    ich = n.toLowerCase(); merke.setze('ich', ich); firebase.setzeName(n).catch(() => {}); zeichne();
+  } });
 }
 
 /** Neuer Haushalt: zwei Fragen, damit die Artikel gleich in den richtigen Läden stehen. */
@@ -1143,21 +1185,19 @@ function zeigeApps(hier) {
 /* ---------- Einstellungen ---------- */
 /** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
 function zeigeEinstellungen(gleich) {
-  abmeldenSicher = false;
   verlasseBlatt(); delete $('blatt').dataset.laden;
-  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung };
+  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen };
   const heim = () => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus({ preventScroll: true }); });
   const zeile = (ziel, name, wert) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](heim)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
   const anzahl = () => { const n = L.karten(stand()).length; return n ? `${n} an` : 'Aus'; };
   const male = () => fuelleBlatt(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
-      h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
+    zugang && firebase && h('div', { class: 'zeilen' }, haushalt !== ERSTER && zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', firebase.name()),
+      haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte')),
     h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
     h('div', { class: 'zeilen' }, zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Nutzung mitschreiben', buch.an() ? 'An' : 'Aus'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
-    h('div', { class: 'unten' }, zugang ? h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden')
-      : h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
+    !zugang && h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
   if (seiten[gleich]) seiten[gleich](heim); else male();
   oeffneBlatt();
 }
@@ -1172,6 +1212,100 @@ function zeigeKarten(zurueck) {
 function zeigeAuswertung(zurueck) {
   unterseite('Auswertung', zurueck, h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
     h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`));
+}
+
+/* ---------- Konto und Haushalt ---------- */
+/** Ein Knopf, der etwas am Server ändert. Mit `frage` erst beim zweiten Tippen. Fehler stehen darunter. */
+function tatknopf({ text, frage, waehrend = 'Einen Moment …', tue, klasse, f }) {
+  let sicher = !frage;
+  const fehler = h('p', { class: 'fehler', role: 'alert' });
+  const knopf = h('button', { type: 'button', class: klasse, 'data-f': f, onclick: async () => {
+    if (!sicher) { sicher = true; knopf.textContent = frage; return; }
+    fehler.textContent = ''; knopf.disabled = true; knopf.textContent = waehrend;
+    try { await tue(knopf); } catch (e) { fehler.textContent = fehlerText(e); }
+    knopf.disabled = false; knopf.textContent = text; sicher = !frage;
+  } }, text);
+  return [knopf, fehler];
+}
+/** Ein Code zum Weitergeben. Geteilt wird die ganze Anleitung, dann muss niemand etwas erklären. */
+function codeKarte(code, art, klein) {
+  const text = anleitung(location.origin + location.pathname, code, art);
+  const teile = async (e) => {
+    const knopf = e.currentTarget;
+    if (navigator.share) return navigator.share({ text }).catch(() => {});
+    try { await navigator.clipboard.writeText(text); knopf.textContent = 'Kopiert'; } catch { knopf.textContent = 'Bitte abtippen'; }
+  };
+  return h('div', { class: 'code' }, h('span', { class: 'zahl', 'aria-label': `Code ${[...code].join(' ')}` }, codeText(code)), klein && h('span', { class: 'klein' }, klein), h('button', { class: 'chip voll', 'data-f': 'teilen', onclick: teile }, navigator.share ? 'Anleitung mit Code teilen' : 'Anleitung mit Code kopieren'));
+}
+const tagText = (ms) => new Date(ms).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+function zeigeHaushalt(zurueck) {
+  let einladung = null;
+  try { einladung = JSON.parse(merke.lies('einladung')); } catch { /* unlesbar: neue */ }
+  if (!(einladung?.bis > Date.now())) einladung = null;
+  const chef = () => mitglieder().find((m) => m.uid === ich)?.gruender, wen = h('ul', { class: 'mitglieder' }), laden = h('div', {}), unten = h('div', { class: 'unten' });
+  const maleLaden = () => laden.replaceChildren(...(einladung ? [codeKarte(einladung.code, 'einladung', `Gilt bis ${tagText(einladung.bis)} und nur einmal.`)]
+    : tatknopf({ text: 'Jemanden einladen', klasse: 'chip voll', f: 'einladen', waehrend: 'Code wird erstellt …', tue: async () => { einladung = await firebase.ladeEin(haushalt); merke.setze('einladung', JSON.stringify(einladung)); maleLaden(); } })));
+  let anzahl = 0;
+  const male = () => {
+    const alle = mitglieder(), allein = alle.length < 2;
+    if (anzahl && alle.length > anzahl && einladung) { einladung = null; merke.setze('einladung', ''); maleLaden(); } // der Code ist verbraucht
+    anzahl = alle.length;
+    wen.replaceChildren(...alle.map((m) => h('li', {}, h('span', { class: 'name' }, m.name, m.uid === ich && h('span', { class: 'leise' }, ' (du)')),
+      chef() && m.uid !== ich && h('span', { class: 'tat' }, tatknopf({ text: 'Entfernen', frage: `${m.name} wirklich entfernen?`, f: `entferne-${m.uid}`, tue: () => firebase.entferne(haushalt, m.uid) })))));
+    unten.replaceChildren(...tatknopf({ text: allein ? 'Haushalt löschen' : 'Haushalt verlassen', klasse: 'loeschen', f: 'verlassen', waehrend: allein ? 'Wird gelöscht …' : 'Einen Moment …',
+      frage: allein ? 'Wirklich löschen? Alle Listen und Einkäufe sind dann weg' : 'Wirklich verlassen? Die Listen bleiben bei den anderen', tue: async () => { await verlasseHaushalt(); await verlasseGeraet(false, true); } }));
+  };
+  maleLaden(); male();
+  unterseite('Haushalt', zurueck, h('div', { class: 'feld' }, wen), h('div', { class: 'feld' }, laden),
+    h('p', { class: 'klein' }, 'Alle im Haushalt sehen und ändern dieselben Listen.'), unten);
+  haushaltNeu = () => { if (wen.isConnected) male(); };
+}
+/** Erst den Abgleich anhalten: Sonst sähe man beim Löschen zu, wie sich die Liste leert. */
+async function verlasseHaushalt() {
+  gehtGerade = true; speicher.trenne();
+  try { await firebase.verlasse(haushalt); } catch (e) { gehtGerade = false; speicher.verbinde(firebase.tor); throw e; }
+  haushalt = null; merke.setze('haushalt', '');
+}
+function zeigeKonto(zurueck) {
+  abmeldenSicher = false;
+  const erster = haushalt === ERSTER, name = nameFeld(firebase.name()), hinweis = h('p', { class: 'fehler', role: 'alert' }), post = h('p', { class: 'klein' });
+  const sichere = async () => {
+    const n = name.value.trim(); hinweis.textContent = '';
+    if (!n) { name.value = firebase.name(); return; }
+    if (n !== firebase.name()) try { await firebase.benenne(haushalt, n); } catch (e) { hinweis.textContent = fehlerText(e); }
+  };
+  name.addEventListener('change', sichere);
+  unterseite('Konto', zurueck, !erster && h('form', { class: 'feld', onsubmit: (e) => { e.preventDefault(); name.blur(); } }, h('p', { class: 'ueber' }, 'Dein Name'), name, hinweis),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Angemeldet mit'), h('p', { class: 'mail' }, firebase.mail())),
+    h('div', { class: 'wahl' }, tatknopf({ text: 'Passwort ändern', klasse: 'chip', f: 'passwort', waehrend: 'Wird geschickt …', tue: async () => { await firebase.passwortVergessen(firebase.mail()); post.textContent = 'Du bekommst eine E-Mail mit einem Link. Er landet manchmal im Spam-Ordner.'; } })), post,
+    h('div', { class: 'unten' }, h('button', { class: 'loeschen', 'data-f': 'abmelden', onclick: meldeAb }, 'Auf diesem Gerät abmelden'), !erster && h('button', { class: 'loeschen', 'data-f': 'konto-loeschen', onclick: () => wandle(() => zeigeKontoLoeschen(() => wandle(() => zeigeKonto(zurueck)))) }, 'Konto löschen')));
+}
+/** Aus den Einstellungen oder, ohne `zurueck`, von der Seite für den Code. */
+function zeigeKontoLoeschen(zurueck) {
+  const wort = wortFeld(false), fehler = h('p', { class: 'fehler', role: 'alert' }), knopf = h('button', { class: 'chip voll', 'data-f': 'endgueltig' }, 'Konto endgültig löschen'), allein = haushalt && mitglieder().length < 2;
+  const los = async (e) => {
+    e.preventDefault(); fehler.textContent = ''; knopf.disabled = true; knopf.textContent = 'Wird gelöscht …';
+    try { await firebase.pruefePasswort(wort.value); if (haushalt) await verlasseHaushalt(); gehtGerade = true; await firebase.loescheKonto(); await verlasseGeraet(true); return; } catch (f) { fehler.textContent = f?.code === 'auth/invalid-credential' ? 'Das Passwort stimmt nicht.' : fehlerText(f); }
+    knopf.disabled = false; knopf.textContent = 'Konto endgültig löschen';
+  };
+  const text = !haushalt ? 'Deine E-Mail-Adresse und dein Name werden gelöscht.' : allein ? 'Dein Konto, alle Listen und alle Einkäufe werden gelöscht. Das lässt sich nicht zurücknehmen.' : 'Dein Konto wird gelöscht. Die Listen bleiben bei den anderen im Haushalt. Das lässt sich nicht zurücknehmen.';
+  const zeige = () => unterseite('Konto löschen', zurueck || schliesseBlatt, h('p', {}, text), h('form', { class: 'anmeldung', onsubmit: los }, wort, fehler, knopf));
+  if (zurueck) return zeige();
+  verlasseBlatt(); delete $('blatt').dataset.laden; zeige(); oeffneBlatt();
+}
+/** Nur für den Betreiber: Codes, mit denen andere einen eigenen Haushalt gründen. */
+function zeigeGruendungen(zurueck) {
+  const offen = h('div', { class: 'codes' }), zahl = h('p', { class: 'klein' }, 'Wird geladen …');
+  const lade = async () => {
+    try {
+      const alle = await firebase.gruendungen(), frei = alle.filter((g) => !g.haushalt), n = alle.length - frei.length;
+      offen.replaceChildren(...frei.map((g) => h('div', { class: 'feld' }, codeKarte(g.code, 'gruendung', `Erstellt am ${tagText(g.seit)}, noch frei.`), h('span', { class: 'tat' }, tatknopf({ text: 'Code löschen', frage: 'Wirklich löschen?', f: 'code-weg', tue: async () => { await firebase.loescheGruendung(g.code); await lade(); } })))));
+      zahl.textContent = n === 0 ? 'Bisher hat noch niemand einen Haushalt gegründet.' : `${n === 1 ? 'Ein Code wurde' : `${n} Codes wurden`} schon benutzt.`;
+    } catch (e) { zahl.textContent = fehlerText(e); }
+  };
+  unterseite('Neue Haushalte', zurueck, h('p', { class: 'klein' }, 'Mit einem Code gründet jemand einen eigenen Haushalt mit eigenen Listen. Jeder Code gilt einmal. Weitere Personen lädt der Haushalt selbst ein.'),
+    h('div', { class: 'wahl' }, tatknopf({ text: 'Neuen Code erstellen', klasse: 'chip', f: 'neuer-code', waehrend: 'Wird erstellt …', tue: async () => { await firebase.neueGruendung(); await lade(); } })), offen, zahl);
+  lade();
 }
 
 const giltFuer = () => jeNach(` Gilt für ${euchAlle()}.`, '');
@@ -1190,6 +1324,7 @@ const tipps = () => [
   ['↔️', 'Wischen und sortieren', `Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern.${giltFuer()}`],
   ['📝', jeNach('Eure Listen', 'Deine Listen'), `Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen.${jeNach(` Alles gilt für ${euchAlle()}.`, '')}`],
   ['💳', 'Händler-App', `Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ${jeNach('ihr nicht habt', 'du nicht hast')}, schaltest du in den Einstellungen aus.`],
+  ...(zugang && haushalt !== ERSTER ? [['🏡', 'Zusammen einkaufen', 'Unter Einstellungen → Haushalt lädst du jemanden ein. Alle im Haushalt sehen und ändern dieselben Listen.']] : []),
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
 /* ---------- Läden ---------- */
@@ -1284,7 +1419,7 @@ function weiseHin() {
 }
 
 /* ---------- Abgleich ---------- */
-let abmeldenSicher = false;
+let abmeldenSicher = false, gehtGerade = false, haushaltNeu = null, betrete = () => {}, findeHeim = async () => {};
 async function meldeAb(e) {
   const knopf = e.currentTarget;
   if (!firebase) return;
@@ -1295,8 +1430,15 @@ async function meldeAb(e) {
     knopf.textContent = alles ? 'Wirklich abmelden?' : 'Noch nicht alles gesendet. Trotzdem abmelden und diese Änderungen verlieren?';
     return;
   }
-  merke.setze('angemeldet', ''); speicher.leeren();
-  await firebase.abmelden();
+  verlasseGeraet(true);
+}
+/** Räumt dieses Gerät leer und beginnt neu. Mit `abmelden` auch ohne Konto, sonst bleibt es angemeldet. */
+async function verlasseGeraet(abmelden, notiz) {
+  const konto = merke.lies('konto');
+  speicher.leeren(); buch.vergiss(); merke.vergiss();
+  if (!abmelden && konto) merke.setze('konto', konto);
+  if (notiz) merke.setze('raus', 'ja');
+  try { await (abmelden ? firebase.abmelden() : firebase.raeumeGeraet()); } catch { /* der Rest gelingt beim Neuladen */ }
   location.reload();
 }
 async function verbinde() {
@@ -1325,12 +1467,36 @@ async function verbinde() {
   setInterval(horche, 5000);
   document.addEventListener('pointerdown', () => horche(6000), true); // wer tippt, schaut gerade hin
   window.addEventListener('online', () => { if (da) wache.wecke(); });
-  firebase.beiAnmeldung((angemeldet) => {
-    da = angemeldet; anmeldung = angemeldet ? 'ja' : 'nein';
-    merke.setze('angemeldet', angemeldet ? 'ja' : '');
-    if (angemeldet) speicher.verbinde(firebase.tor); else speicher.trenne();
-    zeichne();
-    if (angemeldet) setTimeout(() => { raeumeProtokoll(); sende(); }, 5000);
+  let horcheHaushalt = null;
+  betrete = (neu) => {
+    haushalt = neu; merke.setze('haushalt', neu); merke.setze('angemeldet', 'ja'); firebase.waehle(neu);
+    if (neu !== ERSTER) ich = nutzer.uid;
+    else if (ich) { if (!firebase.name()) firebase.setzeName(ich[0].toUpperCase() + ich.slice(1)).catch(() => {}); } // Geräte von vor den Konten: Der Name zieht einmal ins Konto um
+    else ich = (firebase.name() || neuerName).trim().toLowerCase() || null;
+    if (ich) merke.setze('ich', ich);
+    horcheHaushalt?.(); horcheHaushalt = neu === ERSTER ? null : firebase.lauscheHaushalt(neu, (d) => {
+      haushaltDaten = d; merke.setze('mitglieder', JSON.stringify({ gruender: d.gruender, mitglieder: d.mitglieder })); zeichne(); if ($('blatt').open) haushaltNeu?.();
+    }, () => firebase.binDraussen(neu).then((ja) => { if (ja && !gehtGerade) verlasseGeraet(false, true); }, () => {}));
+    if (neu === ERSTER) firebase.istBetreiber().then((ja) => merke.setze('betreiber', ja ? 'ja' : ''), () => {});
+    da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne();
+    setTimeout(() => { raeumeProtokoll(); sende(); }, 5000);
+  };
+  let nutzer = null;
+  findeHeim = async () => {
+    let neu;
+    try { neu = await firebase.findeHaushalt(); } catch { anmeldung = 'stoerung'; return zeichne(); }
+    if (haushalt && neu !== haushalt) return verlasseGeraet(false); // was hier lag, gehört woandershin
+    if (neu) return betrete(neu);
+    anmeldung = 'haushalt'; zeichne();
+  };
+  firebase.beiAnmeldung((wer) => {
+    nutzer = wer;
+    if (!wer) { da = false; anmeldung = 'nein'; merke.setze('angemeldet', ''); horcheHaushalt?.(); horcheHaushalt = null; speicher.trenne(); return zeichne(); }
+    const vorher = merke.lies('konto'), frisch = frischAngemeldet; frischAngemeldet = false;
+    merke.setze('konto', wer.uid);
+    if (vorher && vorher !== wer.uid) return verlasseGeraet(false);
+    if (haushalt && !frisch) return betrete(haushalt);
+    anmeldung = 'offen'; zeichne(); findeHeim();
   });
   const nochmal = () => { if (da && speicher.status().fehler) speicher.verbinde(firebase.tor); };
   setInterval(() => { if (!document.hidden) nochmal(); }, 60e3);

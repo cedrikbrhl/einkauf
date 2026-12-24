@@ -1,11 +1,14 @@
 // Einkauf: die Verbindung zu Firebase. Nur hier kommt die Bibliothek vor. Anmeldung plus das „Tor“ für abgleich.js.
 import { initializeApp } from './firebase/firebase-app.js';
-import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, connectAuthEmulator } from './firebase/firebase-auth.js';
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, connectAuthEmulator,
+  createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider, deleteUser,
+} from './firebase/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager, connectFirestoreEmulator, collection, doc, query, where, onSnapshot, writeBatch, setDoc, updateDoc,
-  getDocFromCache, getDocFromServer, getDocs, deleteDoc, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
+  getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, deleteDoc, deleteField, runTransaction, limit, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
 } from './firebase/firebase-firestore.js';
 import { verschachtelt } from './logic.js';
+import { ERSTER, wurzel, neuerCode, nachfolge, EINLADUNG_TAGE } from './haushalt.js';
 
 /** Käufe der letzten sechs Monate reichen für Vorschläge und „Zuletzt verwendet“ und halten den Verbrauch klein. */
 const KAEUFE_DAUER = 180 * 864e5;
@@ -26,11 +29,14 @@ export function starteFirebase(config, emulator) {
     connectAuthEmulator(auth, `http://${emulator}:9099`, { disableWarnings: true });
     connectFirestoreEmulator(db, emulator, 8080);
   }
-  const ref = (o) => doc(db, o.sammlung, o.id);
+  auth.languageCode = 'de'; // für die E-Mail „Passwort vergessen“
+  /** Wo die Daten dieses Haushalts liegen. Leer: ganz oben, der erste Haushalt. */
+  let ort = '';
+  const ref = (o) => doc(db, ort + o.sammlung, o.id);
 
   const tor = {
     lausche(sammlung, melde, fehler) {
-      const quelle = collection(db, sammlung);
+      const quelle = collection(db, ort + sammlung);
       let daten = null;
       return onSnapshot(sammlung === 'kaeufe' ? query(quelle, where('am', '>=', kaeufeAb())) : quelle, { includeMetadataChanges: true }, (snap) => {
         if (!daten || snap.docChanges().length) daten = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
@@ -61,22 +67,93 @@ export function starteFirebase(config, emulator) {
     },
   };
 
+  /* ---------- Konto und Haushalt ---------- */
+  // Alles hier braucht den Server und geht darum durch runTransaction: Ohne Netz scheitert es gleich, statt später heimlich nachzukommen.
+  const FRIST = 15e3, SAMMLUNGEN = ['artikel', 'liste', 'kaeufe', 'listen', 'protokoll'];
+  const mitFrist = (p) => Promise.race([p, new Promise((_, nein) => setTimeout(nein, FRIST, { code: 'unavailable' }))]);
+  const tue = (fn) => mitFrist(runTransaction(db, async (t) => fn(t)));
+  const lies = async (...pfad) => { const d = await mitFrist(getDocFromServer(doc(db, ...pfad))); return d.exists() ? d.data() : null; };
+  const abgelehnt = (e) => { if (e.code === 'permission-denied') return null; throw e; };
+  const uid = () => auth.currentUser.uid, eintrag = (name) => ({ name: name.trim().slice(0, 30), seit: Date.now() });
+
+  const konten = {
+    mail: () => auth.currentUser?.email || '',
+    name: () => auth.currentUser?.displayName || '',
+    async registriere(mail, passwort, name) { const { user } = await createUserWithEmailAndPassword(auth, mail, passwort); await updateProfile(user, { displayName: name }); },
+    setzeName: (name) => updateProfile(auth.currentUser, { displayName: name }),
+    passwortVergessen: (mail) => sendPasswordResetEmail(auth, mail).catch((e) => { if (e.code !== 'auth/user-not-found') throw e; }),
+
+    /** Zu welchem Haushalt gehört dieses Konto? null: noch zu keinem. Wirft, wenn der Server nicht antwortet. */
+    async findeHaushalt() {
+      const h = (await lies('nutzer', uid()).catch(abgelehnt))?.haushalt;
+      if (h && await lies('haushalte', h).catch(abgelehnt)) return h;
+      return lies('listen', 'zuhause').then(() => ERSTER, abgelehnt); // wen die Regeln ganz oben hineinlassen, der gehört zum ersten
+    },
+    /** Sicher nicht mehr dabei? Nur wenn die Regeln sonst antworten, sonst liegt es womöglich an ihnen. */
+    async binDraussen(h) { await lies('nutzer', uid()); return !await lies('haushalte', h).catch(abgelehnt); },
+    lauscheHaushalt: (h, melde, weg) => onSnapshot(doc(db, 'haushalte', h), (d) => { if (d.exists()) melde(d.data()); else if (!d.metadata.fromCache) weg(); }, (e) => { if (e.code === 'permission-denied') weg(); }),
+
+    /** Ein Code, zwei Bedeutungen: Einladung in einen Haushalt oder Erlaubnis für einen neuen. Ergebnis: der Haushalt. */
+    async loeseEin(code, name) {
+      const einladung = await lies('einladungen', code), ich = uid();
+      if (einladung) {
+        if (einladung.bis.toMillis() < Date.now()) throw { code: 'code-abgelaufen' };
+        const h = einladung.haushalt;
+        await tue((t) => { t.update(doc(db, 'haushalte', h), { [`mitglieder.${ich}`]: eintrag(name), code }); t.delete(doc(db, 'einladungen', code)); t.set(doc(db, 'nutzer', ich), { haushalt: h }); });
+        return h;
+      }
+      const gruendung = await lies('gruendung', code);
+      if (!gruendung) throw { code: 'code-unbekannt' };
+      if (gruendung.haushalt) throw { code: 'code-verbraucht' };
+      const h = doc(collection(db, 'haushalte')).id;
+      await tue((t) => { t.set(doc(db, 'haushalte', h), { gruender: ich, mitglieder: { [ich]: eintrag(name) }, seit: Date.now(), code }); t.update(doc(db, 'gruendung', code), { haushalt: h }); t.set(doc(db, 'nutzer', ich), { haushalt: h }); });
+      return h;
+    },
+    async ladeEin(h) {
+      const code = neuerCode(), bis = Date.now() + EINLADUNG_TAGE * 864e5;
+      await tue((t) => { t.set(doc(db, 'einladungen', code), { haushalt: h, von: uid(), bis: new Date(bis) }); });
+      return { code, bis };
+    },
+    benenne: (h, name) => tue((t) => { t.update(doc(db, 'haushalte', h), { [`mitglieder.${uid()}.name`]: name }); }).then(() => updateProfile(auth.currentUser, { displayName: name })),
+    entferne: (h, wen) => tue((t) => { t.update(doc(db, 'haushalte', h), { [`mitglieder.${wen}`]: deleteField() }); }),
+    /** Gehen. Wer als Letztes geht, nimmt alle Daten mit. */
+    async verlasse(h) {
+      const da = await lies('haushalte', h), ich = uid(), erbe = nachfolge(da, ich), hier = doc(db, 'haushalte', h);
+      if (erbe) return tue((t) => { t.update(hier, { [`mitglieder.${ich}`]: deleteField(), ...(da.gruender === ich && { gruender: erbe }) }); t.delete(doc(db, 'nutzer', ich)); });
+      for (const s of SAMMLUNGEN) {
+        const { docs } = await mitFrist(getDocsFromServer(collection(db, wurzel(h) + s)));
+        for (let i = 0; i < docs.length; i += STAPEL) await tue((t) => { for (const d of docs.slice(i, i + STAPEL)) t.delete(d.ref); });
+      }
+      return tue((t) => { t.delete(hier); t.delete(doc(db, 'nutzer', ich)); });
+    },
+    pruefePasswort: (passwort) => reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, passwort)),
+    async loescheKonto() { await tue((t) => { t.delete(doc(db, 'nutzer', uid())); }); await deleteUser(auth.currentUser); },
+
+    /** Nur der Betreiber darf Codes für neue Haushalte sehen und ausgeben. */
+    istBetreiber: () => getDocsFromServer(query(collection(db, 'gruendung'), limit(1))).then(() => true, (e) => { abgelehnt(e); return false; }),
+    gruendungen: async () => (await mitFrist(getDocsFromServer(collection(db, 'gruendung')))).docs.map((d) => ({ code: d.id, ...d.data() })).sort((a, b) => b.seit - a.seit),
+    async neueGruendung() { const code = neuerCode(); await tue((t) => { t.set(doc(db, 'gruendung', code), { seit: Date.now() }); }); return code; },
+    loescheGruendung: (code) => tue((t) => { t.delete(doc(db, 'gruendung', code)); }),
+  };
+
   return {
     tor,
     /** Das Nutzungsprotokoll läuft neben dem Abgleich her: Scheitert es, merkt die Liste nichts davon. */
     protokoll: {
-      schreibe: (id, daten) => setDoc(doc(db, 'protokoll', id), daten),
-      raeume: async (ab) => { for (const d of (await getDocs(query(collection(db, 'protokoll'), where('tag', '<', ab)))).docs) await deleteDoc(d.ref); },
+      schreibe: (id, daten) => setDoc(doc(db, `${ort}protokoll`, id), daten),
+      raeume: async (ab) => { for (const d of (await getDocs(query(collection(db, `${ort}protokoll`), where('tag', '<', ab)))).docs) await deleteDoc(d.ref); },
     },
-    beiAnmeldung: (fn) => onAuthStateChanged(auth, (nutzer) => fn(!!nutzer)),
+    beiAnmeldung: (fn) => onAuthStateChanged(auth, (nutzer) => fn(nutzer && { uid: nutzer.uid, name: nutzer.displayName || '' })),
     anmelden: (mail, passwort) => signInWithEmailAndPassword(auth, mail, passwort),
-    /** Nach langer Pause hält das iPhone tote Leitungen für offen. Einmal trennen und neu verbinden. */
+    ...konten,
+    waehle: (haushalt) => { ort = wurzel(haushalt); },
     /** Kommt über dieselbe Leitung wie die Änderungen vom anderen. Eine Lesung. */
-    probe: () => getDocFromServer(doc(db, 'listen', 'zuhause')),
+    probe: () => getDocFromServer(doc(db, `${ort}listen`, 'zuhause')),
+    /** Nach langer Pause hält das iPhone tote Leitungen für offen. Einmal trennen und neu verbinden. */
     aufwecken: () => disableNetwork(db).then(() => enableNetwork(db)).catch(() => {}),
     allesGesendet: (ms) => Promise.race([waitForPendingWrites(db).then(() => true, () => false), new Promise((r) => setTimeout(r, ms, false))]),
-    async abmelden() {
-      await signOut(auth);
+    async abmelden() { await signOut(auth); await this.raeumeGeraet(); },
+    async raeumeGeraet() {
       await terminate(db);
       await clearIndexedDbPersistence(db).catch(() => {}); // zweites Fenster offen: bleibt gesperrt liegen
     },
