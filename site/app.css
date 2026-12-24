@@ -1,19 +1,18 @@
-/* Einkauf: Die Farbe der Liste ist das Theme der ganzen Seite, Kacheln und Knöpfe sitzen darauf wie Tasten: feiner Rand,
-   helle Oberkante, kleine Kante unten, die beim Drücken verschwindet. Kopf und Leiste sind Glas.
-   Farbregel: Listenfarbe (--tat) heißt Hauptknopf oder gewählt. Pastell heißt Laden (Kacheln, Überschrift, Händler-App). Weiß heißt antippbar. Rot heißt löschen.
+/* Einkauf: ruhig und hell wie die neuen iPhone-Apps. Weiße Kacheln mit weichem Schatten, Knöpfe als Kapseln, keine Rahmen und Kanten. Kopf und Leiste sind Glas.
+   Farbregel: Listenfarbe (--tat) heißt Hauptknopf oder gewählt, der Raum ist zart davon getönt. Pastell (--kachel) heißt Laden: der Kreis hinter dem Bild, die Händler-App. Weiß oder Grau heißt antippbar. Rot heißt löschen.
    Jeder Laden und jede Liste ist nur ein Farbton (--h), Helligkeit und Sättigung sind für alle gleich. So bleibt der Kontrast überall derselbe. */
 /* Als Farbe angemeldet, können Raum und Knöpfe beim Wechsel der Liste weich überblenden. */
 @property --raum { syntax: "<color>"; inherits: true; initial-value: #fff; }
 @property --tat { syntax: "<color>"; inherits: true; initial-value: #000; }
 :root {
-  --flaeche: #FFFFFF; --blatt: #FFFFFF; --tinte: #1B1C1E; --leise: #595B62; --linie: #E4E4E8; --rand: rgb(20 22 40 / .13); --kante: rgb(20 22 40 / .15); --glanz: rgb(255 255 255 / .75); --kapsel: #F4F4F7; --schiene: #85878F; --warn: #B3261E;
-  --glas: 66%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .08), 0 10px 30px rgb(20 22 40 / .16);
-  --gl: .962; --gc: .022; --kl: .905; --kc: .062; --rl: .79; --rc: .085; --ul: .74; --uc: .1;
+  --flaeche: #FFFFFF; --blatt: #FFFFFF; --tinte: #1B1C1E; --leise: #595B62; --linie: #E9E9ED; --kapsel: #F1F1F4; --grau: rgb(118 118 128 / .12); --weich: 0 1px 2px rgb(20 22 40 / .04), 0 4px 14px rgb(20 22 40 / .06); --mulde: rgb(255 255 255 / .8); --schiene: #85878F; --warn: #B3261E;
+  --glas: 60%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .05), 0 12px 36px rgb(20 22 40 / .14);
+  --gl: .966; --gc: .012; --kl: .9; --kc: .066;
   --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --vl: .47; --vc: .15; --al: .385; --ac: .105; --hl: var(--al); --hc: var(--ac); --auf: #FFFFFF; --ml: .3; --mrand: transparent;
   --schweb: 0 3px 8px -2px rgb(20 22 40 / .2), 0 17px 20px -9px rgb(20 22 40 / .42); /* angehobene Kachel: fällt nach unten und bleibt seitlich in den 16 px bis zum Bildrand */
   --frei: max(env(safe-area-inset-top), 40px); 
-  /* Ecken ineinander: innen = außen minus Abstand. Leiste 26, 8 Abstand, Feld 18, 6 Abstand, Knopf 12. Blatt 30, 18 Abstand, Knopf 12. */
-  --mal: 1; --blattecke: 32px; --dock: 26px; --feld: calc(18px * var(--mal)); --taste: calc(16px * var(--mal)); --knopf: calc(12px * var(--mal)); --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
+  /* Ecken ineinander: innen = außen minus Abstand. Leiste 34, 8 Abstand, Feld 26, 4 Abstand, Knopf 22. Alles, was eine Zeile hoch ist, ist eine Kapsel (--rund). */
+  --mal: 1; --blattecke: 36px; --dock: 34px; --feld: calc(22px * var(--mal)); --taste: calc(20px * var(--mal)); --knopf: calc(14px * var(--mal)); --rund: 99px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
   --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
   /* Bewegung wie bei Apple: gedämpfte Federn (ohne und mit leichtem Nachschwingen), als Kurven angenähert. app.js liest dieselben Werte. */
   --feder: cubic-bezier(.24, .23, .16, 1); --schwung: cubic-bezier(.24, .15, .23, 1.18);
@@ -24,16 +23,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --flaeche: #29292E; --blatt: #1B1B1F; --tinte: #F3F3F5; --leise: #ADAFB7; --linie: #35353B; --rand: rgb(255 255 255 / .15); --kante: rgb(0 0 0 / .5); --glanz: rgb(255 255 255 / .1); --kapsel: #29292E; --schiene: #74767E; --warn: #FF9A92;
-    --glas: 64%; --glasrand: rgb(255 255 255 / .16); --schatten: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .5);
-    --gl: .185; --gc: .022; --kl: .335; --kc: .065; --rl: .52; --rc: .08; --ul: .12; --uc: .02;
+    --flaeche: #26262B; --blatt: #1B1B1F; --tinte: #F3F3F5; --leise: #ADAFB7; --linie: #313137; --kapsel: #2C2C31; --grau: rgb(118 118 128 / .26); --weich: 0 0 0 transparent; --mulde: rgb(118 118 128 / .24); --schiene: #74767E; --warn: #FF9A92;
+    --glas: 58%; --glasrand: rgb(255 255 255 / .12); --schatten: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .5);
+    --gl: .16; --gc: .012; --kl: .38; --kc: .075;
     --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --ml: .36; --mrand: rgb(255 255 255 / .16); --schweb: 0 3px 8px -2px rgb(0 0 0 / .5), 0 17px 20px -9px rgb(0 0 0 / .85); --vl: .8; --vc: .1; --al: .8; --ac: .1; --hl: .95; --hc: .03; --auf: #111113; --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
   }
 }
 @media (prefers-reduced-transparency: reduce) { :root { --glas: 100%; } }
 [data-laden] {
   --s: 1;
-  --raum: oklch(var(--gl) calc(var(--gc) * var(--s)) var(--h)); --rahmen: oklch(var(--rl) calc(var(--rc) * var(--s)) var(--h)); --stufe: oklch(var(--ul) calc(var(--uc) * var(--s)) var(--h));
+  --raum: oklch(var(--gl) calc(var(--gc) * var(--s)) var(--h));
   --kachel: oklch(var(--kl) calc(var(--kc) * var(--s)) var(--h)); --name: oklch(var(--nl) calc(var(--nc) * var(--s)) var(--h)); --zusatz: oklch(var(--zl) calc(var(--zc) * var(--s)) var(--h));
   --kopf: oklch(var(--hl) calc(var(--hc) * var(--s)) var(--h)); --titel: oklch(var(--tl) calc(var(--tc) * var(--s)) var(--h)); 
   --voll: oklch(var(--vl) calc(var(--vc) * var(--s)) var(--h));
@@ -50,12 +49,10 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 :focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; }
-/* Taste: alles, was man antippen kann. Gedrückt sinkt sie ein. */
-.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a { border: 1px solid var(--rand); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante); transition: transform .42s var(--schwung), box-shadow .34s var(--feder), opacity .3s var(--feder); }
-@media (hover: hover) and (pointer: fine) { .kachel > .haupt:active, .chip:active, .karte:active, .falte summary:active, .rund:active, .haendler:active, .laden:active, .plus:active, .rundvoll:active, .fehlt:active, .fertig:active, .unten button:active, .einst a:active { transition-duration: .1s; transform: translateY(2px) scale(.975); box-shadow: inset 0 1px 0 var(--glanz), 0 0 0 var(--kante); } }
-.kachel > .haupt.druck, .chip.druck, .karte.druck, .falte summary.druck, .rund.druck, .haendler.druck, .laden.druck, .plus.druck, .rundvoll.druck, .fehlt.druck, .fertig.druck, .unten button.druck, .einst a.druck { transition-duration: .1s; transform: translateY(2px) scale(.975); box-shadow: inset 0 1px 0 var(--glanz), 0 0 0 var(--kante); } /* Finger: app.js, erst nach kurzem Liegen */
-.kachel > .haupt, .karte, .haendler { border-color: var(--rahmen); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe); }
-.plus, .rundvoll, .fertig, .chip.voll, .laden[aria-pressed="true"], .chip[aria-pressed="true"] { --glanz: rgb(255 255 255 / .22); --kante: color-mix(in oklab, var(--tat) 72%, #000); }
+/* Alles, was man antippen kann. Gedrückt gibt es ein wenig nach. */
+.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a { transition: transform .42s var(--schwung), box-shadow .34s var(--feder), opacity .3s var(--feder); }
+@media (hover: hover) and (pointer: fine) { :is(.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a):active { transition-duration: .1s; transform: scale(.96); } }
+:is(.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a).druck { transition-duration: .1s; transform: scale(.96); } /* Finger: app.js, erst nach kurzem Liegen */
 .glas { background: color-mix(in oklab, var(--blatt) var(--glas), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); border: 1px solid var(--glasrand); box-shadow: var(--schatten); }
 
 .spalte { width: 100%; max-width: 640px; margin: 0 auto; padding-inline: 16px; }
@@ -64,11 +61,11 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 #kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; background: color-mix(in oklab, var(--raum) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 /* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über die Statusleiste. Sie endet mit ihr, darunter ist der Kopf scharf (auf dem iPhone geprüft, 23.12.2026). */
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
-.kopfzeile h1 { flex: 1; min-width: 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--kopf); }
+.kopfzeile h1 { flex: 1; min-width: 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--kopf); }
 .titel { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; color: inherit; max-width: 100%; min-height: 44px; letter-spacing: inherit; } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.titel svg { flex: none; width: 28px; height: 28px; padding: 4px; margin-top: 2px; border-radius: calc(9px * var(--mal)); border: 1px solid var(--rand); background: var(--flaeche); color: var(--tinte); }
-.rund { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--knopf); background: var(--flaeche); color: var(--tinte); } .rund svg { width: 23px; height: 23px; }
-.haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 11px; border-radius: var(--knopf); background: var(--kachel); color: var(--name); font-size: 15px; font-weight: 600; text-decoration: none; }
+.titel svg { flex: none; width: 28px; height: 28px; padding: 6px; margin-top: 2px; border-radius: 50%; background: var(--grau); }
+.rund { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--flaeche); color: var(--tinte); box-shadow: var(--weich); } .blattkopf .rund { background: var(--kapsel); box-shadow: none; } .rund svg { width: 23px; height: 23px; }
+.haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 12px; border-radius: var(--rund); background: var(--kachel); color: var(--name); font-size: 15px; font-weight: 600; text-decoration: none; }
 .haendler svg { width: 19px; height: 19px; }
 /* Neben dem Händler-Knopf ist wenig Platz: Der Name der Liste geht vor. */
 .kopfzeile:has(.haendler) .titel { gap: 6px; }
@@ -84,11 +81,11 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 #bahn { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; margin-top: -24px; padding-top: 24px; } #bahn::-webkit-scrollbar { display: none; }
 .seite { min-width: 0; overflow-x: clip; scroll-snap-align: center; scroll-snap-stop: always; min-height: calc(100dvh - env(safe-area-inset-top) - 64px); padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 200px); } .seite:not(#liste) { contain: strict; }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }
-h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
-.gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { margin-left: 7px; font-size: 17px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
-.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px 9px; position: relative; }
+h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.018em; }
+.gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { margin-left: 7px; font-size: 16px; font-weight: 500; opacity: .8; font-variant-numeric: tabular-nums; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; position: relative; }
 .kachel { position: relative; }
-.kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 5px 3px 8px; /* immer quadratisch, Bild und Text zusammen in der (optischen) Mitte */ border-radius: var(--taste); background: var(--kachel); color: var(--name); text-align: center;
+.kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 6px 4px 7px; /* immer quadratisch, Bild und Text zusammen in der (optischen) Mitte */ border-radius: var(--taste); background: var(--flaeche); box-shadow: var(--weich); text-align: center;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kachel.weg > .haupt { transform: scale(.8); opacity: 0; }
 /* Abgehakt: An der Stelle der Kachel springt kurz ein Haken auf. */
@@ -98,21 +95,22 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 .bild.buchstabe { font-weight: 500; }
 :is(.bild, .symbole button) > img { display: block; width: 1.18em; height: 1.18em; margin: -.015em auto; pointer-events: none; }
 /* Das Bild bekommt, was der Text übrig lässt: Bei viel Text wird es kleiner, nie die Kachel größer. */
-.kachel .platz { flex: 1 1 0; min-height: 0; max-height: 47px; width: 100%; display: grid; place-items: center; container-type: size; }
-.kachel .bild { font-size: min(40px, 85cqh); line-height: 1.15; } .kachel .bild:has(> img) { font-size: min(40px, 84cqh); line-height: 1; } .kachel .bild.buchstabe { display: grid; place-items: center; width: min(42px, 90cqh); height: min(42px, 90cqh); border-radius: calc(min(13px, 28cqh) * var(--mal)); background: var(--voll); color: var(--auf); font-size: min(24px, 52cqh); font-weight: 700; }
-.kachel .name { font-size: 16px; line-height: 1.12; font-weight: 600; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kachel .platz { flex: 1 1 0; min-height: 0; max-height: 56px; width: 100%; display: grid; place-items: center; container-type: size; }
+/* Der Kreis hinter dem Bild trägt die Farbe des Ladens. */
+.kachel .bild { display: grid; place-items: center; width: min(56px, 100cqh); height: min(56px, 100cqh); border-radius: 50%; background: var(--kachel); font-size: min(37px, 66cqh); line-height: 1; } .kachel .bild.buchstabe { color: var(--titel); font-size: min(27px, 46cqh); font-weight: 700; }
+.kachel .name { font-size: 15.5px; line-height: 1.12; font-weight: 600; letter-spacing: -.012em; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kachel .getrennt { hyphens: manual; -webkit-hyphens: manual; } /* Safari würde sonst trotzdem selbst trennen */
-.kachel .notiz { flex: none; font-size: 15px; line-height: 1.15; color: var(--zusatz); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kachel .notiz { flex: none; font-size: 14px; line-height: 1.15; color: var(--leise); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kachel .zweizeilig ~ .notiz { display: block; white-space: nowrap; text-overflow: ellipsis; } /* langer Name: Details nur in einer Zeile */
-.kachel .notiz b { font-weight: 650; color: var(--name); }
-.vorrat .haupt { background: var(--flaeche); color: var(--tinte); border-color: var(--rand); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante); } .vorrat .notiz { color: var(--leise); }
-.vorrat .drauf .haupt { background: var(--kachel); color: var(--name); border-color: var(--rahmen); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe); }
-.vorrat .drauf .notiz { color: var(--zusatz); }
+.kachel .notiz b { font-weight: 650; color: var(--titel); }
+/* Beim Stöbern ist der Kreis grau. Was schon auf der Liste steht, ist ganz in der Farbe seines Ladens. */
+.vorrat .bild { background: var(--grau); }
+.vorrat .drauf .haupt { background: var(--kachel); color: var(--name); box-shadow: none; } .vorrat .drauf .notiz { color: var(--zusatz); } .vorrat .drauf .bild { background: color-mix(in oklab, var(--flaeche) 55%, transparent); }
 /* Zuletzt verwendet: bewusst keine Kacheln. Wie eine Kachel sieht nur aus, was auf der Liste steht. */
 .zuletzt h2 { font-size: 16px; font-weight: 600; color: var(--leise); }
 .schnell { display: flex; flex-wrap: wrap; gap: 7px; }
 .kurz { max-width: 100%; transition: opacity .3s var(--feder); } .kurz.weg { opacity: 0; }
-.kurz .haupt { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 10px 0 11px; border-radius: 22px; background: color-mix(in oklab, var(--tinte) 5.5%, transparent); font-size: 15px; text-align: left; -webkit-touch-callout: none; }
+.kurz .haupt { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 10px 0 11px; border-radius: 22px; background: var(--grau); font-size: 15px; text-align: left; -webkit-touch-callout: none; }
 @media (hover: hover) and (pointer: fine) { .kurz .haupt:active { background: color-mix(in oklab, var(--tinte) 13%, transparent); } }
 .kurz .haupt.druck { background: color-mix(in oklab, var(--tinte) 13%, transparent); }
 .kurz .bild { font-size: 19px; line-height: 1; } .kurz .buchstabe { font-size: 15px; font-weight: 700; } .kurz .name { font-weight: 500; overflow-wrap: break-word; } .kurz .notiz { color: var(--leise); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kurz svg { flex: none; width: 15px; height: 15px; color: var(--leise); }
@@ -127,14 +125,14 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.01e
 @keyframes atmet { 45% { transform: scale(1.045); } }
 
 /* Verschieben */
-.kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), var(--schweb); }
+.kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: var(--schweb); }
 :is(.kachel, .listenplatz).versteckt { position: absolute; visibility: hidden; width: 104px; }
-.listenplatz.gehoben > .karte, .listenplatz.gehoben > .karte:active { transform: scale(1.03); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), var(--schweb); }
-:is(.kachel, .listenplatz).fliegt { position: fixed; z-index: 20; list-style: none; pointer-events: none; will-change: transform; } .fliegt > :is(.haupt, .karte) { box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe), var(--schweb); transition: opacity .3s var(--feder), box-shadow .38s var(--feder); } .fliegt.landet > :is(.haupt, .karte) { box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--stufe); } .kachel.fliegt.klein > .haupt { opacity: .55; }
-.luecke { border: 2px dashed var(--rahmen); border-radius: var(--taste); opacity: .8; }
-.laeden.sortiert .laden { transition: transform .36s var(--feder); } .laeden.sortiert .laden.gehoben { position: relative; z-index: 2; transform: scale(1.06); transition: box-shadow .3s var(--feder); box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante), 0 5px 14px -3px rgb(0 0 0 / .4); } .laeden.sortiert .laden.landet { box-shadow: inset 0 1px 0 var(--glanz), 0 2px 0 var(--kante); }
+.listenplatz.gehoben > .karte, .listenplatz.gehoben > .karte:active { transform: scale(1.03); box-shadow: var(--schweb); }
+:is(.kachel, .listenplatz).fliegt { position: fixed; z-index: 20; list-style: none; pointer-events: none; will-change: transform; } .fliegt > :is(.haupt, .karte) { box-shadow: var(--schweb); transition: opacity .3s var(--feder), box-shadow .38s var(--feder); } .fliegt.landet > .haupt { box-shadow: var(--weich); } .fliegt.landet > .karte { box-shadow: 0 0 0 transparent; } .kachel.fliegt.klein > .haupt { opacity: .55; }
+.luecke { border-radius: var(--taste); background: var(--grau); }
+.laeden.sortiert .laden { transition: transform .36s var(--feder); } .laeden.sortiert .laden.gehoben { position: relative; z-index: 2; transform: scale(1.06); transition: box-shadow .3s var(--feder); background: var(--flaeche); box-shadow: 0 5px 16px -3px rgb(0 0 0 / .28); } .laeden.sortiert .laden.landet { box-shadow: 0 0 0 transparent; }
 /* Wischen: Die Nachbarseite liegt genau neben der Liste, unter Kopf und Leiste. */
-.laden.ziel { background: var(--kachel); border-color: var(--voll); box-shadow: inset 0 0 0 2px var(--voll); color: var(--name); }
+.laden.ziel { background: var(--kachel); box-shadow: inset 0 0 0 2px var(--voll); color: var(--name); }
 html.zieht, html.zieht * { cursor: grabbing !important; }
 .ungeplant { padding: 6px 2px 10px; color: var(--leise); } .ungeplant + .falte { margin-top: 0; }
 .falte + .falte { margin-top: 8px; } .gruppe + .falte { margin-top: 24px; }
@@ -146,21 +144,21 @@ html.zieht, html.zieht * { cursor: grabbing !important; }
 
 /* Leiste unten: Eingabe und Läden */
 #leiste { position: fixed; inset: auto 0 0; z-index: 5; padding: 26px 0 var(--fuss); background: linear-gradient(to top, var(--raum) 20%, transparent); pointer-events: none; }
-.dock { padding: 7px; border-radius: var(--dock); overflow: hidden; pointer-events: auto; }
-.brauche { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; padding: 0 5px 0 18px; border: 1px solid var(--rand); border-radius: var(--feld); background: var(--flaeche); color: var(--leise); text-align: left; }
-.plus, .rundvoll { flex: none; width: 44px; height: 44px; border-radius: var(--knopf); display: grid; place-items: center; background: var(--tat); border-color: transparent; color: var(--auf); } .plus { width: 42px; height: 42px; margin-bottom: 2px; /* mit der Kante unten ringsum 6px Luft */ } .plus svg, .rundvoll svg { width: 22px; height: 22px; }
-.laeden { display: flex; gap: 6px; margin: 0 -7px -7px; padding: 7px 7px 9px; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 7px; }
+.dock { padding: 8px; border-radius: var(--dock); overflow: hidden; pointer-events: auto; }
+.brauche { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0 4px 0 19px; border-radius: 26px; background: var(--mulde); color: var(--leise); text-align: left; }
+.plus, .rundvoll { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--tat); color: var(--auf); } .plus svg, .rundvoll svg { width: 22px; height: 22px; }
+.laeden { display: flex; gap: 2px; margin: 0 -8px -8px; padding: 5px 8px 7px; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 8px; }
 .laeden::-webkit-scrollbar { display: none; } .gezogen .laeden { overflow: hidden; }
-.laden { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: var(--feld); background: var(--flaeche); font-size: 16px; font-weight: 600; white-space: nowrap; }
-.laden .zahl { color: var(--titel); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; } .laden[data-laden="alle"] .zahl { color: var(--leise); }
+.laden { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--rund); font-size: 16px; font-weight: 550; letter-spacing: -.01em; white-space: nowrap; }
+.laden .zahl { color: var(--titel); font-weight: 500; font-variant-numeric: tabular-nums; } .laden[data-laden="alle"] .zahl { color: var(--leise); }
 .laden.ohne { color: var(--leise); font-weight: 500; }
-.laden[aria-pressed="true"], .laden[aria-pressed="true"] .zahl { background: var(--tat); color: var(--auf); font-weight: 700; } .laden[aria-pressed="true"] { border-color: transparent; }
+.laden[aria-pressed="true"] { background: color-mix(in oklab, var(--tat) 14%, transparent); font-weight: 650; } .laden[aria-pressed="true"], .laden[aria-pressed="true"] .zahl { color: var(--tat); }
 
 /* Meldungen */
 #meldungen { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(var(--fuss) + 134px); display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 0 16px; pointer-events: none; }
 body[data-laden="liste"] #meldungen { bottom: calc(var(--fuss) + 81px); }
 .meldung { pointer-events: auto; width: 100%; max-width: 608px; display: flex; align-items: center; gap: 4px; min-height: 54px; padding: 5px 5px 5px 18px; border-radius: var(--feld); border: 1px solid var(--mrand); background: oklch(var(--ml) .045 var(--ton, 160)); color: #fff; box-shadow: var(--schatten); animation: auf .5s var(--schwung); }
-.meldung p { flex: 1; font-size: 16px; line-height: 1.25; } .meldung button { min-height: 44px; padding: 0 14px; border-radius: var(--knopf); font-weight: 600; background: rgb(255 255 255 / .16); } .meldung .ja { background: #fff; color: #1B1C1E; }
+.meldung p { flex: 1; font-size: 16px; line-height: 1.25; } .meldung button { min-height: 44px; padding: 0 16px; border-radius: var(--rund); font-weight: 600; background: rgb(255 255 255 / .16); } .meldung .ja { background: #fff; color: #1B1C1E; }
 .meldung :focus-visible { outline-color: currentColor; }
 .meldung.steht { animation: none; }
 @keyframes auf { from { transform: translateY(18px) scale(.96); opacity: 0; } }
@@ -185,31 +183,31 @@ dialog::backdrop { background: rgb(10 10 12 / .38); }
   .blattkopf::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--linie); }
 }
 .blattkopf { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0 -18px; padding: 14px 18px 8px; background: var(--blatt); } .blattkopf h2 { flex: 1; font-size: 25px; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; } .blattkopf h2:focus { outline: none; } .blattkopf .bild { font-size: 30px; }
-.fertig { min-height: 44px; padding: 0 15px; border-color: transparent; border-radius: var(--knopf); background: var(--tat); color: var(--auf); font-weight: 600; }
+.fertig { min-height: 44px; padding: 0 18px; border-radius: var(--rund); background: var(--tat); color: var(--auf); font-weight: 600; }
 .feld { margin-top: 22px; } .blattkopf + .feld { margin-top: 2px; } .ueber { display: block; font-weight: 600; margin: 0 2px 9px; }
-.text, select { width: 100%; min-height: 54px; padding: 0 17px; border: 1px solid var(--rand); border-radius: var(--taste); background: var(--kapsel); appearance: none; -webkit-appearance: none; } .text::placeholder { color: var(--leise); opacity: 1; }
+.text, select { width: 100%; min-height: 54px; padding: 0 20px; border: 0; border-radius: var(--rund); background: var(--kapsel); appearance: none; -webkit-appearance: none; } .text::placeholder { color: var(--leise); opacity: 1; }
 select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888A92' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9.500l5-5 5 5M7 14.500l5 5 5-5'/%3E%3C/svg%3E") right 14px center / 20px no-repeat; }
 .textzeile { position: relative; } .textzeile .text { padding-right: 52px; } .textzeile .leeren { position: absolute; right: 5px; top: 5px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--leise); } .leeren svg { width: 18px; height: 18px; } .text:placeholder-shown + .leeren { display: none; }
 .wahl { display: flex; flex-wrap: wrap; gap: 9px 8px; } .notizzeile, .merkmale { margin-top: 10px; } .merkmale { padding-top: 10px; border-top: 1px solid var(--linie); } .merkmale .chip { padding: 0 14px; }
-.chip { min-height: 44px; min-width: 48px; padding: 0 15px; border-radius: var(--knopf); background: var(--flaeche); font-size: 16px; font-weight: 500; }
-.chip[data-f^="wahl-"]::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 4px; background: oklch(.76 calc(.115 * var(--s)) var(--h)); } /* der Laden als kleine Kachel */
+.chip { min-height: 44px; min-width: 50px; padding: 0 16px; border-radius: var(--rund); background: var(--kapsel); font-size: 16px; font-weight: 500; }
+.chip[data-f^="wahl-"]::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: oklch(.76 calc(.115 * var(--s)) var(--h)); } /* der Laden als Farbpunkt */
 .chip[aria-pressed="true"] { background: var(--tat); color: var(--auf); }
 .chip.vorschlag { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px 0 12px; } .vorschlag .bild { width: 26px; font-size: 21px; text-align: center; } .vorschlag svg { display: block; width: 22px; height: 22px; margin: 0 auto; stroke-width: 3; }
-.fehlt { width: 100%; margin-bottom: 12px; padding: 12px 17px; border-radius: var(--taste); background: var(--flaeche); text-align: left; font-weight: 600; } .fehlt span { display: block; font-weight: 400; font-size: 15px; }
+.fehlt { width: 100%; margin-bottom: 12px; padding: 12px 18px; border-radius: var(--taste); background: var(--kapsel); text-align: left; font-weight: 600; } .fehlt span { display: block; font-weight: 400; font-size: 15px; }
 .schalter { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 6px 2px 0; } .schalter input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 58px; height: 32px; margin: 0; border: 1px solid var(--schiene); border-radius: 16px; background: var(--schiene); cursor: pointer; transition: background .34s var(--feder); }
 .schalter input::after { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 34px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 4px rgb(0 0 0 / .3); transition: transform .4s var(--schwung); }
 .schalter input:checked { background: var(--tat); border-color: transparent; } .schalter input:checked::after { transform: translateX(18px); }
 .klein { font-size: 15px; color: var(--leise); margin: 4px 2px 0; }
-.unten { display: flex; flex-wrap: wrap; gap: 10px 8px; margin: 22px 0 0; border-top: 1px solid var(--linie); padding-top: 16px; } .unten button { min-height: 44px; padding: 8px 15px; border-radius: var(--knopf); background: var(--flaeche); font-size: 16px; font-weight: 500; text-align: left; } .loeschen { color: var(--warn); }
+.unten { display: flex; flex-wrap: wrap; gap: 10px 8px; margin: 22px 0 0; border-top: 1px solid var(--linie); padding-top: 16px; } .unten button { min-height: 44px; padding: 8px 17px; border-radius: 22px; background: var(--kapsel); font-size: 16px; font-weight: 500; text-align: left; } .loeschen { color: var(--warn); }
 
 /* Name und Symbol */
 .benennen { display: flex; gap: 10px; } .benennen .text { flex: 1; min-width: 0; }
-.vorschau { flex: none; width: 54px; height: 54px; display: grid; place-items: center; border-radius: var(--taste); background: var(--kachel); border: 1px solid var(--rahmen); color: var(--name); } .vorschau .bild { font-size: 30px; line-height: 1; } .vorschau .buchstabe { font-weight: 700; }
-.symbolkopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .symbolkopf .ueber { margin-bottom: 0; } .symbolkopf .text { width: 172px; min-height: 44px; border-radius: var(--knopf); font-size: 16px; }
+.vorschau { flex: none; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: var(--kachel); color: var(--name); } .vorschau .bild { font-size: 30px; line-height: 1; } .vorschau .buchstabe { font-weight: 700; }
+.symbolkopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .symbolkopf .ueber { margin-bottom: 0; } .symbolkopf .text { width: 172px; min-height: 44px; font-size: 16px; }
 .symbole { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 7px; margin-top: 11px; }
 .symbole .ueber { grid-column: 1 / -1; margin: 10px 0 0; }
-.symbole button { min-height: 48px; border-radius: var(--knopf); border: 1px solid transparent; font-size: 28px; line-height: 1; } .symbole button[data-symbol=""] { font-size: 18px; font-weight: 700; }
-.symbole button[aria-pressed="true"] { border-color: var(--tat); box-shadow: inset 0 0 0 1px var(--tat); }
+.symbole button { min-height: 48px; border-radius: var(--knopf); font-size: 28px; line-height: 1; } .symbole button[data-symbol=""] { font-size: 18px; font-weight: 700; }
+.symbole button[aria-pressed="true"] { background: var(--kapsel); box-shadow: inset 0 0 0 2px var(--tat); }
 .auch { color: var(--leise); font-weight: 400; }
 
 /* Tipps */
@@ -217,9 +215,9 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 
 /* Meine Listen */
 .listen { position: relative; display: grid; gap: 10px; margin-top: 8px; } .listenplatz { min-width: 0; } .karte { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-.karte { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 80px; padding: 12px 18px; border-radius: var(--feld); background: var(--kachel); color: var(--name); text-align: left; }
-.karte[aria-current] { border-color: var(--tat); box-shadow: inset 0 0 0 1px var(--tat), 0 2px 0 var(--stufe); } .kartentext { display: grid; min-width: 0; } .karte .name { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; } .karte .notiz { font-size: 15px; color: var(--zusatz); } .karte .bild { font-size: 40px; }
-.apps .karte { min-height: 66px; text-decoration: none; } .apps svg { flex: none; width: 28px; height: 28px; }
+.karte { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 80px; padding: 12px 14px 12px 19px; border-radius: var(--feld); background: var(--kapsel); color: inherit; text-align: left; }
+.karte[aria-current] { box-shadow: inset 0 0 0 2px var(--tat); } .kartentext { display: grid; min-width: 0; } .karte .name { font-size: 20px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; } .karte .notiz { font-size: 15px; color: var(--leise); } .karte .bild { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--kachel); font-size: 34px; line-height: 1; } .karte .bild.buchstabe { color: var(--titel); font-size: 26px; font-weight: 700; }
+.apps .karte { min-height: 66px; text-decoration: none; } .apps svg { flex: none; width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: var(--kachel); color: var(--name); }
 /* Farbe einer Liste */
 .farben { display: flex; justify-content: space-between; margin: 0 -5px; max-width: 420px; } .farben button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .farben button::before { content: ""; width: 30px; height: 30px; border-radius: 50%; background: oklch(.68 .13 var(--ton)); transition: transform .42s var(--schwung), box-shadow .34s var(--feder); }
@@ -241,17 +239,17 @@ html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inse
 @media (min-width: 700px) { #blatt { margin: auto; border-radius: var(--blattecke); } }
 .treffer { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 0; } .treffer h2 { margin: 0 2px 11px; } .treffer .wahl { padding-bottom: 6px; }
 .zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .zeile .bild { width: 34px; font-size: 25px; text-align: center; } .zeile .bild svg { display: block; width: 24px; height: 24px; margin: 0 auto; color: var(--leise); } .zeile .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
-.zeile .wo { font-size: 14px; padding: 4px 10px; border-radius: 9px; background: var(--kachel); color: var(--name); white-space: nowrap; }
+.zeile .wo { font-size: 14px; padding: 4px 11px; border-radius: 14px; background: var(--kachel); color: var(--name); white-space: nowrap; }
 .eben { flex: none; } .ebenkopf { display: flex; align-items: center; } .dazu { flex: 1; min-width: 0; padding: 6px 20px 0; font-weight: 500; font-size: 15px; line-height: 1.25; min-height: 26px; } /* Platz immer frei halten, sonst springt das Blatt beim ersten Eintrag */
 /* Gerade eingetragen: ein eigenes Feld in der Farbe des Ladens, wie die Kachel, die daraus wird. So ist es kein weiterer Vorschlag. */
-.eben.da { margin: 8px 14px 0; border: 1px solid var(--rahmen); border-radius: var(--feld); background: var(--kachel); color: var(--name); overflow: hidden; animation: dunkler .3s var(--feder); }
+.eben.da { margin: 8px 14px 0; border-radius: var(--feld); background: var(--kachel); color: var(--name); overflow: hidden; animation: dunkler .3s var(--feder); }
 .da .ebenkopf { gap: 9px; padding: 6px 6px 6px 12px; } .da .dazu { padding: 4px 0; min-height: 0; font-weight: 600; } .ebenbild .bild { display: block; font-size: 25px; line-height: 1; width: 28px; text-align: center; }
-.zurueck { flex: none; min-height: 44px; padding: 0 13px; border-radius: var(--knopf); font-size: 15px; font-weight: 600; background: color-mix(in oklab, var(--name) 10%, transparent); }
-.gleich { display: flex; gap: 8px; padding: 2px 12px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .gleich::-webkit-scrollbar { display: none; } .gleich .chip { flex: none; } .gleich .chip:first-child { font-weight: 600; margin-right: 6px; }
+.zurueck { flex: none; min-height: 44px; padding: 0 15px; border-radius: var(--rund); font-size: 15px; font-weight: 600; background: color-mix(in oklab, var(--name) 10%, transparent); }
+.gleich { display: flex; gap: 8px; padding: 2px 12px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .gleich::-webkit-scrollbar { display: none; } .gleich .chip { flex: none; } .gleich .chip:not([aria-pressed="true"]) { background: color-mix(in oklab, var(--flaeche) 72%, transparent); } .gleich .chip:first-child { font-weight: 600; margin-right: 6px; }
 .suchzeile { flex: none; display: flex; align-items: center; padding: 8px 14px 14px; gap: 9px; } .suchzeile .text { flex: 1; min-width: 0; font-size: 18px; }
 
-.einst a { width: fit-content; color: inherit; font-size: 16px; font-weight: 500; text-decoration: none; display: flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: var(--knopf); background: var(--flaeche); }
-.start { padding: calc(env(safe-area-inset-top) + 20vh) 8px 0; max-width: 440px; margin: 0 auto; } .start .bild { display: block; font-size: 60px; line-height: 1.1; margin-bottom: 12px; } .start h1 { font-size: 36px; line-height: 1.1; font-weight: 700; color: var(--kopf); letter-spacing: -.03em; margin-bottom: 12px; } .start p { color: var(--leise); } .start .wahl { margin-top: 28px; } .start .chip { flex: 1; min-height: 60px; border-radius: var(--taste); font-size: 19px; }
+.einst a { width: fit-content; color: inherit; font-size: 16px; font-weight: 500; text-decoration: none; display: flex; align-items: center; min-height: 44px; padding: 0 17px; border-radius: var(--rund); background: var(--kapsel); }
+.start { padding: calc(env(safe-area-inset-top) + 20vh) 8px 0; max-width: 440px; margin: 0 auto; } .start .bild { display: block; font-size: 60px; line-height: 1.1; margin-bottom: 12px; } .start h1 { font-size: 36px; line-height: 1.1; font-weight: 700; color: var(--kopf); letter-spacing: -.03em; margin-bottom: 12px; } .start p { color: var(--leise); } .start .wahl { margin-top: 28px; } .start .chip { flex: 1; min-height: 60px; font-size: 19px; } .start .chip:not(.voll), .start .text { background: var(--flaeche); box-shadow: var(--weich); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
 [hidden] { display: none !important; }
 .text:focus-visible { outline: 2px solid var(--tat); outline-offset: -1px; }
@@ -262,8 +260,8 @@ input, select { -webkit-user-select: text; user-select: text; }
 #meldungen.frisch, #meldungen.frisch * { pointer-events: none; }
 
 /* Ecken wie bei Apple: Die Rundung läuft weich in die Kante aus (Squircle). Damit sie gleich rund wirkt, ist der Radius 1,35-mal so groß.
-   Kreise, Schalter und die Pillen bei „Zuletzt verwendet“ bleiben rund. Die großen Blätter auch: Als Squircle müsste das iPhone sie bei jeder Bewegung neu ausstanzen. Und die Leiste: Safari 27.3 verliert sonst ihren Weichzeichner und Schatten. Ältere Browser zeigen die normalen Ecken. */
+   Kreise und Kapseln bleiben rund. Die großen Blätter auch: Als Squircle müsste das iPhone sie bei jeder Bewegung neu ausstanzen. Und die Leiste: Safari 27.3 verliert sonst ihren Weichzeichner und Schatten. Ältere Browser zeigen die normalen Ecken. */
 @supports (corner-shape: superellipse(1.5)) {
   :root { --mal: 1.35; }
-  :is(.kachel > .haupt, .eben, .zurueck, .kachel .buchstabe, .luecke, .karte, .falte summary, .brauche, .plus, .rundvoll, .laden, .meldung, .meldung button, .fertig, .text, select, .chip, .fehlt, .unten button, .vorschau, .symbole button, .rund, .haendler, .einst a, .titel svg) { corner-shape: superellipse(1.5); }
+  :is(.kachel > .haupt, .eben, .luecke, .karte, .falte summary, .meldung, .fehlt, .symbole button) { corner-shape: superellipse(1.5); }
 }
