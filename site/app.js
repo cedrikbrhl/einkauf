@@ -66,7 +66,7 @@ const LETZTE = 11,
 /* ---------- Eindrücken ---------- */
 // Mit dem Finger sinkt eine Taste erst ein, wenn er kurz liegen bleibt. Wer rollt oder wischt, berührt die Kacheln nur. Ein kurzer Tipp drückt sie beim Loslassen. Die Maus drückt sofort, das macht die CSS.
 {
-  const TASTE = '.haupt, .hierhin, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a, .brauche, .merkkopf, .bald', DRUCK_MS = 110;
+  const TASTE = '.haupt, .hierhin, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a, .zeile, .brauche, .merkkopf, .bald', DRUCK_MS = 110;
   let taste = null, uhrDruck = 0, von = null;
   const auf = () => { clearTimeout(uhrDruck); taste?.classList.remove('druck'); taste = null; };
   document.addEventListener('pointerdown', (e) => {
@@ -304,7 +304,7 @@ function zeichneKopf(stand, jetzt) {
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
     app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, draggable: 'false', 'aria-label': `${app.name} öffnen`, ...(laden === 'alle' ? haltbar(() => zeigeApps(hier)) : {}) }, zeichen('karte'), appName),
-    h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: zeigeEinstellungen }, zeichen('regler'))),
+    h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: () => zeigeEinstellungen() }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   // Die Raumfarbe wechselt weich: erst danach ablesen.
   clearTimeout(farbUhr); farbUhr = setTimeout(() => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor; }, 540);
@@ -1141,26 +1141,37 @@ function zeigeApps(hier) {
 }
 
 /* ---------- Einstellungen ---------- */
-function zeigeEinstellungen() {
+/** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
+function zeigeEinstellungen(gleich) {
   abmeldenSicher = false;
   verlasseBlatt(); delete $('blatt').dataset.laden;
-  const zurueck = (wo) => wandle(() => { male(); $('blatt').querySelector(wo)?.scrollIntoView({ block: 'center' }); $('blatt').querySelector('h2').focus({ preventScroll: true }); });
-  const male = () => $('blatt').replaceChildren(h('div', { class: 'einst' },
+  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung };
+  const heim = () => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus({ preventScroll: true }); });
+  const zeile = (ziel, name, wert) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](heim)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
+  const anzahl = () => { const n = L.karten(stand()).length; return n ? `${n} an` : 'Aus'; };
+  const male = () => fuelleBlatt(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => wandle(() => zeigeTipps(() => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus(); }))) }, 'Tipps zur Bedienung'))),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Läden'), h('p', { class: 'klein nah' }, laedenKurz()), h('div', { class: 'wahl' }, h('button', { class: 'chip', 'data-f': 'laeden', onclick: () => wandle(() => zeigeLaeden(() => zurueck('[data-f=laeden]'))) }, 'Läden auswählen'))),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Kundenkarten'),
-      h('p', { class: 'klein' }, `Für diese Apps gibt es oben im Laden einen Knopf.${giltFuer()}`),
-      h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } }))))),
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Auswertung'), h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
-      h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`)),
-    fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Version'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Nach Update suchen'))),
-    zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.')), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
-      h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
-      h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen')))));
-  male(); oeffneBlatt();
+    h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
+    h('div', { class: 'zeilen' }, zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Nutzung mitschreiben', buch.an() ? 'An' : 'Aus'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
+    h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
+    h('div', { class: 'unten' }, zugang ? h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden')
+      : h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
+  if (seiten[gleich]) seiten[gleich](heim); else male();
+  oeffneBlatt();
+}
+const unterseite = (titel, zurueck, ...teile) => {
+  fuelleBlatt(h('div', {}, h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, titel), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')), ...teile));
+  $('blatt').querySelector('h2').focus({ preventScroll: true });
+};
+function zeigeKarten(zurueck) {
+  unterseite('Kundenkarten', zurueck, h('p', { class: 'klein' }, `Für diese Apps gibt es oben im Laden einen Knopf.${giltFuer()}`),
+    h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } })))));
+}
+function zeigeAuswertung(zurueck) {
+  unterseite('Auswertung', zurueck, h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+    h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`));
 }
 
 const giltFuer = () => jeNach(` Gilt für ${euchAlle()}.`, '');
@@ -1182,10 +1193,10 @@ const tipps = () => [
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
 /* ---------- Läden ---------- */
-/** „Lidl, REWE, dm und 5 weitere“ */
+/** „Lidl, REWE +6“ */
 function laedenKurz() {
-  const namen = L.laeden(speicher.stand()).filter((l) => l !== 'andere' && l !== 'egal').map(ladenName), rest = namen.length - 3;
-  return !namen.length ? 'Alle ausgeschaltet.' : rest > 1 ? `${namen.slice(0, 3).join(', ')} und ${rest} weitere` : namen.join(', ').replace(/, ([^,]*)$/, ' und $1');
+  const namen = L.laeden(speicher.stand()).filter((l) => l !== 'andere' && l !== 'egal').map(ladenName);
+  return !namen.length ? 'Alle aus' : namen.length > 3 ? `${namen.slice(0, 2).join(', ')} +${namen.length - 2}` : namen.join(', ');
 }
 function zeigeLaeden(zurueck, zeige) {
   const stand = () => speicher.stand(), schreibe = (ops) => { speicher.schreibe(ops); zeichne(); };
@@ -1197,18 +1208,18 @@ function zeigeLaeden(zurueck, zeige) {
         schreibe(L.setzeHauptladen(stand(), art, l)); for (const b of haupt.querySelectorAll(`[data-f^="haupt-${art}-"]`)) b.setAttribute('aria-pressed', String(b.dataset.laden === l)); } }, ladenName(l)))))));
   };
   const { alle, an } = L.ladenwahl(stand()), bearbeite = (id) => wandle(() => zeigeLaden(id, (z) => wandle(() => zeigeLaeden(zurueck, z))));
+  // Wer hier umschaltet, behält die Zeile an ihrem Platz. Umsortiert wird erst beim nächsten Öffnen.
+  const reihe = (ids) => h('div', { class: 'schalterreihe' }, ids.map((l) => h('label', { class: 'schalter', 'data-laden': l }, h('span', { class: 'name' }, alle[l].name),
+    alle[l].eigen && h('button', { type: 'button', class: 'stift', 'data-f': `bearbeite-${l}`, 'aria-label': `${alle[l].name} bearbeiten`, onclick: () => bearbeite(l) }, zeichen('stift')),
+    h('input', { type: 'checkbox', 'data-f': `an-${l}`, checked: an.has(l), onchange: (e) => { schreibe(L.schalteLaden(stand(), l, e.currentTarget.checked)); maleHaupt(); } }))));
+  const da = L.alleLaeden(stand()), aus = da.filter((l) => !an.has(l));
   maleHaupt();
-  fuelleBlatt(h('div', { class: 'laedenseite' },
-    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Läden'), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    haupt,
-    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, jeNach('Diese Läden benutzt ihr', 'Diese Läden benutzt du')),
-      h('div', { class: 'schalterreihe' }, L.alleLaeden(stand()).map((l) => h('label', { class: 'schalter', 'data-laden': l }, h('span', { class: 'name' }, alle[l].name),
-        alle[l].eigen && h('button', { type: 'button', class: 'stift', 'data-f': `bearbeite-${l}`, 'aria-label': `${alle[l].name} bearbeiten`, onclick: () => bearbeite(l) }, zeichen('stift')),
-        h('input', { type: 'checkbox', 'data-f': `an-${l}`, checked: an.has(l), onchange: (e) => { schreibe(L.schalteLaden(stand(), l, e.currentTarget.checked)); maleHaupt(); } })))),
-      h('div', { class: 'wahl' }, h('button', { class: 'chip', 'data-f': 'eigener', onclick: () => bearbeite(null) }, 'Eigenen Laden anlegen')),
-      h('p', { class: 'klein' }, `Schaltest du einen Laden aus, wandern seine Artikel in den nächsten passenden. Schaltest du ihn wieder ein, kommen sie zurück.${giltFuer()}`))));
+  unterseite('Läden', zurueck, haupt,
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, jeNach('Diese Läden benutzt ihr', 'Diese Läden benutzt du')), reihe(da.filter((l) => an.has(l)))),
+    aus.length > 0 && h('details', { class: 'mehr', open: aus.includes(zeige) }, h('summary', { class: 'zeile', 'data-f': 'weitere-laeden' }, h('span', { class: 'name' }, 'Weitere Läden'), h('span', { class: 'wert' }, String(aus.length)), zeichen('pfeil')), reihe(aus)),
+    h('div', { class: 'wahl eigene' }, h('button', { class: 'chip', 'data-f': 'eigener', onclick: () => bearbeite(null) }, 'Eigenen Laden anlegen')),
+    h('p', { class: 'klein' }, `Schaltest du einen Laden aus, gehen seine Artikel in den nächsten passenden.${giltFuer()}`));
   if (zeige) $('blatt').querySelector(`[data-f="an-${CSS.escape(zeige)}"]`)?.scrollIntoView({ block: 'center' });
-  $('blatt').querySelector('h2').focus({ preventScroll: true });
 }
 /** Eigener Laden. `id` null: Er entsteht erst mit „Anlegen“. */
 function zeigeLaden(id, zurueck) {
@@ -1268,7 +1279,7 @@ function weiseHin() {
   const uhr = setInterval(() => {
     if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || document.querySelector('dialog[open]')) return;
     clearInterval(uhr); merke.setze('protokoll-hinweis', 'ja');
-    melde(jeNach('Neu: Die App schreibt mit, wie ihr sie nutzt', 'Neu: Die App schreibt mit, wie du sie nutzt'), { knopf: 'Ansehen', auf: zeigeEinstellungen });
+    melde(jeNach('Neu: Die App schreibt mit, wie ihr sie nutzt', 'Neu: Die App schreibt mit, wie du sie nutzt'), { knopf: 'Ansehen', auf: () => zeigeEinstellungen('auswertung') });
   }, 1500);
 }
 
