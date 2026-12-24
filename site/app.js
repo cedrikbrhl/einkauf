@@ -7,7 +7,7 @@ import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
 import { FIREBASE } from './zugang.js';
-import { ERSTER, codeText, liesCode, mitgliederVon, namenVon, anleitung, fehlerText } from './haushalt.js';
+import { ERSTER, codeText, liesCode, mitgliederVon, namenVon, anleitung, fehlerText, EINLADEWEG } from './haushalt.js';
 import { aufnahme, gleite, kurve } from './gleiten.js';
 import { kannTreiben, treibe } from './antrieb.js';
 import { wacheFassung } from './fassung.js';
@@ -286,7 +286,7 @@ function zeichneEingang(art = 'anmelden', bisher = '') {
 /** Angemeldet, aber noch ohne Haushalt: Ein Code führt in einen bestehenden oder gründet einen neuen. */
 function zeichneBeitritt() {
   const bekannt = firebase.name() || neuerName, name = nameFeld(), code = feld('Code, z. B. ABCD-2345', { autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', 'data-f': 'code' });
-  zeichneSeite('haushalt', { symbol: '🏡', titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Code geht es weiter.' : 'Gib den Code ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.',
+  zeichneSeite('haushalt', { symbol: '🏡', titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Code geht es weiter.' : 'Gib den Code ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.', klein: `Jeder Code gilt nur einmal. Willst du zu jemandem dazu, brauchst du einen eigenen Code. Diese Person erstellt ihn unter ${EINLADEWEG}.`,
     felder: [!bekannt && name, code], knopf: 'Weiter', waehrend: 'Wird geprüft …',
     los: async () => {
       const c = liesCode(code.value), n = bekannt || name.value.trim();
@@ -1318,7 +1318,7 @@ function zeigeGruendungen(zurueck) {
       zahl.textContent = n === 0 ? 'Bisher hat noch niemand einen Haushalt gegründet.' : `${n === 1 ? 'Ein Code wurde' : `${n} Codes wurden`} schon benutzt.`;
     } catch (e) { zahl.textContent = fehlerText(e); }
   };
-  unterseite('Neue Haushalte', zurueck, h('p', { class: 'klein' }, 'Mit einem Code gründet jemand einen eigenen Haushalt mit eigenen Listen. Jeder Code gilt einmal. Weitere Personen lädt der Haushalt selbst ein.'),
+  unterseite('Neue Haushalte', zurueck, h('p', { class: 'klein' }, 'Mit einem Code gründet jemand einen eigenen Haushalt mit eigenen Listen. Jeder Code gilt nur einmal, für die erste Person. Alle weiteren lädt sie selbst ein: ' + EINLADEWEG + '.'),
     h('div', { class: 'wahl' }, tatknopf({ text: 'Neuen Code erstellen', klasse: 'chip', f: 'neuer-code', waehrend: 'Wird erstellt …', tue: async () => { await firebase.neueGruendung(); await lade(); } })), offen, zahl);
   lade();
 }

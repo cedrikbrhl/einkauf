@@ -33,8 +33,11 @@ export const anleitung = (adresse, code, art) => [
   `1. Öffne ${adresse} in Safari. Tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“.`,
   '2. Öffne die App dort und lege ein Konto an.',
   `3. Gib diesen Code ein: ${codeText(code)}`,
-  art === 'einladung' ? `Der Code gilt ${EINLADUNG_TAGE} Tage und nur einmal.` : 'Der Code gilt nur einmal.',
+  art === 'einladung' ? `Der Code gilt ${EINLADUNG_TAGE} Tage und nur einmal.` : `Der Code gilt nur einmal. Weitere Personen lädst du danach selbst ein: ${EINLADEWEG}.`,
 ].join('\n');
+
+/** So kommt jemand in einen Haushalt, den es schon gibt. */
+export const EINLADEWEG = 'Einstellungen → Haushalt → „Jemanden einladen“';
 
 export const FEHLER = {
   'auth/invalid-credential': 'E-Mail oder Passwort stimmt nicht.', 'auth/wrong-password': 'E-Mail oder Passwort stimmt nicht.', 'auth/user-not-found': 'E-Mail oder Passwort stimmt nicht.',
@@ -43,7 +46,7 @@ export const FEHLER = {
   'auth/email-already-in-use': 'Zu dieser E-Mail gibt es schon ein Konto. Melde dich damit an.', 'auth/weak-password': 'Das Passwort ist zu einfach. Nimm mindestens 8 Zeichen.', 'auth/password-does-not-meet-requirements': 'Das Passwort ist zu einfach. Nimm ein längeres.',
   'auth/operation-not-allowed': 'Neue Konten sind gerade nicht freigeschaltet.', 'auth/admin-restricted-operation': 'Neue Konten sind gerade nicht freigeschaltet.',
   unavailable: 'Keine Verbindung. Dafür brauchst du kurz Netz.', 'deadline-exceeded': 'Keine Verbindung. Dafür brauchst du kurz Netz.',
-  'code-unbekannt': 'Diesen Code gibt es nicht. Vielleicht wurde er schon benutzt.', 'code-abgelaufen': 'Dieser Code ist abgelaufen. Lass dir einen neuen schicken.', 'code-verbraucht': 'Dieser Code wurde schon benutzt. Lass dir einen neuen schicken.',
+  'code-unbekannt': `Diesen Code gibt es nicht. Vielleicht ist er vertippt oder schon benutzt. Wer dich einlädt, erstellt dir einen neuen unter ${EINLADEWEG}.`, 'code-abgelaufen': 'Dieser Code ist abgelaufen. Lass dir einen neuen schicken.', 'code-verbraucht': `Mit diesem Code gibt es schon einen Haushalt. Willst du dort mitmachen, brauchst du einen neuen Code. Wer schon dabei ist, erstellt ihn unter ${EINLADEWEG}.`,
   'inzwischen-allein': 'Inzwischen bist du allein im Haushalt. Beim Löschen sind alle Listen weg.', 'inzwischen-zusammen': 'Inzwischen ist noch jemand im Haushalt. Die Listen bleiben dort.',
   'permission-denied': 'Das hat die Datenbank abgelehnt. Versuche es noch einmal.',
 };

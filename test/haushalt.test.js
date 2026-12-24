@@ -21,3 +21,10 @@ test('Mitglieder nach Beitritt sortiert, Nachfolge ist, wer am längsten dabei i
 });
 test('Der erste Haushalt bleibt an seinem Platz', () => { assert.equal(wurzel(ERSTER), ''); assert.equal(wurzel('x1'), 'haushalte/x1/'); });
 test('Fehler werden erklärt, unbekannte mit Kennung', () => { assert.match(fehlerText({ code: 'unavailable' }), /Netz/); assert.match(fehlerText({ code: 'auth/neu' }), /auth\/neu/); assert.match(fehlerText(null), /unbekannt/); });
+test('Wer zu jemandem dazu will, erfährt, woher der Code kommt', () => {
+  const weg = /Einstellungen → Haushalt → „Jemanden einladen“/;
+  assert.match(fehlerText({ code: 'code-verbraucht' }), weg); // Gründungscode ein zweites Mal eingegeben
+  assert.match(fehlerText({ code: 'code-unbekannt' }), weg); // Einladungen sind nach dem Einlösen weg
+  assert.match(anleitung('https://example.test/', 'ABCD2345', 'gruendung'), weg);
+  assert.doesNotMatch(anleitung('https://example.test/', 'ABCD2345', 'einladung'), weg);
+});
