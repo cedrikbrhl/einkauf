@@ -183,10 +183,11 @@ export function detailsVon(name, kategorie) {
   return DETAIL_TAFEL.get(a?.name) || DETAIL_TAFEL.get(kategorie || a?.kategorie) || DETAIL_TAFEL.get('');
 }
 
-export function artVon(kategorie, stammladen) {
+/** `ladenArt`: die Art des Ladens, bei dem er steht. Sie hilft bei Artikeln, die die Liste nicht kennt. */
+export function artVon(kategorie, ladenArt) {
   if (DROGERIE.includes(kategorie)) return 'drogerie';
   if (kategorie === 'Baumarkt' || kategorie === 'Elektronik') return kategorie.toLowerCase();
-  if (kategorie === 'Sonstiges' && (stammladen === 'dm' || stammladen === 'rossmann')) return 'drogerie';
+  if (kategorie === 'Sonstiges' && ladenArt === 'drogerie') return 'drogerie';
   return 'lebensmittel';
 }
 

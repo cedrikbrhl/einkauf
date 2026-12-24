@@ -38,7 +38,9 @@
   --voll: oklch(var(--vl) calc(var(--vc) * var(--s)) var(--h));
 }
 [data-laden="lidl"] { --h: 256; } [data-laden="rewe"] { --h: 32; } [data-laden="dm"] { --h: 312; } [data-laden="rossmann"] { --h: 0; }
-[data-laden="baumarkt"] { --h: 125; } [data-laden="elektronik"] { --h: 205; } [data-laden="aldi"] { --h: 285; } [data-laden="asia"] { --h: 85; } [data-laden="andere"] { --h: 85; --s: .25; } [data-laden="egal"], [data-laden="payback"] { --h: 256; --s: .2; } [data-laden="alle"], [data-laden="liste"] { --h: var(--ton, 160); }
+[data-laden="baumarkt"] { --h: 125; } [data-laden="elektronik"] { --h: 205; } [data-laden="aldi"] { --h: 285; } [data-laden="asia"] { --h: 85; } [data-laden="edeka"] { --h: 100; } [data-laden="kaufland"] { --h: 14; } [data-laden="penny"] { --h: 45; } [data-laden="netto"] { --h: 70; } [data-laden="norma"] { --h: 272; } [data-laden="globus"] { --h: 140; } [data-laden="alnatura"] { --h: 155; } [data-laden="denns"] { --h: 175; }
+[data-laden="mueller"] { --h: 335; } [data-laden="getraenke"] { --h: 230; } [data-laden="baecker"] { --h: 62; } [data-laden="metzger"] { --h: 5; } [data-laden="wochenmarkt"] { --h: 130; } [data-laden="apotheke"] { --h: 190; }
+[data-laden="andere"] { --h: 85; --s: .25; } [data-laden="egal"], [data-laden="payback"] { --h: 256; --s: .2; } [data-laden="alle"], [data-laden="liste"] { --h: var(--ton, 160); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--raum); }
@@ -209,7 +211,7 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .textzeile { position: relative; } .textzeile .text { padding-right: 52px; } .textzeile .leeren { position: absolute; right: 5px; top: 5px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--leise); } .leeren svg { width: 18px; height: 18px; } .text:placeholder-shown + .leeren { display: none; }
 .wahl { display: flex; flex-wrap: wrap; gap: 9px 8px; } .notizzeile, .merkmale { margin-top: 10px; } .merkmale { padding-top: 10px; border-top: 1px solid var(--linie); } .wahl.merkmale { gap: 9px 6px; } .merkmale .chip { display: inline-flex; align-items: center; gap: 5px; padding: 0 9px 0 8px; font-size: 15.5px; } .merkmale .fahne { width: 19px; height: 19px; } .merkmale .fahne svg { width: 14px; height: 14px; }
 .chip { min-height: 44px; min-width: 50px; padding: 0 16px; border-radius: var(--rund); background: var(--kapsel); font-size: 16px; font-weight: 500; }
-.chip[data-f^="wahl-"]::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: oklch(.76 calc(.115 * var(--s)) var(--h)); } /* der Laden als Farbpunkt */
+.chip:is([data-f^="wahl-"], [data-f^="haupt-"], [data-f^="start-"][data-laden])::before, .schalter[data-laden]::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: oklch(.76 calc(.115 * var(--s)) var(--h)); } /* der Laden als Farbpunkt */
 .chip[aria-pressed="true"] { background: var(--tat); color: var(--auf); }
 .chip.vorschlag { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px 0 12px; } .vorschlag .bild { width: 26px; font-size: 21px; text-align: center; } .vorschlag svg { display: block; width: 22px; height: 22px; margin: 0 auto; stroke-width: 3; }
 .fehlt { width: 100%; margin-bottom: 12px; padding: 12px 18px; border-radius: var(--taste); background: var(--kapsel); text-align: left; font-weight: 600; } .fehlt span { display: block; font-weight: 400; font-size: 15px; }
@@ -217,7 +219,9 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .schalterreihe .schalter { margin-top: 0; } .schalterreihe .schalter + .schalter { border-top: 1px solid var(--linie); }
 .schalter input::after { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 34px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 4px rgb(0 0 0 / .3); transition: transform .4s var(--schwung); }
 .schalter input:checked { background: var(--tat); border-color: transparent; } .schalter input:checked::after { transform: translateX(18px); }
-.klein { font-size: 15px; color: var(--leise); margin: 4px 2px 0; }
+.klein { font-size: 15px; color: var(--leise); margin: 4px 2px 0; } .klein.nah { margin: -6px 2px 10px; }
+.schalter[data-laden] .name { margin-right: auto; } .schalter[data-laden]::before { flex: none; } .stift { flex: none; width: 44px; height: 44px; display: grid; place-items: center; margin-right: 6px; color: var(--leise); } .stift svg { width: 21px; height: 21px; } .schalterreihe + .wahl { margin: 14px 0 10px; }
+.stelle { display: inline-grid; place-items: center; min-width: 21px; height: 21px; margin: 0 -5px 0 8px; border-radius: 50%; background: var(--auf); color: var(--tat); font-size: 13px; font-weight: 700; } .schritt { display: flex; gap: 8px; margin: 26px 0 14px; } .schritt .chip:disabled { opacity: .4; } .start.fragen { padding-top: calc(env(safe-area-inset-top) + 9vh); } .start.fragen h1 { outline: none; } .start.fragen .wahl .chip { flex: none; min-height: 48px; padding: 0 17px; font-size: 17px; } .start.fragen .chip[aria-pressed="true"] { background: var(--tat); color: var(--auf); } .fragen .schritt .chip { flex: 1; min-height: 56px; }
 .unten { display: flex; flex-wrap: wrap; gap: 10px 8px; margin: 22px 0 0; border-top: 1px solid var(--linie); padding-top: 16px; } .unten button { min-height: 44px; padding: 8px 17px; border-radius: 22px; background: var(--kapsel); font-size: 16px; font-weight: 500; text-align: left; } .loeschen { color: var(--warn); }
 
 /* Name und Symbol */

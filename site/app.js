@@ -1,5 +1,5 @@
 // Einkauf: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
-import { LAEDEN, LADEN_IDS, APPS } from './laeden.js';
+import { APPS } from './laeden.js';
 import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, symbolName, imKatalog, katalogArtikel, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
 import { bildAdresse, istBild } from './bilder.js';
 import * as L from './logic.js';
@@ -29,7 +29,12 @@ try { ablage = window.localStorage; } catch { /* gesperrt */ }
 // Nur zum Entwickeln: ?emulator auf diesem Rechner spricht mit einer Test-Datenbank statt mit der echten.
 const emulator = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulator') ? location.hostname : null;
 const zugang = emulator ? { apiKey: 'demo', projectId: 'demo-einkauf' } : FIREBASE;
-const speicher = zugang ? abgleichSpeicher({ ablage }) : lokalerSpeicher({ ablage, start: () => beispiel(Date.now()) });
+/** Nur ohne Abgleich: ?neu beginnt wie ein neuer Haushalt, leer und allein. */
+const probe = !zugang && new URLSearchParams(location.search).has('neu');
+const speicher = zugang ? abgleichSpeicher({ ablage }) : lokalerSpeicher({ ablage, start: () => (probe ? { artikel: {}, liste: {}, kaeufe: {}, listen: {} } : beispiel(Date.now())) });
+/** Wie viele hier zusammen einkaufen. Wer allein ist, wird geduzt; sobald jemand dazukommt, heißt es „ihr“. */
+const personen = () => (probe ? 1 : 2);
+const jeNach = (ihr, du) => (personen() > 1 ? ihr : du), euchAlle = () => (personen() === 2 ? 'euch beide' : 'euch alle');
 /** 'ja', 'nein' oder 'offen' (Firebase hat noch nicht geantwortet). Wer schon angemeldet war, sieht die Liste sofort. */
 let anmeldung = !zugang || merke.lies('angemeldet') ? 'ja' : 'offen', firebase = null, ohneNetz = false;
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -41,8 +46,7 @@ for (const art of ['error', 'unhandledrejection']) addEventListener(art, (e) => 
   const f = e.reason ?? e.error; if (!f && !e.message) return;
   buch.notiere('fehler', { text: String(f?.message || f || e.message).slice(0, 200), wo: String(f?.stack || `${e.filename}:${e.lineno}`).split('\n').find((z) => /\.js/.test(z))?.trim().slice(0, 160) || '' });
 });
-let laden = merke.lies('ansicht');
-if (laden !== 'alle' && !LAEDEN[laden]) laden = 'alle';
+let laden = merke.lies('ansicht') || 'alle'; // Gibt es ihn nicht mehr, merkt das zeichne(), sobald die Liste da ist
 let listeId = merke.lies('liste') || L.ZUHAUSE;
 /** „Alle“ nach Läden gruppiert oder in einer Reihe. Gilt nur auf diesem Gerät. */
 let gruppiert = merke.lies('gruppiert') !== 'nein';
@@ -126,8 +130,15 @@ function sicht() {
 /** Selbst gewählt, sonst passend zum Namen. */
 const zeichenVon = (l) => l.symbol ?? listenZeichen(l.name);
 const dieseListe = () => L.listen(speicher.stand()).find((l) => l.id === listeId);
-const ladenName = (l) => LAEDEN[l].name;
-const beiLaden = (l) => (l === 'egal' ? 'bei „Egal wo“' : l === 'andere' ? 'bei „Anderer Markt“' : ['asia', 'baumarkt', 'elektronik'].includes(l) ? `im ${ladenName(l)}` : `bei ${ladenName(l)}`);
+const ladenVon = (l) => { const { alle } = L.ladenwahl(speicher.stand()); return alle[l] || alle.andere; }, ladenName = (l) => ladenVon(l).name;
+const beiLaden = (l) => ladenVon(l).bei || `bei ${ladenVon(l).name}`;
+/** Eigene Läden bringen ihren Farbton mit. Die festen stehen in app.css. */
+let eigeneTon = '';
+function faerbeLaeden() {
+  const css = Object.entries(L.ladenwahl(speicher.stand()).alle).filter(([, l]) => l.eigen).map(([id, l]) => `[data-laden="${CSS.escape(id)}"]{--h:${Number(l.ton) || 0}}`).join('');
+  if (css === eigeneTon) return;
+  eigeneTon = css; ($('eigene-toene') || document.head.appendChild(h('style', { id: 'eigene-toene' }))).textContent = css;
+}
 
 /* ---------- Hauptansicht ---------- */
 // Nichts darf unter dem Finger wegrutschen: Solange einer drückt, wird nicht neu gezeichnet. Nach dem Abhaken bleibt
@@ -181,8 +192,11 @@ function zeichne() {
   wartet = false;
   if (anmeldung !== 'ja') return zeichneAnmeldung();
   if (!ich) return zeichneStart();
+  if (probe && L.brauchtStart(speicher.stand())) return zeichneStartfragen();
   for (const id of ['kopf', 'leiste', 'meldungen']) $(id).hidden = false;
-  const stand = sicht(), jetzt = Date.now();
+  const stand = sicht(), jetzt = Date.now(), geladen = !zugang || speicher.status().geladen;
+  if (geladen && laden !== 'alle' && !L.ladenwahl(stand).an.has(laden)) stelleUm('alle');
+  faerbeLaeden();
   clearTimeout(ruheUhr);
   if (jetzt < ruheBis) ruheUhr = setTimeout(zeichne, ruheBis - jetzt);
   else {
@@ -261,6 +275,25 @@ function zeichneStart() {
     } }, n)))));
 }
 
+/** Neuer Haushalt: zwei Fragen, damit die Artikel gleich in den richtigen Läden stehen. */
+const antwort = { lebensmittel: [], drogerie: [] };
+function zeichneStartfragen(art = 'lebensmittel') {
+  nurInhalt();
+  const { alle } = L.ladenwahl(speicher.stand()), wahl = antwort[art], essen = art === 'lebensmittel';
+  const weiter = h('button', { class: 'chip voll', 'data-f': 'start-weiter', onclick: () => { if (essen) { zeichneStartfragen('drogerie'); window.scrollTo(0, 0); } else { speicher.schreibe(L.beginne(speicher.stand(), antwort)); zeichne(); } } });
+  const male = () => {
+    for (const b of chips.children) { const n = wahl.indexOf(b.dataset.laden); b.setAttribute('aria-pressed', String(n >= 0)); b.replaceChildren(ladenName(b.dataset.laden), ...(n >= 0 && wahl.length > 1 ? [h('span', { class: 'stelle' }, String(n + 1))] : [])); }
+    weiter.textContent = !essen && !wahl.length ? 'Im Supermarkt' : essen ? 'Weiter' : 'Los geht’s'; weiter.disabled = essen && !wahl.length;
+  };
+  const chips = h('div', { class: 'wahl' }, Object.keys(alle).filter((l) => alle[l].art === art).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `start-${l}`, onclick: () => { const n = wahl.indexOf(l); if (n < 0) wahl.push(l); else wahl.splice(n, 1); male(); } })));
+  $('liste').replaceChildren(h('div', { class: 'start fragen' }, bild({ symbol: essen ? '🛒' : '🧴' }),
+    h('h1', { tabindex: -1 }, jeNach(essen ? 'Wo kauft ihr Lebensmittel?' : 'Und Drogerieartikel?', essen ? 'Wo kaufst du Lebensmittel?' : 'Und Drogerieartikel?')),
+    h('p', {}, essen ? 'Tippe zuerst auf den Laden, in dem du am meisten kaufst, dann auf die anderen.' : 'Gibt es keine Drogerie, stehen sie einfach beim Supermarkt.'), chips,
+    h('div', { class: 'schritt' }, !essen && h('button', { class: 'chip', onclick: () => zeichneStartfragen() }, 'Zurück'), weiter),
+    h('p', { class: 'klein' }, 'Weitere und eigene Läden kannst du später in den Einstellungen dazunehmen.')));
+  male(); $('liste').querySelector('h1').focus({ preventScroll: true });
+}
+
 let farbUhr = 0;
 function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.appLaden(stand, ich, jetzt, appWahl) : laden;
@@ -316,7 +349,7 @@ function baueListe(stand, jetzt) {
 }
 
 function zeichneListe(stand, jetzt, teile = null) {
-  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer('Eure Liste wird geladen', 'Beim ersten Mal braucht das kurz Netz.'));
+  if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer(jeNach('Eure Liste wird geladen', 'Deine Liste wird geladen'), 'Beim ersten Mal braucht das kurz Netz.'));
   if (!gesehen) merkeGesehen(Object.keys(speicher.stand().liste)); // erster Start: Dann wäre alles neu
   neu = L.neuVomAnderen(stand, ich, gesehen);
   teile ||= baueListe(stand, jetzt);
@@ -514,7 +547,7 @@ function zeichneLeiste(stand, jetzt) {
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
   ersetze($('leiste'),
-    h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: () => zeigeEingabe() }, 'Wir brauchen …', h('span', { class: 'plus' }, zeichen('plus'))),
+    h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: () => zeigeEingabe() }, jeNach('Wir brauchen …', 'Ich brauche …'), h('span', { class: 'plus' }, zeichen('plus'))),
     zuhause() && h('div', { class: 'laeden' }, knoepfe))));
   if (zuhause()) $('leiste').querySelector('.laeden').scrollLeft = alt;
 }
@@ -540,7 +573,7 @@ function ordneLaeden(reihe) {
 function seiten(stand, jetzt) {
   if (!zuhause()) return ['alle'];
   const z = L.zaehler(stand, jetzt);
-  return ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))].concat(laden === 'egal' ? 'egal' : []);
+  return ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))].concat(laden === 'egal' || !L.ladenwahl(stand).an.has(laden) && laden !== 'alle' ? laden : []);
 }
 const gebaut = {}; // je Seite, was sich beim Bauen entschieden hat
 const zustand = () => [betreten, hattePlan, falteOffen, alleLetzten];
@@ -709,7 +742,7 @@ function vorTastatur() {
 let entwurf = '';
 /** `fuer`: der Laden, an dessen Abschnitt das Plus angetippt wurde. Er steht dann oben, und alles Eingetragene landet dort. */
 function zeigeEingabe(fuer = null) {
-  const feld = h('input', { class: 'text', type: 'text', placeholder: fuer ? 'Was braucht ihr?' : 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
+  const feld = h('input', { class: 'text', type: 'text', placeholder: fuer ? jeNach('Was braucht ihr?', 'Was brauchst du?') : 'z. B. Brot, 2 Gurken', 'aria-label': jeNach('Was braucht ihr?', 'Was brauchst du?'), autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
   const symbol = h('span', { class: 'ebenbild', hidden: true }), zurueck = h('button', { class: 'zurueck', 'data-f': 'gleich-zurueck', hidden: true }, 'Rückgängig');
   const eben = h('div', { class: 'eben' }, h('div', { class: 'ebenkopf' }, symbol, dazu, zurueck), gleich);
@@ -780,7 +813,7 @@ function zeigeEingabe(fuer = null) {
     const da = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k]));
     if (!id) {
       vor ??= L.vorschlaege(stand, Date.now(), { anfang: zuhause(), laden: fuer });
-      treffer.replaceChildren(...(vor.length ? [!fuer && h('h2', {}, 'Braucht ihr vermutlich'), h('ul', { class: 'wahl' }, vor.map((a) => vorschlag(a, da.get(a.id))))].filter(Boolean) : []));
+      treffer.replaceChildren(...(vor.length ? [!fuer && h('h2', {}, jeNach('Braucht ihr vermutlich', 'Brauchst du vermutlich')), h('ul', { class: 'wahl' }, vor.map((a) => vorschlag(a, da.get(a.id))))].filter(Boolean) : []));
       return;
     }
     const liste = L.suche(stand, text);
@@ -1084,7 +1117,7 @@ function zeigeListe(id) {
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Farbe'), farben),
     h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster,
     id !== L.ZUHAUSE && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
-      if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? „${liste()?.name || l.name}“ verschwindet für euch beide`; return; }
+      if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? „${liste()?.name || l.name}“ verschwindet${jeNach(` für ${euchAlle()}`, '')}`; return; }
       const ops = L.loescheListe(speicher.stand(), id), offen = id === listeId;
       blattSichere = null;
       if (offen) waehleListe(L.ZUHAUSE);
@@ -1111,43 +1144,102 @@ function zeigeApps(hier) {
 function zeigeEinstellungen() {
   abmeldenSicher = false;
   verlasseBlatt(); delete $('blatt').dataset.laden;
+  const zurueck = (wo) => wandle(() => { male(); $('blatt').querySelector(wo)?.scrollIntoView({ block: 'center' }); $('blatt').querySelector('h2').focus({ preventScroll: true }); });
   const male = () => $('blatt').replaceChildren(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Wer bist du?'),
       h('div', { class: 'wahl' }, ['Cedrik', 'Laura'].map((n) => h('button', { class: 'chip', 'aria-pressed': String(ich === n.toLowerCase()), onclick: () => { ich = n.toLowerCase(); merke.setze('ich', ich); male(); zeichne(); } }, n)))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Hilfe'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: () => wandle(() => zeigeTipps(() => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus(); }))) }, 'Tipps zur Bedienung'))),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Läden'), h('p', { class: 'klein nah' }, laedenKurz()), h('div', { class: 'wahl' }, h('button', { class: 'chip', 'data-f': 'laeden', onclick: () => wandle(() => zeigeLaeden(() => zurueck('[data-f=laeden]'))) }, 'Läden auswählen'))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Kundenkarten'),
-      h('p', { class: 'klein' }, 'Für diese Apps gibt es oben im Laden einen Knopf. Gilt für euch beide.'),
+      h('p', { class: 'klein' }, `Für diese Apps gibt es oben im Laden einen Knopf.${giltFuer()}`),
       h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } }))))),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Auswertung'), h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
-      h('p', { class: 'klein' }, 'Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für euch beide. Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.')),
+      h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`)),
     fassung && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Version'), h('div', { class: 'wahl' }, h('button', { class: 'chip', onclick: sucheFassung }, 'Nach Update suchen'))),
-    zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || 'Eure Handys gleichen sich ab.'), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
+    zugang ? h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Abgleich'), h('p', { class: 'klein' }, lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.')), h('div', { class: 'unten' }, h('button', { class: 'loeschen', onclick: meldeAb }, 'Auf diesem Gerät abmelden'))) : h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Vorschau'),
       h('p', { class: 'klein' }, 'Noch ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
       h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen')))));
   male(); oeffneBlatt();
 }
 
-const TIPPS = [
+const giltFuer = () => jeNach(` Gilt für ${euchAlle()}.`, '');
+const tipps = () => [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ (oranges Ausrufezeichen) rückt nach vorn, „Wenn’s passt“ (blasse Kachel) ans Ende. Das grüne Prozent heißt Angebot.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
-  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.'],
+  ['➕', 'Eintragen', `Tippe unten auf „${jeNach('Wir brauchen', 'Ich brauche')}“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.`],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
-  ['🔔', 'Nicht vergessen', 'Trag ein, was ihr nur erledigen müsst: „Pfand wegbringen“ oder „Altbatterien abgeben“. Es steht ganz oben als Zeile, bis ihr es abhakt. Erkennt die App es nicht, tippe nach dem Eintragen auf „Als Erinnerung“.'],
+  ['🔔', 'Nicht vergessen', `Trag ein, was ${jeNach('ihr nur erledigen müsst', 'du nur erledigen musst')}: „Pfand wegbringen“ oder „Altbatterien abgeben“. Es steht ganz oben als Zeile, bis ${jeNach('ihr es abhakt', 'du es abhakst')}. Erkennt die App es nicht, tippe nach dem Eintragen auf „Als Erinnerung“.`],
   ['🏷️', 'Angebot ab einem Tag', 'Tippe in den Details auf „Angebot“ und wähle, ab wann. Bis dahin wartet der Artikel klein unter seinem Laden, dann rückt er nach vorn.'],
   ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du am farbigen Kreis. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],
+  ['🛒', jeNach('Eure Läden', 'Deine Läden'), `In den Einstellungen wählst du, welche Läden ${jeNach('ihr', 'du')} ${jeNach('benutzt', 'benutzt')} und wo die meisten Lebensmittel und Drogerieartikel stehen sollen. Dort legst du auch eigene an, etwa den Hofladen.${giltFuer()}`],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
-  ['↔️', 'Wischen und sortieren', 'Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern. Sie gilt für euch beide.'],
-  ['📝', 'Eure Listen', 'Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen. Alles gilt für euch beide.'],
-  ['💳', 'Händler-App', 'Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ihr nicht habt, schaltest du in den Einstellungen aus.'],
+  ['↔️', 'Wischen und sortieren', `Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern.${giltFuer()}`],
+  ['📝', jeNach('Eure Listen', 'Deine Listen'), `Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen.${jeNach(` Alles gilt für ${euchAlle()}.`, '')}`],
+  ['💳', 'Händler-App', `Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ${jeNach('ihr nicht habt', 'du nicht hast')}, schaltest du in den Einstellungen aus.`],
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
+/* ---------- Läden ---------- */
+/** „Lidl, REWE, dm und 5 weitere“ */
+function laedenKurz() {
+  const namen = L.laeden(speicher.stand()).filter((l) => l !== 'andere' && l !== 'egal').map(ladenName), rest = namen.length - 3;
+  return !namen.length ? 'Alle ausgeschaltet.' : rest > 1 ? `${namen.slice(0, 3).join(', ')} und ${rest} weitere` : namen.join(', ').replace(/, ([^,]*)$/, ' und $1');
+}
+function zeigeLaeden(zurueck, zeige) {
+  const stand = () => speicher.stand(), schreibe = (ops) => { speicher.schreibe(ops); zeichne(); };
+  const haupt = h('div', {});
+  const maleHaupt = () => {
+    const { alle, reihe } = L.ladenwahl(stand());
+    haupt.replaceChildren(...[['lebensmittel', 'Lebensmittel meistens bei'], ['drogerie', 'Drogerie meistens bei']].map(([art, titel]) => [art, titel, reihe.filter((l) => alle[l].art === art)]).filter(([, , wahl]) => wahl.length > 1)
+      .map(([art, titel, wahl]) => h('div', { class: 'feld' }, h('p', { class: 'ueber' }, titel), h('div', { class: 'wahl' }, wahl.map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `haupt-${art}-${l}`, 'aria-pressed': String(L.hauptladen(stand(), art) === l), onclick: () => {
+        schreibe(L.setzeHauptladen(stand(), art, l)); for (const b of haupt.querySelectorAll(`[data-f^="haupt-${art}-"]`)) b.setAttribute('aria-pressed', String(b.dataset.laden === l)); } }, ladenName(l)))))));
+  };
+  const { alle, an } = L.ladenwahl(stand()), bearbeite = (id) => wandle(() => zeigeLaden(id, (z) => wandle(() => zeigeLaeden(zurueck, z))));
+  maleHaupt();
+  fuelleBlatt(h('div', { class: 'laedenseite' },
+    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Läden'), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    haupt,
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, jeNach('Diese Läden benutzt ihr', 'Diese Läden benutzt du')),
+      h('div', { class: 'schalterreihe' }, L.alleLaeden(stand()).map((l) => h('label', { class: 'schalter', 'data-laden': l }, h('span', { class: 'name' }, alle[l].name),
+        alle[l].eigen && h('button', { type: 'button', class: 'stift', 'data-f': `bearbeite-${l}`, 'aria-label': `${alle[l].name} bearbeiten`, onclick: () => bearbeite(l) }, zeichen('stift')),
+        h('input', { type: 'checkbox', 'data-f': `an-${l}`, checked: an.has(l), onchange: (e) => { schreibe(L.schalteLaden(stand(), l, e.currentTarget.checked)); maleHaupt(); } })))),
+      h('div', { class: 'wahl' }, h('button', { class: 'chip', 'data-f': 'eigener', onclick: () => bearbeite(null) }, 'Eigenen Laden anlegen')),
+      h('p', { class: 'klein' }, `Schaltest du einen Laden aus, wandern seine Artikel in den nächsten passenden. Schaltest du ihn wieder ein, kommen sie zurück.${giltFuer()}`))));
+  if (zeige) $('blatt').querySelector(`[data-f="an-${CSS.escape(zeige)}"]`)?.scrollIntoView({ block: 'center' });
+  $('blatt').querySelector('h2').focus({ preventScroll: true });
+}
+/** Eigener Laden. `id` null: Er entsteht erst mit „Anlegen“. */
+function zeigeLaden(id, zurueck) {
+  const neu = !id, alt = neu ? { name: '', ton: TOENE[L.alleLaeden(speicher.stand()).length % TOENE.length], art: null } : ladenVon(id), d = { ton: alt.ton, art: alt.art || null };
+  id ||= neueId(); let sicher = false;
+  const name = h('input', { class: 'text', type: 'text', value: alt.name, placeholder: 'z. B. Hofladen', 'aria-label': 'Name des Ladens', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', maxlength: 24 }), hinweis = h('p', { class: 'fehler', role: 'alert' });
+  const ops = () => L.setzeEigenenLaden(speicher.stand(), id, { name: name.value, ...d });
+  const pruefe = () => { const o = ops(); hinweis.textContent = o || !name.value.trim() ? '' : 'Diesen Laden gibt es schon.'; return o; };
+  const sichere = () => { const o = !neu && pruefe(); if (o && (name.value.trim() !== alt.name || d.ton !== alt.ton || d.art !== (alt.art || null))) { speicher.schreibe(o); zeichne(); } };
+  const waehle = (feld, reihe) => (wert, b) => { d[feld] = wert; for (const x of reihe.children) x.setAttribute('aria-pressed', String(x === b)); sichere(); };
+  const farben = h('div', { class: 'farben', role: 'group', 'aria-label': 'Farbe' }), arten = h('div', { class: 'wahl' }), farbe = waehle('ton', farben), art = waehle('art', arten);
+  farben.append(...TOENE.map((ton, i) => h('button', { type: 'button', style: `--ton:${ton}`, 'data-f': `farbe-${i}`, 'aria-label': FARBNAMEN[i], 'aria-pressed': String(ton === d.ton), onclick: (e) => farbe(ton, e.currentTarget) })));
+  arten.append(...[['lebensmittel', 'Lebensmittel'], ['drogerie', 'Drogerie'], [null, 'Etwas anderes']].map(([a, text]) => h('button', { type: 'button', class: 'chip', 'data-f': `art-${a || 'keine'}`, 'aria-pressed': String(a === d.art), onclick: (e) => art(a, e.currentTarget) }, text)));
+  const heim = () => { blattSichere = null; zurueck(id); };
+  name.addEventListener('input', pruefe); name.addEventListener('change', sichere);
+  fuelleBlatt(h('form', { onsubmit: (e) => { e.preventDefault(); const o = pruefe(); if (!o) { if (!name.value.trim()) hinweis.textContent = 'Gib dem Laden einen Namen.'; name.focus(); return; } if (neu) { speicher.schreibe(o); zeichne(); } else sichere(); heim(); } },
+    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, neu ? 'Eigener Laden' : 'Bearbeiten'), h('button', { type: 'button', class: 'chip', onclick: () => { sichere(); heim(); } }, 'Zurück'), neu ? h('button', { class: 'fertig', 'data-f': 'anlegen' }, 'Anlegen') : h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'feld' }, name), hinweis,
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Farbe'), farben),
+    h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Was gibt es dort vor allem?'), arten),
+    !neu && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
+      if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? Seine Artikel wandern in den nächsten passenden Laden`; return; }
+      speicher.schreibe(L.loescheLaden(speicher.stand(), id)); zeichne(); heim();
+    } }, 'Laden löschen'))));
+  blattSichere = neu ? null : sichere; $('blatt').querySelector('h2').focus();
+}
+
 function zeigeTipps(zurueck) {
   buch.notiere('tipps');
   $('blatt').replaceChildren(h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Tipps'), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('ul', { class: 'tipps' }, TIPPS.map(([symbol, titel, text]) => h('li', {}, bild({ symbol }), h('div', {}, h('h3', {}, titel), h('p', {}, text))))));
+    h('ul', { class: 'tipps' }, tipps().map(([symbol, titel, text]) => h('li', {}, bild({ symbol }), h('div', {}, h('h3', {}, titel), h('p', {}, text))))));
   $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus();
 }
 
@@ -1176,7 +1268,7 @@ function weiseHin() {
   const uhr = setInterval(() => {
     if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || document.querySelector('dialog[open]')) return;
     clearInterval(uhr); merke.setze('protokoll-hinweis', 'ja');
-    melde('Neu: Die App schreibt mit, wie ihr sie nutzt', { knopf: 'Ansehen', auf: zeigeEinstellungen });
+    melde(jeNach('Neu: Die App schreibt mit, wie ihr sie nutzt', 'Neu: Die App schreibt mit, wie du sie nutzt'), { knopf: 'Ansehen', auf: zeigeEinstellungen });
   }, 1500);
 }
 

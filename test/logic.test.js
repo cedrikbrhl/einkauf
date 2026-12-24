@@ -21,7 +21,7 @@ const kaufe = (s, name, ansicht, jetzt, ich = 'cedrik') => {
 
 test('Reihenfolge wie in der Tabelle: Hummus, Zahnpasta, Datteln', () => {
   const s = mit('Hummus', 'Zahnpasta', 'Datteln');
-  const r = (id) => L.reihenfolge(L.artikelVon(s, id), {});
+  const r = (id) => L.reihenfolge(s, L.artikelVon(s, id), {});
   assert.deepEqual(r('hummus'), ['lidl', 'rewe', 'andere']);
   assert.deepEqual(r('zahnpasta'), ['dm', 'rossmann', 'andere']);
   assert.deepEqual(r('datteln'), ['dm', 'lidl', 'rewe', 'andere']);
@@ -72,7 +72,7 @@ test('Laden von Hand: dauerhaft oder nur diesmal', () => {
   s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'rewe', false, T0));
   assert.equal(planer(s, 'hummus'), 'rewe');
   assert.equal(L.artikelVon(s, 'hummus').stammladen, 'rewe');
-  assert.equal(L.reihenfolge(L.artikelVon(s, 'hummus'), {}).join(), 'rewe,lidl,andere');
+  assert.equal(L.reihenfolge(s, L.artikelVon(s, 'hummus'), {}).join(), 'rewe,lidl,andere');
 });
 
 test('ein von Hand gewählter Laden gilt auch, wenn der Artikel dort als fehlend vermerkt war', () => {
@@ -85,7 +85,7 @@ test('Stammladen „Anderer Markt“ und „Egal wo“', () => {
   let s = mit('Hummus', 'Udon');
   s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'andere', false, T0));
   s = L.anwenden(s, L.setzeLaden(s, 'udon', 'egal', false, T0));
-  assert.deepEqual(L.reihenfolge(L.artikelVon(s, 'hummus'), {}), ['andere']);
+  assert.deepEqual(L.reihenfolge(s, L.artikelVon(s, 'hummus'), {}), ['andere']);
   assert.equal(L.gibtsNicht(s, 'udon', { ansicht: 'lidl', jetzt: T0 }), null);
   for (const laden of ['lidl', 'dm', 'andere']) {
     assert.ok(L.ansicht(s, laden, T0).gruppen.some((g) => g.laden === 'egal' && g.kacheln[0].id === 'udon'), laden);
@@ -659,7 +659,7 @@ test('Aldi und Asia Markt: von selbst landet dort nichts, aber wer dort ist, sie
   assert.deepEqual([planer(s, 'hummus'), planer(s, 'udon')], ['lidl', 'rewe']);
   assert.deepEqual(dort(s, 'aldi'), ['hummus', 'misopaste', 'udon']);
   assert.deepEqual(dort(s, 'asia'), ['misopaste', 'udon']);
-  assert.deepEqual(L.reihenfolge(L.artikelVon(s, 'hummus'), {}), ['lidl', 'rewe', 'andere']);
+  assert.deepEqual(L.reihenfolge(s, L.artikelVon(s, 'hummus'), {}), ['lidl', 'rewe', 'andere']);
   s = L.anwenden(s, L.setzeLaden(s, 'udon', 'asia', false, T0));
   assert.equal(planer(s, 'udon'), 'asia');
   assert.deepEqual(dort(s, 'rewe').includes('udon'), true);
@@ -707,7 +707,7 @@ test('Haushalt gibt es vielleicht auch bei Lidl, REWE und Aldi, Drogerie nicht',
   const s = mit('Toilettenpapier', 'Shampoo');
   for (const l of ['lidl', 'rewe', 'aldi']) assert.deepEqual(L.ansicht(s, l, T0).vielleicht.map((k) => k.id), ['toilettenpapier'], l);
   assert.equal(planer(s, 'toilettenpapier'), 'dm');
-  assert.deepEqual(L.reihenfolge(L.artikelVon(s, 'toilettenpapier'), {}), ['dm', 'rossmann', 'andere']);
+  assert.deepEqual(L.reihenfolge(s, L.artikelVon(s, 'toilettenpapier'), {}), ['dm', 'rossmann', 'andere']);
 });
 
 test('Einträge einer gelöschten Liste kommen nach Hause', () => {

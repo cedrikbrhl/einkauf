@@ -1,22 +1,39 @@
 // Einkauf: Läden der Liste „Zuhause“, Reihenfolgen und die Adressen der Händler-Apps.
-// Weitere Läden: hier ergänzen und bei Bedarf in eine Kette aufnehmen. Farben stehen in app.css.
+// Weitere Läden: hier ergänzen, Farbe in app.css. Eigene Läden eines Haushalts stehen im Stand (logic.js, ladenwahl).
 
 const store = (id) => `https://apps.apple.com/de/app/id${id}`;
 
+/** `art`: was es dort vor allem gibt. Danach richtet sich, wohin ein Artikel ausweicht. `bei`: wie man es sagt, sonst „bei …“. */
 export const LAEDEN = {
-  lidl: { name: 'Lidl', app: { name: 'Lidl Plus', link: 'lidlplus://', store: store(1238611143) } },
-  rewe: { name: 'REWE', app: { name: 'REWE-App', link: 'https://www.rewe.de/bonus/einloesen', store: store(714121079) } },
-  dm: { name: 'dm', app: { name: 'Mein dm', link: 'https://www.dm.de/applink/payback', store: store(1186271926) } },
-  rossmann: { name: 'Rossmann', app: { name: 'Rossmann-App', link: 'rossmann://', store: store(1034309353) } },
-  aldi: { name: 'Aldi' },
-  asia: { name: 'Asia Markt' },
-  baumarkt: { name: 'Baumarkt' },
-  elektronik: { name: 'Elektronikmarkt' },
-  andere: { name: 'Anderer Markt' },
-  egal: { name: 'Egal wo' },
+  lidl: { name: 'Lidl', art: 'lebensmittel', app: { name: 'Lidl Plus', link: 'lidlplus://', store: store(1238611143) } },
+  rewe: { name: 'REWE', art: 'lebensmittel', app: { name: 'REWE-App', link: 'https://www.rewe.de/bonus/einloesen', store: store(714121079) } },
+  dm: { name: 'dm', art: 'drogerie', app: { name: 'Mein dm', link: 'https://www.dm.de/applink/payback', store: store(1186271926) } },
+  rossmann: { name: 'Rossmann', art: 'drogerie', app: { name: 'Rossmann-App', link: 'rossmann://', store: store(1034309353) } },
+  aldi: { name: 'Aldi', art: 'lebensmittel' },
+  asia: { name: 'Asia Markt', bei: 'im Asia Markt', art: 'asia' },
+  baumarkt: { name: 'Baumarkt', bei: 'im Baumarkt', art: 'baumarkt' },
+  elektronik: { name: 'Elektronikmarkt', bei: 'im Elektronikmarkt', art: 'elektronik' },
+  edeka: { name: 'Edeka', art: 'lebensmittel' },
+  kaufland: { name: 'Kaufland', art: 'lebensmittel' },
+  penny: { name: 'Penny', art: 'lebensmittel' },
+  netto: { name: 'Netto', art: 'lebensmittel' },
+  norma: { name: 'Norma', art: 'lebensmittel' },
+  globus: { name: 'Globus', art: 'lebensmittel' },
+  alnatura: { name: 'Alnatura', art: 'lebensmittel' },
+  denns: { name: 'denns', art: 'lebensmittel' },
+  mueller: { name: 'Müller', art: 'drogerie' },
+  getraenke: { name: 'Getränkemarkt', bei: 'im Getränkemarkt' },
+  baecker: { name: 'Bäcker', bei: 'beim Bäcker' },
+  metzger: { name: 'Metzger', bei: 'beim Metzger' },
+  wochenmarkt: { name: 'Wochenmarkt', bei: 'auf dem Wochenmarkt' },
+  apotheke: { name: 'Apotheke', bei: 'in der Apotheke' },
+  andere: { name: 'Anderer Markt', bei: 'bei „Anderer Markt“' },
+  egal: { name: 'Egal wo', bei: 'bei „Egal wo“' },
 };
 
 export const LADEN_IDS = Object.keys(LAEDEN);
+/** Ohne eigene Wahl an. Alle weiteren schaltet man in den Einstellungen dazu. */
+export const ANFANGS_AN = ['lidl', 'rewe', 'dm', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik'];
 
 /** Alles, was der Karten-Knopf öffnen kann: die Apps der Läden und Karten, die in vielen Läden gelten.
     PAYBACK: Diese Adresse benutzt payback.de selbst. Sie öffnet die Startseite der App, die Karte ist dort einen Tipp entfernt. */
@@ -28,22 +45,16 @@ export const APPS = {
 /** Ohne eigene Wahl aus: Diese Karte habt ihr nicht. Umschalten geht in den Einstellungen. */
 export const OHNE_KARTE = ['rewe'];
 
-/** Wohin ein Artikel wandert, wenn es ihn im Stammladen nicht gibt. */
+/** Wohin ein Artikel wandert, wenn es ihn in seinem Laden nicht gibt. Gilt, solange niemand einen Hauptladen gewählt hat; am Ende steht immer „Anderer Markt“. */
 export const KETTEN = {
-  lebensmittel: ['lidl', 'rewe', 'andere'],
-  asia: ['rewe', 'lidl', 'andere'], // für Artikel, deren Laden der Asia Markt ist
-  drogerie: ['dm', 'rossmann', 'andere'],
-  baumarkt: ['baumarkt', 'andere'],
-  elektronik: ['elektronik', 'andere'],
+  lebensmittel: ['lidl', 'rewe'],
+  asia: ['rewe', 'lidl'], // für Artikel, deren Laden der Asia Markt ist
+  drogerie: ['dm', 'rossmann'],
+  baumarkt: ['baumarkt'],
+  elektronik: ['elektronik'],
 };
 
-/** Läden, in die niemand geschickt wird, die ein Artikel aber auch haben kann: nur für „Vielleicht auch hier“. */
-const haushalt = (artikel) => artikel.kategorie === 'Haushalt';
-export const AUCH = {
-  lidl: haushalt,
-  rewe: haushalt,
-  aldi: (artikel, art) => art === 'lebensmittel' || haushalt(artikel),
-  asia: (artikel) => ASIATISCH.has(artikel.name),
-};
+/** Kann es den Artikel in einem Laden dieser Art auch geben? Nur für „Vielleicht auch hier“, geschickt wird dorthin niemand. */
+export const auchDort = (ladenArt, artikel, art) => (ladenArt === 'asia' ? ASIATISCH.has(artikel.name) : !!ladenArt && (ladenArt === art || (ladenArt === 'lebensmittel' && artikel.kategorie === 'Haushalt')));
 const ASIATISCH = new Set(`Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln, Reis, Basmatireis, Sushireis, Nori, Misopaste, Sojasoße, Sesamöl, Ketjap Manis, Kokosmilch, Sesam, Curry, Currypaste, Sriracha, Sambal Oelek, Gochujang, Mirin, Reisessig, Reispapier, Panko, Kimchi, Mungbohnen, Zitronengras,
   Tofu, Räuchertofu, Seidentofu, Tempeh, Edamame, Sprossen, Pak Choi, Chinakohl, Shiitake, Kräuterseitlinge, Koriander, Ingwer, Chili, Limetten, Zuckerschoten, Gyoza, Frühlingsrollen, Röstzwiebeln, Cashews, Grüntee`.split(/,\s*/));

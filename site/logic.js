@@ -7,7 +7,7 @@
 //                Jedes update einzeln schreiben: In einem Firestore-Batch würde ein fehlendes Dokument alles verwerfen.
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
-import { LADEN_IDS, KETTEN, AUCH, APPS, OHNE_KARTE } from './laeden.js';
+import { LAEDEN, ANFANGS_AN, KETTEN, auchDort, APPS, OHNE_KARTE } from './laeden.js';
 import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, gleichesWort, artVon } from './katalog.js';
 
 const TAG = 864e5;
@@ -89,18 +89,82 @@ export function benenneListe(stand, id, eingabe) {
 
 export const ordneListen = (stand, reihe) => reihe.flatMap((id, platz) => (stand.listen?.[id]?.platz === platz ? [] : aendereListe(stand, id, { platz })));
 
-/** Läden in eurer Reihenfolge: für die Leiste, die Abschnitte in „Alle“ und das Wischen. Was darin fehlt, etwa ein neuer Laden, kommt dahinter. „Egal wo“ steht immer am Ende. */
-export function laeden(stand) {
-  const eigene = stand.listen?.[ZUHAUSE]?.laeden;
-  return Array.isArray(eigene) ? [...new Set([...eigene.filter((l) => LADEN_IDS.includes(l) && l !== 'egal'), ...LADEN_IDS.filter((l) => l !== 'egal'), 'egal'])] : LADEN_IDS;
+/* ---------- Ladenwahl ---------- */
+// Alles steht bei „Zuhause“ und gilt für den ganzen Haushalt:
+//   laeden        Reihenfolge     ladenAn   welche benutzt werden (fehlt: ANFANGS_AN)
+//   eigeneLaeden  {id: {name, ton, art, weg}}     start   {lebensmittel, drogerie}: die Hauptläden, sobald jemand sie wählt. `gefragt`: aus den Startfragen
+const istText = (x) => typeof x === 'string' && !!x;
+const gemerkt = new WeakMap(), OHNE_WAHL = {};
+/** Die Läden dieses Haushalts, fertig zum Nachschlagen: `alle` auch abgeschaltete, `an` nur benutzte, `reihe` in eurer Reihenfolge. */
+export function ladenwahl(stand) {
+  const z = stand.listen?.[ZUHAUSE] || OHNE_WAHL, da = gemerkt.get(z);
+  if (da) return da;
+  const eigene = Object.fromEntries(Object.entries(z.eigeneLaeden || {}).filter(([id, l]) => !LAEDEN[id] && istText(l?.name)).map(([id, l]) => [id, { ...l, eigen: true }]));
+  const alle = { ...LAEDEN, ...eigene }, fest = ['andere', 'egal'], wahl = (Array.isArray(z.ladenAn) ? z.ladenAn : ANFANGS_AN).filter((l) => alle[l] && !alle[l].weg);
+  const an = new Set([...Object.keys(alle).filter((l) => wahl.includes(l)), ...fest]);
+  const reihe = [...new Set([...(Array.isArray(z.laeden) ? z.laeden.filter((l) => an.has(l) && l !== 'egal') : []), ...[...an].filter((l) => !fest.includes(l)), ...fest])];
+  const w = { alle, an, reihe, start: z.start || {} };
+  gemerkt.set(z, w);
+  return w;
 }
+/** Wohin es der Reihe nach geht, ohne „Anderer Markt“. Mit gewähltem Hauptladen zuerst dorthin, dann in eure übrigen Läden derselben Art. */
+function kette(w, art) {
+  const gleiche = w.reihe.filter((l) => w.alle[l].art === (art === 'asia' ? 'lebensmittel' : art)), start = w.start[art === 'asia' ? 'lebensmittel' : art];
+  const fest = start ? [] : KETTEN[art].filter((l) => w.an.has(l));
+  const wege = fest.length ? fest : [...new Set([...(w.an.has(start) ? [start] : []), ...gleiche])];
+  return !wege.length && art === 'drogerie' ? kette(w, 'lebensmittel') : wege; // ohne Drogerie gibt es Zahnpasta im Supermarkt
+}
+const artDes = (w, kategorie, laden) => (w.alle[laden]?.art === 'asia' ? 'asia' : artVon(kategorie, w.alle[laden]?.art));
+/** Ein Laden, den ihr benutzt. Ist er abgeschaltet, übernimmt der nächste passende. */
+const benutzt = (w, laden, kategorie) => (w.an.has(laden) ? laden : !w.alle[laden] ? 'andere' : kette(w, artDes(w, kategorie, laden))[0] || 'andere');
+/** Startladen laut Artikelliste. Sie ist auf Lidl, REWE und dm abgestimmt; mit eigenem Hauptladen zählt nur noch die Art. */
+function vorgabe(w, { kategorie, stammladen }) {
+  const art = artDes(w, kategorie, stammladen);
+  return stammladen !== 'egal' && w.start[art] ? kette(w, art)[0] || 'andere' : stammladen;
+}
+export const hauptladen = (stand, art) => kette(ladenwahl(stand), art)[0] || null;
+/** Zurück auf den Laden der Artikelliste heißt auch zurück zu ihrer Aufteilung (Besonderes bei REWE), außer der Haushalt hat mit den Startfragen begonnen. */
+export const setzeHauptladen = (stand, art, laden) => (hauptladen(stand, art) === laden ? []
+  : aendereListe(stand, ZUHAUSE, { [`start.${art}`]: laden === KETTEN[art][0] && !ladenwahl(stand).start.gefragt ? null : laden }));
+/** Antworten auf die Startfragen: Nur diese Läden sind an, dazu Baumarkt und Elektronikmarkt. Der erste ist jeweils der Hauptladen. */
+export const beginne = (stand, { lebensmittel = [], drogerie = [] }) => aendereListe(stand, ZUHAUSE, {
+  ladenAn: [...lebensmittel, ...drogerie, 'baumarkt', 'elektronik'], laeden: [...lebensmittel, ...drogerie, 'baumarkt', 'elektronik', 'andere'],
+  start: { lebensmittel: lebensmittel[0] || null, drogerie: drogerie[0] || null, gefragt: true } });
+export const brauchtStart = (stand) => !stand.listen?.[ZUHAUSE] && !Object.keys(stand.liste).length && !Object.keys(stand.artikel).length && !Object.keys(stand.kaeufe).length;
+
+/** Läden in eurer Reihenfolge: für die Leiste, die Abschnitte in „Alle“ und das Wischen. Was darin fehlt, etwa ein neuer Laden, kommt dahinter. „Egal wo“ steht immer am Ende. */
+export const laeden = (stand) => ladenwahl(stand).reihe;
 export function ordneLaeden(stand, reihe) {
-  const neu = laeden({ listen: { [ZUHAUSE]: { laeden: reihe } } });
-  return neu.join() === laeden(stand).join() ? [] : aendereListe(stand, ZUHAUSE, { laeden: neu.slice(0, -1) });
+  const da = laeden(stand), neu = [...new Set([...reihe.filter((l) => da.includes(l) && l !== 'egal'), ...da.filter((l) => l !== 'egal')])];
+  return neu.join() === da.slice(0, -1).join() ? [] : aendereListe(stand, ZUHAUSE, { laeden: neu });
+}
+/** Alle, die man an- und ausschalten kann: erst die benutzten in ihrer Reihenfolge, dann der Rest. */
+export function alleLaeden(stand) {
+  const { alle, reihe } = ladenwahl(stand);
+  return [...new Set([...reihe, ...Object.keys(alle)])].filter((l) => l !== 'andere' && l !== 'egal' && !alle[l].weg);
+}
+export function schalteLaden(stand, laden, an) {
+  const w = ladenwahl(stand), da = [...w.an].filter((l) => l !== 'andere' && l !== 'egal');
+  if (w.an.has(laden) === an) return [];
+  return aendereListe(stand, ZUHAUSE, { ladenAn: an ? [...da, laden] : da.filter((l) => l !== laden) });
+}
+const ladenName = (eingabe) => String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 24);
+/** Eigener Laden, neu oder geändert. null, wenn der Name leer ist oder schon einem anderen gehört. */
+export function setzeEigenenLaden(stand, id, { name: eingabe, ton, art }) {
+  const { alle } = ladenwahl(stand), name = ladenName(eingabe);
+  if (!name || Object.entries(alle).some(([l, x]) => l !== id && !x.weg && x.name.toLowerCase() === name.toLowerCase())) return null;
+  const an = alle[id] ? null : [...[...ladenwahl(stand).an].filter((l) => l !== 'andere' && l !== 'egal'), id];
+  return aendereListe(stand, ZUHAUSE, { [`eigeneLaeden.${id}`]: { name, ton, art: art || null, weg: false }, ...(an && { ladenAn: an }) });
+}
+/** Der Name bleibt für alte Käufe gespeichert. Was dort geplant war, wandert zu „Anderer Markt“ oder in den nächsten passenden Laden. */
+export function loescheLaden(stand, id) {
+  const { name, ton, art } = ladenwahl(stand).alle[id];
+  return [...schalteLaden(stand, id, false), ...aendereListe(stand, ZUHAUSE, { [`eigeneLaeden.${id}`]: { name, ton, art, weg: true } })];
 }
 
+
 /** Karten und Händler-Apps, die ihr benutzt, in der Reihenfolge eurer Läden. Gilt für beide, darum steht es bei „Zuhause“. */
-const ohneKarte = (stand) => { const o = stand.listen?.[ZUHAUSE]?.ohneKarte; return Array.isArray(o) ? o : OHNE_KARTE; };
+const ohneKarte = (stand) => { const o = stand.listen?.[ZUHAUSE]?.ohneKarte; return Array.isArray(o) ? o : ladenwahl(stand).start.gefragt ? [] : OHNE_KARTE; };
 export const alleKarten = (stand) => [...laeden(stand), 'payback'].filter((l) => APPS[l]);
 export const karten = (stand) => alleKarten(stand).filter((l) => !ohneKarte(stand).includes(l));
 export function setzeKarte(stand, laden, an) {
@@ -137,39 +201,39 @@ export const tagVon = (ms) => { const d = new Date(ms), z = (n) => String(n).pad
 /** Der nächste Montag (1), Donnerstag (4) …, frühestens morgen: Dann beginnen meist die Angebote. */
 export function naechster(wochentag, jetzt) { const d = new Date(jetzt); d.setHours(12, 0, 0, 0); do d.setDate(d.getDate() + 1); while (d.getDay() !== wochentag); return tagVon(d.getTime()); }
 
-/** Kennt diese Version einen Laden noch nicht, weil das andere Handy schon weiter ist, gilt er als anderer Markt. */
-const bekannt = (l) => (LADEN_IDS.includes(l) ? l : 'andere');
 
 export function artikelVon(stand, id) {
   const a = stand.artikel[id];
   const name = a?.name || katalogArtikel(id)?.name || id;
   // null heißt „wieder wie in der Artikelliste“, so nimmt „Rückgängig“ etwas zurück.
   const merk = a?.merk ?? istMerk(name);
-  const liste = imKatalog(name), daten = { ...liste, ...(merk && { stammladen: 'egal', symbol: liste.symbol || '🔔' }), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name, merk };
-  return { ...daten, stammladen: bekannt(daten.stammladen) };
+  const w = ladenwahl(stand), katalog = imKatalog(name), liste = { ...katalog, stammladen: vorgabe(w, katalog) }, daten = { ...liste, ...(merk && { stammladen: 'egal', symbol: liste.symbol || '🔔' }), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name, merk };
+  return { ...daten, stammladen: benutzt(w, daten.stammladen, daten.kategorie) };
 }
 const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
 const eintraegeVon = (stand, id) => Object.entries(stand.liste).filter(([, e]) => e.artikel === id).sort(([a], [b]) => (a < b ? -1 : 1));
 
-export function reihenfolge(artikel, eintrag) {
+export function reihenfolge(stand, artikel, eintrag) {
+  const w = ladenwahl(stand);
   if ((eintrag.nurDiesmal || artikel.stammladen) === 'egal') return ['egal'];
-  const kette = artikel.stammladen === 'andere' ? [] : KETTEN[artikel.stammladen === 'asia' ? 'asia' : artVon(artikel.kategorie, artikel.stammladen)];
-  const wege = [eintrag.nurDiesmal, artikel.stammladen, ...kette, 'andere'].filter((l) => LADEN_IDS.includes(l) && l !== 'egal');
+  const weiter = artikel.stammladen === 'andere' ? [] : kette(w, artDes(w, artikel.kategorie, artikel.stammladen));
+  const wege = [eintrag.nurDiesmal, artikel.stammladen, ...weiter, 'andere'].filter((l) => w.an.has(l) && l !== 'egal');
   const ohneEnde = [...new Set(wege)].filter((l) => l !== 'andere');
   // „Anderer Markt“ ist das Ende, außer er ist für diesmal ausdrücklich gewählt.
   return eintrag.nurDiesmal === 'andere' ? ['andere'] : [...ohneEnde, 'andere'];
 }
 
-/** Die Reihenfolge und dazu Aldi und Asia Markt, wenn es den Artikel dort geben kann. Wer „Egal wo“ oder den anderen Markt gewählt hat, meint das so. */
-function moeglich(artikel, eintrag) {
-  const wege = reihenfolge(artikel, eintrag);
-  return wege.length < 2 ? wege : [...new Set([...wege, ...Object.keys(AUCH).filter((l) => AUCH[l](artikel, artVon(artikel.kategorie, artikel.stammladen)))])];
+/** Die Reihenfolge und dazu eure übrigen Läden, wenn es den Artikel dort geben kann. Wer „Egal wo“ oder den anderen Markt gewählt hat, meint das so. */
+function moeglich(stand, artikel, eintrag) {
+  const wege = reihenfolge(stand, artikel, eintrag), { alle, reihe, start } = ladenwahl(stand), art = artVon(artikel.kategorie, alle[artikel.stammladen]?.art);
+  const fest = start[art] ? [] : KETTEN[art]; // Wer aus deren Reihenfolge herausgenommen ist, soll dort nicht wieder auftauchen.
+  return wege.length < 2 ? wege : [...new Set([...wege, ...reihe.filter((l) => !fest.includes(l) && auchDort(alle[l].art, artikel, art))])];
 }
 
 const fehlt = (eintrag, laden, jetzt) => laden !== 'andere' && laden !== 'egal' && jetzt - (eintrag.fehlt?.[laden] || 0) < FEHLT_DAUER;
 
-export function geplanterLaden(artikel, eintrag, jetzt) {
-  return reihenfolge(artikel, eintrag).find((l) => !fehlt(eintrag, l, jetzt));
+export function geplanterLaden(stand, artikel, eintrag, jetzt) {
+  return reihenfolge(stand, artikel, eintrag).find((l) => !fehlt(eintrag, l, jetzt));
 }
 
 /** Ein Artikel = eine Kachel, auch wenn zwei Handys ihn gleichzeitig eingetragen haben. */
@@ -179,12 +243,12 @@ export function kacheln(stand, jetzt) {
     const artikel = artikelVon(stand, id);
     const eintraege = eintraegeVon(stand, id);
     const e = zusammen(eintraege);
-    const laden = geplanterLaden(artikel, e, jetzt), heute = tagVon(jetzt);
+    const laden = geplanterLaden(stand, artikel, e, jetzt), heute = tagVon(jetzt);
     return {
       id, eintragIds: eintraege.map(([k]) => k), name: artikel.name, symbol: artikel.symbol, kategorie: artikel.kategorie,
       stammladen: artikel.stammladen, nurDiesmal: e.nurDiesmal || null, laden, notiz: e.notiz, dringend: e.dringend, rand: e.rand, platz: artikel.platz, angebot: e.angebot, wennspasst: e.wennspasst, von: e.von,
       merk: artikel.merk, ab: e.ab, wartet: !artikel.merk && !!e.ab && e.ab > heute, abHeute: e.ab === heute, ...(e.ab === heute && e.rand === 0 && e.frei && { rand: -1 }), // Am ersten Tag des Angebots steht es vorn
-      auchIn: moeglich(artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
+      auchIn: moeglich(stand, artikel, e).filter((l) => l !== laden && !fehlt(e, l, jetzt)),
     };
   });
 }
@@ -243,17 +307,18 @@ export function nachKategorie(stand, jetzt, liste) {
 }
 
 /** Alle bekannten Artikel einer Kategorie zum Stöbern: erst die der Artikelliste, dann eigene. */
+const vorgabeVon = (stand, name) => { const w = ladenwahl(stand), k = imKatalog(name); return benutzt(w, vorgabe(w, k), k.kategorie); };
 export function artikelIn(stand, kategorie) {
   const eigene = new Set(Object.keys(stand.artikel));
   const ausListe = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name }));
   const ids = new Set(ausListe.map((a) => a.id));
   return [...ausListe, ...[...eigene].filter((id) => !ids.has(id)).map((id) => ({ id }))]
-    .map(({ id, name }) => ({ id, ...(eigene.has(id) ? artikelVon(stand, id) : { name, ...imKatalog(name) }) }))
+    .map(({ id, name }) => ({ id, ...(eigene.has(id) ? artikelVon(stand, id) : { name, ...imKatalog(name), stammladen: vorgabeVon(stand, name) }) }))
     .filter((a) => a.kategorie === kategorie);
 }
 
 export function zaehler(stand, jetzt) {
-  const z = Object.fromEntries(['alle', ...LADEN_IDS].map((l) => [l, 0]));
+  const z = Object.fromEntries(['alle', ...laeden(stand)].map((l) => [l, 0]));
   for (const k of kacheln(stand, jetzt)) if (!k.wartet) { z.alle++; z[k.laden]++; }
   return z;
 }
@@ -311,7 +376,7 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, fuer = null, ans
     if (!imKatalog(name).symbol && wo && wo !== 'alle') daten.stammladen = wo;
     ops.push({ typ: 'merge', sammlung: 'artikel', id, daten });
   }
-  const nurDiesmal = fuer && geplanterLaden(artikelVon(anwenden(stand, ops), id), { fehlt: {} }, jetzt) !== fuer ? fuer : null;
+  const nurDiesmal = fuer && geplanterLaden(stand, artikelVon(anwenden(stand, ops), id), { fehlt: {} }, jetzt) !== fuer ? fuer : null;
   ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { liste, artikel: id, nurDiesmal, fehlt: {}, notiz, dringend: false, angebot: false, wennspasst: false, von: ich, seit: jetzt } });
   return { ops, zurueck: ops.map((o) => ({ typ: 'delete', sammlung: o.sammlung, id: o.id })).reverse(), id, schonDa: false };
 }
@@ -323,7 +388,7 @@ export function abhaken(stand, id, { ansicht: wo, jetzt, ich }) {
   const eintraege = eintraegeVon(stand, id);
   if (!eintraege.length) return null;
   const sicher = wo !== 'alle';
-  const laden = sicher ? wo : geplanterLaden(artikelVon(stand, id), zusammen(eintraege), jetzt);
+  const laden = sicher ? wo : geplanterLaden(stand, artikelVon(stand, id), zusammen(eintraege), jetzt);
   const kaufId = eintraege[0][0];
   return {
     ops: [...loesche(eintraege), { typ: 'set', sammlung: 'kaeufe', id: kaufId, daten: { liste: gehoert(eintraege[0][1]), artikel: id, laden, sicher, am: jetzt, von: ich } }],
@@ -336,14 +401,14 @@ export function gibtsNicht(stand, id, { ansicht: wo, jetzt }) {
   if (!eintraege.length) return null;
   const artikel = artikelVon(stand, id);
   const e = zusammen(eintraege);
-  const geplant = geplanterLaden(artikel, e, jetzt);
+  const geplant = geplanterLaden(stand, artikel, e, jetzt);
   const hier = wo === 'alle' ? geplant : wo;
   if (geplant === 'egal' || hier === 'andere' || hier === 'egal') return null;
   const neu = { ...e.fehlt, [hier]: jetzt };
   return {
     ops: eintraege.map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { [`fehlt.${hier}`]: jetzt } })),
     zurueck: eintraege.map(([k, alt]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { [`fehlt.${hier}`]: alt.fehlt?.[hier] || 0 } })),
-    ziel: geplanterLaden(artikel, { ...e, fehlt: neu }, jetzt),
+    ziel: geplanterLaden(stand, artikel, { ...e, fehlt: neu }, jetzt),
   };
 }
 
@@ -457,13 +522,13 @@ export const setzeKategorie = (stand, id, kategorie) => [merkeArtikel(stand, id,
 export const vonDerListe = (stand, id) => loesche(eintraegeVon(stand, id));
 export const loescheArtikel = (stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }];
 
-const neueste = (stand) => Object.values(stand.kaeufe).map((k) => (k.laden ? { ...k, laden: bekannt(k.laden) } : k)).sort((a, b) => b.am - a.am);
+const neueste = (stand) => Object.values(stand.kaeufe).map((k) => (k.laden && !ladenwahl(stand).alle[k.laden] ? { ...k, laden: 'andere' } : k)).sort((a, b) => b.am - a.am);
 
 /** Laden, nach dem gefragt werden soll: „künftig gleich bei …?“ */
 export function lernfrage(stand, id) {
   const artikel = artikelVon(stand, id);
   if (artikel.stammladen === 'egal') return null;
-  const [a, b] = neueste(stand).filter((k) => k.artikel === id && k.sicher && k.laden !== 'egal' && k.am > (artikel.lernenAb || 0));
+  const [a, b] = neueste(stand).filter((k) => k.artikel === id && k.sicher && k.laden !== 'egal' && ladenwahl(stand).an.has(k.laden) && k.am > (artikel.lernenAb || 0));
   return a && b && a.laden === b.laden && a.laden !== artikel.stammladen ? a.laden : null;
 }
 

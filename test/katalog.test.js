@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BILDER, bildAdresse, istBild } from '../site/bilder.js';
-import { LAEDEN, LADEN_IDS, KETTEN, APPS } from '../site/laeden.js';
+import { LAEDEN, LADEN_IDS, ANFANGS_AN, KETTEN, APPS } from '../site/laeden.js';
 import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
 test('Läden und Ketten passen zusammen', () => {
-  assert.deepEqual(LADEN_IDS, ['lidl', 'rewe', 'dm', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere', 'egal']);
-  assert.deepEqual(KETTEN.lebensmittel, ['lidl', 'rewe', 'andere']);
-  assert.deepEqual(KETTEN.drogerie, ['dm', 'rossmann', 'andere']);
+  assert.deepEqual(ANFANGS_AN, ['lidl', 'rewe', 'dm', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik']);
+  assert.deepEqual(LADEN_IDS.slice(0, 8), ANFANGS_AN);
+  assert.deepEqual(LADEN_IDS.slice(-2), ['andere', 'egal']);
+  assert.deepEqual(KETTEN.lebensmittel, ['lidl', 'rewe']);
+  assert.deepEqual(KETTEN.drogerie, ['dm', 'rossmann']);
   for (const id of ['lidl', 'rewe', 'dm', 'rossmann']) assert.match(LAEDEN[id].app.store, /^https:\/\/apps\.apple\.com\/de\/app\/id\d+$/);
   assert.equal(LAEDEN.andere.app, undefined);
   assert.equal(LAEDEN.egal.app, undefined);
@@ -55,13 +57,13 @@ test('Schreibweisen ergeben denselben Artikel', () => {
   assert.equal(normalisiere('🍞'), '');
 });
 
-test('Art folgt der Kategorie, bei Sonstiges dem Stammladen', () => {
-  assert.equal(artVon('Drogerie', 'lidl'), 'drogerie');
-  assert.equal(artVon('Haushalt', 'dm'), 'drogerie');
-  assert.equal(artVon('Vorrat', 'dm'), 'lebensmittel');
-  assert.equal(artVon('Sonstiges', 'dm'), 'drogerie');
-  assert.equal(artVon('Sonstiges', 'rossmann'), 'drogerie');
-  assert.equal(artVon('Sonstiges', 'rewe'), 'lebensmittel');
+test('Art folgt der Kategorie, bei Sonstiges der Art des Ladens', () => {
+  assert.equal(artVon('Drogerie', 'lebensmittel'), 'drogerie');
+  assert.equal(artVon('Haushalt', 'drogerie'), 'drogerie');
+  assert.equal(artVon('Vorrat', 'drogerie'), 'lebensmittel');
+  assert.equal(artVon('Sonstiges', 'drogerie'), 'drogerie');
+  assert.equal(artVon('Sonstiges', 'lebensmittel'), 'lebensmittel');
+  assert.equal(artVon('Sonstiges', undefined), 'lebensmittel');
 });
 
 test('Einzahl und Mehrzahl landen im selben Laden', () => {
