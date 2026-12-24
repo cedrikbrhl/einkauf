@@ -31,8 +31,8 @@ export const namenVon = (mitglieder, ich) => [...mitglieder].sort((a, b) => (b.u
 export const anleitung = (adresse, code, art) => [
   art === 'einladung' ? 'Lass uns unsere Einkaufsliste mit Kauyo teilen:' : 'Hier ist dein Zugang zu Kauyo, der Einkaufsliste fürs Handy:',
   `1. Öffne ${adresse} in Safari. Tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“.`,
-  '2. Öffne die App dort und lege ein Konto an.',
-  `3. Gib diesen Code ein: ${codeText(code)}`,
+  '2. Öffne die App dort und tippe auf „Ich habe einen Einladungscode“.',
+  `3. Dein Einladungscode: ${codeText(code)}`,
   art === 'einladung' ? `Der Code gilt ${EINLADUNG_TAGE} Tage und nur einmal.` : `Der Code gilt nur einmal. Weitere Personen lädst du danach selbst ein: ${EINLADEWEG}.`,
 ].join('\n');
 

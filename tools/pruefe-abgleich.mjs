@@ -67,6 +67,8 @@ export async function geraet(name, profil = mkdtempSync(join(tmpdir(), 'einkauf-
     kachel: (id) => `document.querySelector('.gruppe [data-kachel="${id}"]')`,
     knopf: (text) => `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)})`,
     async anmelden(wer, wort = WORT) {
+      await g.bis(`document.querySelector('[data-anmeldung=nein]')`, 20000);
+      if (!await js(`!!document.querySelector('[data-anmeldung=nein] input')`)) await g.tippe(`document.querySelector('[data-anmeldung=nein] .chip.voll')`);
       await g.bis(`document.querySelector('[data-anmeldung=nein] input')`);
       await js(`document.querySelectorAll('.anmeldung input').forEach(i=>i.value='')`);
       await g.tippe(`document.querySelector('input[type=email]')`); await g.schreibe(KONTEN[wer]);

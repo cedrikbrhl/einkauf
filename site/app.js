@@ -245,16 +245,16 @@ function nurInhalt() {
 }
 
 /** Seite vor der Liste: Bild, Überschrift, Text, Formular. `los` wirft bei Fehlern, der Text steht dann über dem Knopf. */
-function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los, neben = [], klein }) {
+function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los, zweit, neben = [], klein, fehler: gleich = '' }) {
   nurInhalt();
-  const fehler = h('p', { class: 'fehler', role: 'alert' }), taste = knopf && h('button', { class: 'chip voll', 'data-f': 'weiter' }, knopf);
+  const fehler = h('p', { class: 'fehler', role: 'alert' }, gleich), taste = knopf && h('button', { class: 'chip voll', 'data-f': 'weiter' }, knopf);
   const sende = async (e) => {
     e.preventDefault(); fehler.textContent = ''; taste.disabled = true; taste.textContent = waehrend || 'Einen Moment …';
     try { await los(); } catch (f) { fehler.textContent = typeof f === 'string' ? f : fehlerText(f); }
     taste.disabled = false; taste.textContent = knopf;
   };
   $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
-    knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder, fehler, taste),
+    knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder, fehler, taste, zweit && h('button', { type: 'button', class: 'chip zweit', onclick: zweit[1] }, zweit[0])),
     neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein)));
   window.scrollTo(0, 0);
 }
@@ -270,31 +270,47 @@ function zeichneAnmeldung(neu) {
   if (anmeldung === 'haushalt') return zeichneBeitritt();
   zeichneEingang(neu?.art, neu?.mail);
 }
-/** Anmelden, Konto anlegen oder Passwort vergessen. Die E-Mail wandert beim Wechseln mit. */
-function zeichneEingang(art = 'anmelden', bisher = '') {
+/** Erst die Wahl: schon ein Konto oder eine Einladung? So merkt niemand erst nach dem Anmelden, dass ein Code fehlt. Danach wandert die E-Mail beim Wechseln mit. */
+function zeichneEingang(art = 'wahl', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Du brauchst dazu einen Code. Den bekommst du von der Person, die dich eingeladen hat.', felder: [name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
-    los: async () => { neuerName = name.value.trim(); if (!neuerName) throw 'Gib deinen Vornamen ein.'; await firebase.registriere(mail.value.trim(), wort.value, neuerName); },
+  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Kauyo', text: 'Eine Einkaufsliste für alle zu Hause.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode') });
+  const einladung = einladungsFeld();
+  if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Den Einladungscode bekommst du von der Person, die dich eingeladen hat.', felder: [einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
+    los: async () => {
+      const code = einladungAus(einladung); neuerName = name.value.trim(); if (!neuerName) throw 'Gib deinen Vornamen ein.';
+      mitgebracht.lege(code, neuerName);
+      try { await firebase.registriere(mail.value.trim(), wort.value, neuerName); } catch (e) { mitgebracht.nimm(); throw e; }
+    },
     neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'Die Listen liegen bei Google Firebase in Frankfurt. Wer die App betreibt, könnte sie technisch einsehen.' });
   if (art === 'vergessen') return zeichneSeite('nein', { titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
-    los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ mail: an })]] }); },
+    los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ art: 'anmelden', mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
   zeichneSeite('nein', { titel: 'Kauyo', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
     los: () => firebase.anmelden(mail.value.trim(), wort.value),
-    neben: [zu('neu', 'Konto anlegen'), zu('vergessen', 'Passwort vergessen?')] });
+    neben: [zu('vergessen', 'Passwort vergessen?'), zu('neu', 'Ich habe einen Einladungscode')] });
 }
-/** Angemeldet, aber noch ohne Haushalt: Ein Code führt in einen bestehenden oder gründet einen neuen. */
-function zeichneBeitritt() {
-  const bekannt = firebase.name() || neuerName, name = nameFeld(), code = feld('Code, z. B. ABCD-2345', { autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', 'data-f': 'code' });
-  zeichneSeite('haushalt', { titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Code geht es weiter.' : 'Gib den Code ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.', klein: `Jeder Code gilt nur einmal. Willst du zu jemandem dazu, brauchst du einen eigenen Code. Diese Person erstellt ihn unter ${EINLADEWEG}.`,
-    felder: [!bekannt && name, code], knopf: 'Weiter', waehrend: 'Wird geprüft …',
+const einladungsFeld = (value = '') => feld('Einladungscode, z. B. ABCD-2345', { autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', 'data-f': 'code', value });
+const einladungAus = (el) => liesCode(el.value) || (() => { throw 'Ein Einladungscode hat acht Zeichen, zum Beispiel ABCD-2345.'; })();
+/** Code und Vorname von der Seite „Konto anlegen“. Eingelöst werden können sie erst nach der Anmeldung, vorher antwortet die Datenbank niemandem. */
+const mitgebracht = {
+  lege: (code, name) => merke.setze('einladung', JSON.stringify({ code, name })),
+  /** Nur einmal: Klappt es nicht, fragt die Seite nach. */
+  nimm() { let m = null; try { m = JSON.parse(merke.lies('einladung')); } catch { /* unlesbar */ } merke.setze('einladung', ''); return m; },
+};
+async function loeseEin(code, name) {
+  // Vielleicht klappte es doch: Die Antwort kam zu spät, oder dasselbe Konto ist auf einem anderen Gerät schon eingetreten.
+  const da = await firebase.loeseEin(code, name).catch(async (e) => await firebase.findeHaushalt().catch(() => null) || Promise.reject(e)); if (!firebase.name()) firebase.setzeName(name).catch(() => {});
+  raus = null; merke.setze('raus', ''); betrete(da);
+}
+/** Angemeldet, aber noch ohne Haushalt: Ein Code führt in einen bestehenden oder gründet einen neuen. `nochmal`: Der mitgebrachte Code ging nicht. */
+function zeichneBeitritt(nochmal) {
+  const bekannt = firebase.name() || neuerName, name = nameFeld(), code = einladungsFeld(nochmal ? codeText(nochmal.code) : ''); code.enterKeyHint = 'go';
+  zeichneSeite('haushalt', { titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Einladungscode geht es weiter.' : nochmal ? 'Dein Konto ist angelegt. Nur der Einladungscode hat noch nicht geklappt.' : 'Gib den Einladungscode ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.', klein: `Jeder Code gilt nur einmal. Willst du zu jemandem dazu, brauchst du einen eigenen Code. Diese Person erstellt ihn unter ${EINLADEWEG}.`,
+    felder: [!bekannt && name, code], knopf: 'Weiter', waehrend: 'Wird geprüft …', fehler: nochmal && fehlerText(nochmal.fehler),
     los: async () => {
-      const c = liesCode(code.value), n = bekannt || name.value.trim();
-      if (!n) throw 'Gib deinen Vornamen ein.'; if (!c) throw 'Ein Code hat acht Zeichen, zum Beispiel ABCD-2345.';
-      // Vielleicht klappte es doch: Die Antwort kam zu spät, oder dasselbe Konto ist auf einem anderen Gerät schon eingetreten.
-      const da = await firebase.loeseEin(c, n).catch(async (e) => await firebase.findeHaushalt().catch(() => null) || Promise.reject(e)); if (!firebase.name()) firebase.setzeName(n).catch(() => {});
-      raus = null; merke.setze('raus', ''); betrete(da);
+      const n = bekannt || name.value.trim(); if (!n) throw 'Gib deinen Vornamen ein.';
+      await loeseEin(einladungAus(code), n);
     },
     neben: [['Abmelden', (e) => { e.currentTarget.disabled = true; verlasseGeraet(true); }], ['Konto löschen', () => zeigeKontoLoeschen()]] });
 }
@@ -1494,6 +1510,7 @@ async function verbinde() {
       haushaltDaten = d; merke.setze('mitglieder', JSON.stringify({ gruender: d.gruender, mitglieder: d.mitglieder })); zeichne(); if ($('blatt').open) haushaltNeu?.();
     }, () => firebase.binDraussen(neu).then((ja) => { if (ja && !gehtGerade) verlasseGeraet(false, true); }, () => {}));
     if (neu === ERSTER) firebase.istBetreiber().then((ja) => merke.setze('betreiber', ja ? 'ja' : ''), () => {});
+    if (!speicher.status().verbunden) { ohneNetz = false; ohneSeit = 0; zaehle(); } // die Zeit auf der Anmeldeseite zählt nicht als „ohne Netz“
     da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne();
     setTimeout(() => { raeumeProtokoll(); sende(); }, 5000);
   };
@@ -1503,8 +1520,11 @@ async function verbinde() {
     try { neu = await firebase.findeHaushalt(); } catch { anmeldung = 'stoerung'; return zeichne(); }
     if (haushalt && neu !== haushalt) return verlasseGeraet(false); // was hier lag, gehört woandershin
     if (!haushalt) speicher.leeren(); // Reste ohne Haushalt gehören niemandem
+    const dabei = mitgebracht.nimm();
     if (neu) return betrete(neu);
-    anmeldung = 'haushalt'; zeichne();
+    let nochmal = null;
+    if (dabei) try { return await loeseEin(dabei.code, dabei.name); } catch (fehler) { nochmal = { code: dabei.code, fehler }; }
+    anmeldung = 'haushalt'; zeichne(); if (nochmal) zeichneBeitritt(nochmal);
   };
   firebase.beiAnmeldung((wer) => {
     const warDa = !!nutzer; nutzer = wer;
