@@ -1,13 +1,88 @@
 rules_version = '2';
-// Nur die zwei Zugänge dürfen lesen und schreiben, und nur in den fünf Sammlungen der App.
 // UID-CEDRIK und UID-LAURA vor dem Einfügen in der Firebase-Konsole ersetzen.
+// Der erste Haushalt liegt in den Sammlungen ganz oben und gehört nur diesen zwei Zugängen.
+// Alle weiteren liegen je für sich unter haushalte/{h}. Wer dort nicht in `mitglieder` steht, sieht nichts davon.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function wir() {
-      return request.auth != null && request.auth.uid in ['UID-CEDRIK', 'UID-LAURA'];
-    }
+    function ich() { return request.auth.uid; }
+    function angemeldet() { return request.auth != null; }
+    function wir() { return angemeldet() && ich() in ['UID-CEDRIK', 'UID-LAURA']; }
+    /** Darf Codes für neue Haushalte ausgeben. */
+    function betreiber() { return angemeldet() && ich() == 'UID-CEDRIK'; }
+    function daten() { return ['artikel', 'liste', 'kaeufe', 'listen', 'protokoll']; }
+    function ort(sammlung, id) { return /databases/$(database)/documents/$(sammlung)/$(id); }
+    function istCode(c) { return c is string && c.matches('^[A-Z0-9]{8}$'); }
+    function istMensch(m) { return m.keys().hasOnly(['name', 'seit']) && m.name is string && m.name.size() > 0 && m.name.size() <= 30 && m.seit is number; }
+
     match /{sammlung}/{id} {
-      allow read, write: if wir() && sammlung in ['artikel', 'liste', 'kaeufe', 'listen', 'protokoll'];
+      allow read, write: if wir() && sammlung in daten();
+    }
+
+    /** Welcher Haushalt gehört zu mir? Nur ein Wegweiser, er gibt keine Rechte. */
+    match /nutzer/{uid} {
+      allow get, delete: if angemeldet() && ich() == uid;
+      allow create, update: if angemeldet() && ich() == uid && request.resource.data.keys().hasOnly(['haushalt']) && request.resource.data.haushalt is string && request.resource.data.haushalt.size() <= 40;
+    }
+
+    match /haushalte/{h} {
+      function vorher() { return resource.data; }
+      function nachher() { return request.resource.data; }
+      function wechsel() { return nachher().mitglieder.diff(vorher().mitglieder); }
+      function felder(liste) { return nachher().diff(vorher()).affectedKeys().hasOnly(liste); }
+
+      allow get: if angemeldet() && ich() in vorher().mitglieder;
+
+      // Gründen: allein, und nur mit einem unbenutzten Code. Er wird im selben Zug auf diesen Haushalt gestempelt.
+      allow create: if angemeldet() && nachher().keys().hasOnly(['gruender', 'mitglieder', 'seit', 'code'])
+        && nachher().gruender == ich() && nachher().mitglieder.keys().hasOnly([ich()]) && ich() in nachher().mitglieder && istMensch(nachher().mitglieder[ich()])
+        && istCode(nachher().code)
+        && !('haushalt' in get(ort('gruendung', nachher().code)).data)
+        && getAfter(ort('gruendung', nachher().code)).data.haushalt == h;
+
+      // Beitreten: nur sich selbst, nur mit gültiger Einladung in genau diesen Haushalt. Sie ist danach verbraucht.
+      allow update: if angemeldet() && !(ich() in vorher().mitglieder) && felder(['mitglieder', 'code'])
+        && wechsel().affectedKeys().hasOnly([ich()]) && ich() in nachher().mitglieder && istMensch(nachher().mitglieder[ich()])
+        && nachher().mitglieder.size() <= 12 && istCode(nachher().code)
+        && get(ort('einladungen', nachher().code)).data.haushalt == h
+        && get(ort('einladungen', nachher().code)).data.bis > request.time
+        && get(ort('einladungen', nachher().code)).data.von in vorher().mitglieder // wer entfernt wurde, kommt mit einem alten eigenen Code nicht zurück
+        && !existsAfter(ort('einladungen', nachher().code));
+
+      // Mitglieder: den eigenen Namen ändern oder gehen. Wer gegründet hat, darf andere entfernen und übergibt beim Gehen.
+      allow update: if angemeldet() && ich() in vorher().mitglieder && felder(['mitglieder', 'gruender'])
+        && nachher().mitglieder.size() > 0 && nachher().gruender in nachher().mitglieder
+        && (nachher().gruender == vorher().gruender || vorher().gruender == ich())
+        && wechsel().addedKeys().size() == 0 && wechsel().changedKeys().hasOnly([ich()])
+        && (wechsel().removedKeys().hasOnly([ich()]) || vorher().gruender == ich())
+        && (!(ich() in nachher().mitglieder) || istMensch(nachher().mitglieder[ich()]));
+
+      // Auflösen kann nur, wer als Letztes übrig ist.
+      allow delete: if angemeldet() && ich() in vorher().mitglieder && vorher().mitglieder.size() == 1;
+
+      match /{sammlung}/{id} {
+        allow read, write: if angemeldet() && sammlung in daten() && ich() in get(ort('haushalte', h)).data.mitglieder;
+      }
+    }
+
+    /** Einladung in einen bestehenden Haushalt. Lesen kann sie nur, wer den Code kennt; auflisten kann sie niemand. */
+    match /einladungen/{code} {
+      allow get: if angemeldet();
+      allow create: if angemeldet() && istCode(code) && request.resource.data.keys().hasOnly(['haushalt', 'von', 'bis'])
+        && request.resource.data.haushalt is string && request.resource.data.von == ich()
+        && request.resource.data.bis is timestamp && request.resource.data.bis < request.time + duration.value(8, 'd')
+        && ich() in get(ort('haushalte', request.resource.data.haushalt)).data.mitglieder;
+      allow delete: if angemeldet() && ich() in getAfter(ort('haushalte', resource.data.haushalt)).data.mitglieder;
+    }
+
+    /** Code für einen neuen Haushalt, nur vom Betreiber. Wer gründet, stempelt ihn ab, danach ist er verbraucht. */
+    match /gruendung/{code} {
+      allow get: if angemeldet();
+      allow list, delete: if betreiber();
+      allow create: if betreiber() && istCode(code) && request.resource.data.keys().hasOnly(['seit']);
+      allow update: if angemeldet() && !('haushalt' in resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['haushalt'])
+        && request.resource.data.haushalt is string && !exists(ort('haushalte', request.resource.data.haushalt))
+        && getAfter(ort('haushalte', request.resource.data.haushalt)).data.gruender == ich()
+        && getAfter(ort('haushalte', request.resource.data.haushalt)).data.code == code;
     }
   }
 }
