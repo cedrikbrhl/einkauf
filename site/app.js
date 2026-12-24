@@ -113,6 +113,15 @@ function zeichen(name) {
   p.setAttribute('d', PFADE[name]); svg.append(p);
   return svg;
 }
+/** Das Logo, gezeichnet wie in tools/make_icon.py. Die vierte Kachel wechselt mit Hell und Dunkel, sonst verschwände sie im Dunkeln. */
+function logo() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ class: 'logo', viewBox: '0 0 758 758', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  const teil = (art, eig) => { const e = document.createElementNS(svg.namespaceURI, art); for (const [k, v] of Object.entries(eig)) e.setAttribute(k, v); svg.append(e); };
+  for (const [x, y] of [[0, 0], [396, 0], [0, 396], [396, 396]]) teil('rect', { x, y, width: 362, height: 362, rx: 104 });
+  teil('path', { d: 'M488 582l66 64 110-132' });
+  return svg;
+}
 /** Inhalt austauschen und den Fokus (Tastatur, VoiceOver) auf demselben Knopf lassen. */
 function ersetze(el, ...teile) {
   const f = el.contains(document.activeElement) ? document.activeElement.dataset.f : null;
@@ -244,7 +253,7 @@ function nurInhalt() {
 }
 
 /** Seite vor der Liste: Bild, Überschrift, Text, Formular. `los` wirft bei Fehlern, der Text steht dann über dem Knopf. */
-function zeichneSeite(kennung, { symbol, titel, text, felder = [], knopf, waehrend, los, neben = [], klein }) {
+function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los, neben = [], klein }) {
   nurInhalt();
   const fehler = h('p', { class: 'fehler', role: 'alert' }), taste = knopf && h('button', { class: 'chip voll', 'data-f': 'weiter' }, knopf);
   const sende = async (e) => {
@@ -252,7 +261,7 @@ function zeichneSeite(kennung, { symbol, titel, text, felder = [], knopf, waehre
     try { await los(); } catch (f) { fehler.textContent = typeof f === 'string' ? f : fehlerText(f); }
     taste.disabled = false; taste.textContent = knopf;
   };
-  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, symbol && bild({ symbol }), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
+  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
     knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder, fehler, taste),
     neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein)));
   window.scrollTo(0, 0);
@@ -265,7 +274,7 @@ let raus = merke.lies('raus');
 function zeichneAnmeldung(neu) {
   if (!neu && $('liste').querySelector(`[data-anmeldung="${anmeldung}"]`)) return; // Getipptes nicht wegwerfen
   if (anmeldung === 'offen') return zeichneSeite('offen', { text: 'Einen Moment …' });
-  if (anmeldung === 'stoerung') return zeichneSeite('stoerung', { symbol: '📶', titel: 'Keine Verbindung', text: 'Beim ersten Mal braucht die App kurz Netz. Danach geht es auch ohne.', knopf: 'Nochmal versuchen', waehrend: 'Wird versucht …', los: () => findeHeim() });
+  if (anmeldung === 'stoerung') return zeichneSeite('stoerung', { titel: 'Keine Verbindung', text: 'Beim ersten Mal braucht die App kurz Netz. Danach geht es auch ohne.', knopf: 'Nochmal versuchen', waehrend: 'Wird versucht …', los: () => findeHeim() });
   if (anmeldung === 'haushalt') return zeichneBeitritt();
   zeichneEingang(neu?.art, neu?.mail);
 }
@@ -273,20 +282,20 @@ function zeichneAnmeldung(neu) {
 function zeichneEingang(art = 'anmelden', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'neu') return zeichneSeite('nein', { symbol: '🛒', titel: 'Konto anlegen', text: 'Du brauchst dazu einen Code. Den bekommst du von der Person, die dich eingeladen hat.', felder: [name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
+  if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Du brauchst dazu einen Code. Den bekommst du von der Person, die dich eingeladen hat.', felder: [name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
     los: async () => { neuerName = name.value.trim(); if (!neuerName) throw 'Gib deinen Vornamen ein.'; await firebase.registriere(mail.value.trim(), wort.value, neuerName); },
     neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'Die Listen liegen bei Google Firebase in Frankfurt. Wer die App betreibt, könnte sie technisch einsehen.' });
-  if (art === 'vergessen') return zeichneSeite('nein', { symbol: '🔑', titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
-    los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { symbol: '📬', titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ mail: an })]] }); },
+  if (art === 'vergessen') return zeichneSeite('nein', { titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
+    los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
-  zeichneSeite('nein', { symbol: '🛒', titel: 'Kauyo', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
+  zeichneSeite('nein', { titel: 'Kauyo', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
     los: () => firebase.anmelden(mail.value.trim(), wort.value),
     neben: [zu('neu', 'Konto anlegen'), zu('vergessen', 'Passwort vergessen?')] });
 }
 /** Angemeldet, aber noch ohne Haushalt: Ein Code führt in einen bestehenden oder gründet einen neuen. */
 function zeichneBeitritt() {
   const bekannt = firebase.name() || neuerName, name = nameFeld(), code = feld('Code, z. B. ABCD-2345', { autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', 'data-f': 'code' });
-  zeichneSeite('haushalt', { symbol: '🏡', titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Code geht es weiter.' : 'Gib den Code ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.', klein: `Jeder Code gilt nur einmal. Willst du zu jemandem dazu, brauchst du einen eigenen Code. Diese Person erstellt ihn unter ${EINLADEWEG}.`,
+  zeichneSeite('haushalt', { titel: bekannt ? `Hallo ${bekannt}!` : 'Fast fertig', text: raus ? 'Du gehörst gerade zu keinem Haushalt. Mit einem neuen Code geht es weiter.' : 'Gib den Code ein, den du bekommen hast. Dann siehst du deine Einkaufsliste.', klein: `Jeder Code gilt nur einmal. Willst du zu jemandem dazu, brauchst du einen eigenen Code. Diese Person erstellt ihn unter ${EINLADEWEG}.`,
     felder: [!bekannt && name, code], knopf: 'Weiter', waehrend: 'Wird geprüft …',
     los: async () => {
       const c = liesCode(code.value), n = bekannt || name.value.trim();
@@ -312,7 +321,7 @@ function lage() {
 function zeichneName() {
   if ($('liste').querySelector('[data-anmeldung=name]')) return;
   const name = nameFeld();
-  zeichneSeite('name', { symbol: '👋', titel: 'Wie heißt du?', text: 'Die App fragt nur einmal. So weiß sie, wer etwas eingetragen hat.', felder: [name], knopf: 'Weiter', los: async () => {
+  zeichneSeite('name', { titel: 'Wie heißt du?', text: 'Die App fragt nur einmal. So weiß sie, wer etwas eingetragen hat.', felder: [name], knopf: 'Weiter', los: async () => {
     const n = name.value.trim(); if (!n) throw 'Gib deinen Vornamen ein.';
     ich = n.toLowerCase(); merke.setze('ich', ich); firebase.setzeName(n).catch(() => {}); zeichne();
   } });
