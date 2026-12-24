@@ -751,3 +751,33 @@ test('Eintragen lässt sich zurücknehmen, auch mit späteren Details', () => {
   assert.equal(kachel(L.anwenden(mehr, r.zurueck), 'gurke').notiz, '2', 'nur die Menge geht zurück');
   assert.deepEqual(L.eintragen(s, 'Gurke', opt).zurueck, [], 'nichts geändert, nichts zurückzunehmen');
 });
+
+test('Plus an einem Abschnitt: Der Artikel landet dort, gemerkt wird das nur bei Unbekanntem', () => {
+  const opt = { jetzt: T0, ich: 'laura', neueId, fuer: 'dm' };
+  const mit = (s, name) => L.anwenden(s, L.eintragen(s, name, opt).ops), k = (s, id) => L.kacheln(s, T0).find((x) => x.id === id);
+  const banane = mit(leer(), 'Bananen');
+  assert.equal(k(banane, 'bananen').laden, 'dm');
+  assert.equal(k(banane, 'bananen').nurDiesmal, 'dm');
+  assert.equal(L.artikelVon(banane, 'bananen').stammladen, 'lidl');
+  const duschgel = mit(leer(), 'Duschgel');
+  assert.equal(k(duschgel, 'duschgel').laden, 'dm');
+  assert.equal(k(duschgel, 'duschgel').nurDiesmal, null);
+  const neu = mit(leer(), 'Zauberbalsam');
+  assert.equal(L.artikelVon(neu, 'zauberbalsam').stammladen, 'dm');
+  assert.equal(k(neu, 'zauberbalsam').nurDiesmal, null);
+  // Steht er schon woanders, bleibt er dort.
+  const da = L.anwenden(leer(), L.eintragen(leer(), 'Bananen', { ...opt, fuer: undefined }).ops);
+  assert.deepEqual(L.eintragen(da, 'Bananen', opt).ops, []);
+  // Rückgängig räumt alles weg.
+  const r = L.eintragen(leer(), 'Bananen', opt);
+  assert.deepEqual(L.anwenden(L.anwenden(leer(), r.ops), r.zurueck), leer());
+});
+
+test('Vorschläge für einen Laden: nur, was es dort gibt', () => {
+  assert.deepEqual(L.vorschlaege(leer(), T0, { laden: 'dm' }).map((v) => v.name), ['Toilettenpapier']);
+  assert.ok(L.vorschlaege(leer(), T0, { laden: 'lidl' }).length > 5);
+  assert.deepEqual(L.vorschlaege(leer(), T0, { laden: 'rossmann' }), []);
+  // Auch, was erst gestern gekauft wurde: Bei einem Laden allein gibt es sonst oft nichts zu zeigen.
+  const s = kaufe(kaufe(leer(), 'Duschgel', 'dm', T0), 'Hummus', 'lidl', T0);
+  assert.deepEqual(L.vorschlaege(s, T0 + TAG, { laden: 'dm' }).map((v) => v.name), ['Duschgel', 'Toilettenpapier']);
+});

@@ -9,7 +9,7 @@
   --glas: 60%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .05), 0 12px 36px rgb(20 22 40 / .14);
   --gl: .966; --gc: .012; --kl: .9; --kc: .066;
   --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --vl: .47; --vc: .15; --al: .385; --ac: .105; --hl: var(--al); --hc: var(--ac); --auf: #FFFFFF; --ml: .3; --mrand: transparent;
-  --schweb: 0 3px 8px -2px rgb(20 22 40 / .2), 0 17px 20px -9px rgb(20 22 40 / .42); /* angehobene Kachel: fällt nach unten und bleibt seitlich in den 16 px bis zum Bildrand */
+  --schweb: 0 2px 6px rgb(20 22 40 / .09), 0 15px 21px -8px rgb(20 22 40 / .3); /* angehobene Kachel: fällt nach unten und bleibt seitlich in den 16 px bis zum Bildrand */
   --frei: max(env(safe-area-inset-top), 40px); 
   /* Ecken ineinander: innen = außen minus Abstand. Leiste 34, 8 Abstand, Feld 26, 4 Abstand, Knopf 22. Alles, was eine Zeile hoch ist, ist eine Kapsel (--rund). */
   --mal: 1; --blattecke: 36px; --dock: 34px; --feld: calc(22px * var(--mal)); --taste: calc(20px * var(--mal)); --knopf: calc(14px * var(--mal)); --rund: 99px; --fuss: max(calc(env(safe-area-inset-bottom) - 6px), 10px);
@@ -50,9 +50,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 :focus-visible { outline: 3px solid var(--tinte); outline-offset: 2px; }
 /* Alles, was man antippen kann. Gedrückt gibt es ein wenig nach. */
-.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a { transition: transform .42s var(--schwung), box-shadow .34s var(--feder), opacity .3s var(--feder); }
-@media (hover: hover) and (pointer: fine) { :is(.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a):active { transition-duration: .1s; transform: scale(.96); } }
-:is(.kachel > .haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a).druck { transition-duration: .1s; transform: scale(.96); } /* Finger: app.js, erst nach kurzem Liegen */
+.kachel > .haupt, .hierhin, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a { transition: transform .42s var(--schwung), box-shadow .34s var(--feder), opacity .3s var(--feder); }
+@media (hover: hover) and (pointer: fine) { :is(.kachel > .haupt, .hierhin, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a):active { transition-duration: .1s; transform: scale(.96); } }
+:is(.kachel > .haupt, .hierhin, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a).druck { transition-duration: .1s; transform: scale(.96); } /* Finger: app.js, erst nach kurzem Liegen */
 .glas { background: color-mix(in oklab, var(--blatt) var(--glas), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); border: 1px solid var(--glasrand); box-shadow: var(--schatten); }
 
 .spalte { width: 100%; max-width: 640px; margin: 0 auto; padding-inline: 16px; }
@@ -83,6 +83,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }
 h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.018em; }
 .gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { margin-left: 7px; font-size: 16px; font-weight: 500; opacity: .8; font-variant-numeric: tabular-nums; }
+.hierhin { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -5px -2px -5px auto; border-radius: 50%; background: var(--grau); } .hierhin svg { width: 18px; height: 18px; } .hierhin::after { content: ""; position: absolute; inset: -6px; } /* Fingerfläche 44 */
 .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; position: relative; }
 .kachel { position: relative; }
 .kachel > .haupt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 6px 4px 7px; /* immer quadratisch, Bild und Text zusammen in der (optischen) Mitte */ border-radius: var(--taste); background: var(--flaeche); box-shadow: var(--weich); text-align: center;
@@ -125,11 +126,11 @@ h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.018
 @keyframes atmet { 45% { transform: scale(1.045); } }
 
 /* Verschieben */
-.kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active { transform: scale(1.06); box-shadow: var(--schweb); }
+.kachel.gehoben { z-index: 3; } .kachel.gehoben > .haupt, .kachel.gehoben > .haupt:active, .kachel.fliegt > .haupt { transform: scale(1.08); box-shadow: var(--schweb); }
 :is(.kachel, .listenplatz).versteckt { position: absolute; visibility: hidden; width: 104px; }
-.listenplatz.gehoben > .karte, .listenplatz.gehoben > .karte:active { transform: scale(1.03); box-shadow: var(--schweb); }
-:is(.kachel, .listenplatz).fliegt { position: fixed; z-index: 20; list-style: none; pointer-events: none; will-change: transform; } .fliegt > :is(.haupt, .karte) { box-shadow: var(--schweb); transition: opacity .3s var(--feder), box-shadow .38s var(--feder); } .fliegt.landet > .haupt { box-shadow: var(--weich); } .fliegt.landet > .karte { box-shadow: 0 0 0 transparent; } .kachel.fliegt.klein > .haupt { opacity: .55; }
-.luecke { border-radius: var(--taste); background: var(--grau); }
+.listenplatz.gehoben > .karte, .listenplatz.gehoben > .karte:active, .listenplatz.fliegt > .karte { transform: scale(1.03); box-shadow: var(--schweb); }
+:is(.kachel, .listenplatz).fliegt { position: fixed; z-index: 20; list-style: none; pointer-events: none; will-change: transform; } .fliegt .bild { transition: background-color .3s var(--feder); } .kachel.fliegt.landet > .haupt { transform: none; box-shadow: var(--weich); } .listenplatz.fliegt.landet > .karte { transform: none; box-shadow: 0 0 0 transparent; } .kachel.fliegt.klein > .haupt { transform: translateY(-64px) scale(.62); } /* Über einem Laden in der Leiste rückt sie klein über den Finger, damit man den Namen sieht. */
+/* Der freie Platz bleibt leer, wie auf dem Home-Bildschirm. */
 .laeden.sortiert .laden { transition: transform .36s var(--feder); } .laeden.sortiert .laden.gehoben { position: relative; z-index: 2; transform: scale(1.06); transition: box-shadow .3s var(--feder); background: var(--flaeche); box-shadow: 0 5px 16px -3px rgb(0 0 0 / .28); } .laeden.sortiert .laden.landet { box-shadow: 0 0 0 transparent; }
 /* Wischen: Die Nachbarseite liegt genau neben der Liste, unter Kopf und Leiste. */
 .laden.ziel { background: var(--kachel); box-shadow: inset 0 0 0 2px var(--voll); color: var(--name); }
@@ -237,7 +238,7 @@ html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inse
 @media (max-width: 699px) { #eingabe::before { content: ""; flex: none; width: 38px; height: 5px; margin: 7px auto 6px; border-radius: 3px; background: var(--linie); } #eingabe .treffer { padding-top: 4px; } }
 .zieht .text { caret-color: transparent; } /* Den Schreibstrich zeichnet das iPhone selbst, er hinkt beim Ziehen hinterher. */
 @media (min-width: 700px) { #blatt { margin: auto; border-radius: var(--blattecke); } }
-.treffer { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 0; } .treffer h2 { margin: 0 2px 11px; } .treffer .wahl { padding-bottom: 6px; }
+.treffer { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 0; } .treffer h2 { margin: 0 2px 11px; } .treffer .wahl { padding-bottom: 6px; } .fuer { flex: none; padding: 12px 20px 0; color: var(--titel); } .fuer + .treffer { padding-top: 12px !important; }
 .zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; } .zeile .bild { width: 34px; font-size: 25px; text-align: center; } .zeile .bild svg { display: block; width: 24px; height: 24px; margin: 0 auto; color: var(--leise); } .zeile .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .zeile .wo { font-size: 14px; padding: 4px 11px; border-radius: 14px; background: var(--kachel); color: var(--name); white-space: nowrap; }
 .eben { flex: none; } .ebenkopf { display: flex; align-items: center; } .dazu { flex: 1; min-width: 0; padding: 6px 20px 0; font-weight: 500; font-size: 15px; line-height: 1.25; min-height: 26px; } /* Platz immer frei halten, sonst springt das Blatt beim ersten Eintrag */
@@ -263,5 +264,5 @@ input, select { -webkit-user-select: text; user-select: text; }
    Kreise und Kapseln bleiben rund. Die großen Blätter auch: Als Squircle müsste das iPhone sie bei jeder Bewegung neu ausstanzen. Und die Leiste: Safari 27.3 verliert sonst ihren Weichzeichner und Schatten. Ältere Browser zeigen die normalen Ecken. */
 @supports (corner-shape: superellipse(1.5)) {
   :root { --mal: 1.35; }
-  :is(.kachel > .haupt, .eben, .luecke, .karte, .falte summary, .meldung, .fehlt, .symbole button) { corner-shape: superellipse(1.5); }
+  :is(.kachel > .haupt, .eben, .karte, .falte summary, .meldung, .fehlt, .symbole button) { corner-shape: superellipse(1.5); }
 }

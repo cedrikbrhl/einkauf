@@ -52,7 +52,7 @@ const LETZTE = 12, NEUANFANG_MS = 4 * 3600e3;
 /* ---------- Eindrücken ---------- */
 // Mit dem Finger sinkt eine Taste erst ein, wenn er kurz liegen bleibt. Wer rollt oder wischt, berührt die Kacheln nur. Ein kurzer Tipp drückt sie beim Loslassen. Die Maus drückt sofort, das macht die CSS.
 {
-  const TASTE = '.haupt, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a, .brauche', DRUCK_MS = 110;
+  const TASTE = '.haupt, .hierhin, .chip, .karte, .falte summary, .rund, .haendler, .laden, .plus, .rundvoll, .fehlt, .fertig, .unten button, .einst a, .brauche', DRUCK_MS = 110;
   let taste = null, uhrDruck = 0, von = null;
   const auf = () => { clearTimeout(uhrDruck); taste?.classList.remove('druck'); taste = null; };
   document.addEventListener('pointerdown', (e) => {
@@ -329,7 +329,7 @@ function teileLaeden(stand, jetzt) {
   if (laden !== 'alle' && !hattePlan && (gruppen.length || vielleicht.length)) teile.push(h('p', { class: 'ungeplant' }, `Nichts geplant ${beiLaden(laden)}`));
   else if (!gruppen.length) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `${hattePlan ? 'Fertig' : 'Nichts geplant'} ${beiLaden(laden)}`, '', laden === 'alle' ? '🎉' : '👌'));
   if (laden === 'alle' && gruppen.length && !gruppiert) teile.push(reihe(L.ohneGruppen(stand, jetzt)));
-  else for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden));
+  else for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden, undefined, laden === 'alle'));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { if (e.currentTarget.closest('#liste')) falteOffen = e.currentTarget.open; } },
     h('summary', {}, bild({ symbol: '🔎' }), `Vielleicht auch hier (${vielleicht.length})`, zeichen('pfeil')),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
@@ -342,8 +342,9 @@ function teileFrei(stand, jetzt) {
   return gruppen.map((g) => h('section', { class: 'gruppe', 'data-laden': 'liste', 'data-abschnitt': g.kategorie }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map((k) => kachel(k)))));
 }
 
-const gruppe = (g, mitTitel, titel = ladenName(g.laden)) => h('section', { class: 'gruppe', 'data-laden': g.laden, 'data-abschnitt': g.laden },
-  mitTitel && h('h2', {}, titel, h('span', { class: 'anzahl' }, String(g.kacheln.length))), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map((k) => kachel(k))));
+/** `plus`: Der Knopf am Titel trägt gleich in diesem Laden ein. */
+const gruppe = (g, mitTitel, titel = ladenName(g.laden), plus = false) => h('section', { class: 'gruppe', 'data-laden': g.laden, 'data-abschnitt': g.laden },
+  mitTitel && h('h2', {}, titel, h('span', { class: 'anzahl' }, String(g.kacheln.length)), plus && h('button', { class: 'hierhin', 'data-f': `hierhin-${g.laden}`, 'aria-label': `Eintragen ${beiLaden(g.laden)}`, onclick: () => zeigeEingabe(g.laden) }, zeichen('plus'))), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map((k) => kachel(k))));
 
 /** Alles in einer Reihe: Der Laden steckt nur noch in der Farbe der Kachel. */
 const reihe = (kacheln) => h('section', { class: 'gruppe', 'data-laden': 'alle', 'data-abschnitt': 'alle' },
@@ -468,7 +469,7 @@ function zeichneLeiste(stand, jetzt) {
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
   ersetze($('leiste'),
-    h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: zeigeEingabe }, 'Wir brauchen …', h('span', { class: 'plus' }, zeichen('plus'))),
+    h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: () => zeigeEingabe() }, 'Wir brauchen …', h('span', { class: 'plus' }, zeichen('plus'))),
     zuhause() && h('div', { class: 'laeden' }, knoepfe))));
   if (zuhause()) $('leiste').querySelector('.laeden').scrollLeft = alt;
 }
@@ -608,22 +609,22 @@ function holeHeimlose() {
   }, 4000);
 }
 
-function trageEin(name, notiz = '') {
-  const r = L.eintragen(sicht(), name, { jetzt: Date.now(), ich, neueId, ansicht: zuhause() ? laden : 'alle', liste: listeId, notiz });
+function trageEin(name, notiz = '', fuer = null) {
+  const r = L.eintragen(sicht(), name, { jetzt: Date.now(), ich, neueId, fuer, ansicht: fuer || (zuhause() ? laden : 'alle'), liste: listeId, notiz });
   if (!r) return null;
   speicher.schreibe(r.ops);
   const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
   const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
-  const text = !r.schonDa ? `${was}: jetzt ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
+  const text = !r.schonDa ? `${was}: ${k.nurDiesmal ? 'diesmal' : 'jetzt'} ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
   if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden, knopf: 'Details', auf: () => zeigeBlatt(r.id) });
   return { text, id: r.id, name: k.name, neu: !r.schonDa, zurueck: r.zurueck };
 }
 /** Alles aus dem Eingabefeld, zurück kommen der Text für die Meldung und, bei genau einem Artikel, dessen Kennung. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
-function trageEinText(eingabe, statt) {
+function trageEinText(eingabe, statt, fuer) {
   const teile = L.zerlege(sicht(), eingabe).filter((t, i, alle) => /\p{L}/u.test(t.name) || (statt && i === alle.length - 1));
   if (statt) teile.splice(-1, 1, { notiz: teile.at(-1)?.notiz || '', name: statt });
-  const neu = teile.map((t) => trageEin(t.name, t.notiz)).filter(Boolean);
+  const neu = teile.map((t) => trageEin(t.name, t.notiz, fuer)).filter(Boolean);
   return neu.length > 1 ? { text: `${neu.length} Artikel eingetragen`, neu: true, zurueck: neu.flatMap((t) => t.zurueck) } : neu[0] || null;
 }
 
@@ -642,7 +643,8 @@ function messeTastatur() {
   const v = window.visualViewport, hoehe = document.documentElement.clientHeight;
   if (!v) return;
   const unten = Math.max(0, Math.round(hoehe - v.height - v.offsetTop));
-  if (unten > 150) merke.setze('tastatur', String(unten));
+  const tastatur = Math.round(hoehe - v.height); // auch dann richtig, wenn die Seite gerade verschoben ist
+  if (tastatur > 150) merke.setze('tastatur', String(tastatur));
   setzeUnten(unten, v.height);
 }
 for (const art of ['resize', 'scroll']) window.visualViewport?.addEventListener(art, () => { if ($('eingabe').open) messeTastatur(); });
@@ -654,13 +656,14 @@ function vorTastatur() {
 }
 /** Getippt, aber nicht eingetragen: Wer das Blatt aus Versehen wegzieht, findet es beim nächsten Öffnen wieder. */
 let entwurf = '';
-function zeigeEingabe() {
-  const feld = h('input', { class: 'text', type: 'text', placeholder: 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
+/** `fuer`: der Laden, an dessen Abschnitt das Plus angetippt wurde. Er steht dann oben, und alles Eingetragene landet dort. */
+function zeigeEingabe(fuer = null) {
+  const feld = h('input', { class: 'text', type: 'text', placeholder: fuer ? 'Was braucht ihr?' : 'z. B. Brot, 2 Gurken', 'aria-label': 'Was braucht ihr?', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
   const symbol = h('span', { class: 'ebenbild', hidden: true }), zurueck = h('button', { class: 'zurueck', 'data-f': 'gleich-zurueck', hidden: true }, 'Rückgängig');
   const eben = h('div', { class: 'eben' }, h('div', { class: 'ebenkopf' }, symbol, dazu, zurueck), gleich);
   const nimm = (statt) => {
-    const t = trageEinText(feld.value, statt);
+    const t = trageEinText(feld.value, statt, fuer);
     if (t) feld.value = '';
     ohneDetails(); male();
     if (t) zeigeEben(t.text, { id: t.id, tat: t.zurueck.length > 0 && (() => { speicher.schreibe(t.zurueck); return t.neu ? (t.name ? `${t.name}: wieder entfernt` : 'Alle wieder entfernt') : `${t.name}: Menge wie vorher`; }) });
@@ -715,8 +718,8 @@ function zeigeEingabe() {
     knopf.textContent = /\p{L}/u.test(feld.value) ? 'Eintragen' : 'Fertig';
     const da = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k]));
     if (!id) {
-      vor ??= L.vorschlaege(stand, Date.now(), { anfang: zuhause() });
-      treffer.replaceChildren(...(vor.length ? [h('h2', {}, 'Braucht ihr vermutlich'), h('ul', { class: 'wahl' }, vor.map((a) => vorschlag(a, da.get(a.id))))] : []));
+      vor ??= L.vorschlaege(stand, Date.now(), { anfang: zuhause(), laden: fuer });
+      treffer.replaceChildren(...(vor.length ? [!fuer && h('h2', {}, 'Braucht ihr vermutlich'), h('ul', { class: 'wahl' }, vor.map((a) => vorschlag(a, da.get(a.id))))].filter(Boolean) : []));
       return;
     }
     const liste = L.suche(stand, text);
@@ -729,13 +732,14 @@ function zeigeEingabe() {
   $('eingabe').replaceChildren(
     h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else schliesse($('eingabe')); } },
       feld, knopf));
-  $('eingabe').prepend(treffer, eben); rolleSelbst(treffer); rolleSelbst(gleich, true); $('eingabe').style.height = '';
+  $('eingabe').prepend(...(fuer ? [h('h2', { class: 'fuer', 'data-laden': fuer }, `Eintragen ${beiLaden(fuer)}`)] : []), treffer, eben); rolleSelbst(treffer); rolleSelbst(gleich, true); $('eingabe').style.height = '';
   feld.value = entwurf; entwurf = '';
   male();
   const stelle = window.scrollY, seite = document.documentElement;
   seite.classList.add('tippt'); document.body.scrollTop = stelle;
   $('eingabe').addEventListener('close', () => { entwurf = feld.value.trim(); seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
-  vorTastatur(); oeffne($('eingabe')); feld.focus();
+  // Ohne `preventScroll` rückt das iPhone das Feld bei jedem zweiten Öffnen in die Mitte und schiebt die Liste dahinter weg (im Simulator gemessen, 24.12.2026).
+  vorTastatur(); oeffne($('eingabe')); feld.focus({ preventScroll: true });
 }
 
 /* ---------- Artikelblatt ---------- */
@@ -1042,7 +1046,7 @@ const TIPPS = [
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ rückt nach vorn, „Wenn’s passt“ ans Ende.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
-  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.'],
+  ['➕', 'Eintragen', 'Tippe unten auf „Wir brauchen“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.'],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🎨', 'Mit oder ohne Läden', 'Halte unten „Alle“ gedrückt: Dann steht alles in einer Reihe, und den Laden erkennst du an der Farbe. Noch einmal halten bringt die Läden zurück. Das gilt nur auf deinem Handy.'],
   ['🏪', 'Laden voreinstellen', 'Halte einen Artikel gedrückt, auch unter „Alle Artikel“, und wähle den Laden. Bist du dort, schickt „Gibt’s hier nicht“ ihn zum nächsten.'],

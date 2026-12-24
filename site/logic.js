@@ -265,7 +265,8 @@ function neueNotiz(alt, neu) {
 }
 
 /** `zurueck` nimmt das Eintragen zurück, auch wenn danach noch Details dazukamen. */
-export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, liste = ZUHAUSE, notiz = '' }) {
+/** `ansicht`: der offene Laden, zählt nur für Artikel, die niemand kennt. `fuer`: das Plus an einem Abschnitt, dort soll der Artikel landen. Gehört er sonst woandershin, gilt das nur diesmal; wird daraus eine Gewohnheit, fragt die App nach. */
+export function eintragen(stand, eingabe, { jetzt, ich, neueId, fuer = null, ansicht: wo = fuer, liste = ZUHAUSE, notiz = '' }) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
   const id = artikelId(stand, name);
   if (!id) return null;
@@ -282,7 +283,8 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, ansicht: wo, lis
     if (!imKatalog(name).symbol && wo && wo !== 'alle') daten.stammladen = wo;
     ops.push({ typ: 'merge', sammlung: 'artikel', id, daten });
   }
-  ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { liste, artikel: id, nurDiesmal: null, fehlt: {}, notiz, dringend: false, angebot: false, wennspasst: false, von: ich, seit: jetzt } });
+  const nurDiesmal = fuer && geplanterLaden(artikelVon(anwenden(stand, ops), id), { fehlt: {} }, jetzt) !== fuer ? fuer : null;
+  ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { liste, artikel: id, nurDiesmal, fehlt: {}, notiz, dringend: false, angebot: false, wennspasst: false, von: ich, seit: jetzt } });
   return { ops, zurueck: ops.map((o) => ({ typ: 'delete', sammlung: o.sammlung, id: o.id })).reverse(), id, schonDa: false };
 }
 
@@ -455,21 +457,23 @@ export function zuletzt(stand, anzahl = 24) {
   return [...letzte].slice(0, anzahl).map(([id, k]) => ({ id, ...artikelVon(stand, id), notiz: k.notiz || '' }));
 }
 
-export function vorschlaege(stand, jetzt, { anfang = true } = {}) {
+/** `laden`: nur, was dort geplant wäre. Dann zählt alles schon Gekaufte, auch wenn es noch nicht wieder fällig ist. */
+export function vorschlaege(stand, jetzt, { anfang = true, laden = null } = {}) {
+  const dort = (id) => !laden || artikelVon(stand, id).stammladen === laden;
   const aufListe = new Set(Object.values(stand.liste).map((e) => e.artikel));
   const zeiten = {};
   for (const k of neueste(stand)) (zeiten[k.artikel] ??= []).push(k.am);
-  const kandidaten = Object.entries(zeiten).filter(([id]) => stand.artikel[id] && !aufListe.has(id)).map(([id, t]) => {
+  const kandidaten = Object.entries(zeiten).filter(([id]) => stand.artikel[id] && !aufListe.has(id) && dort(id)).map(([id, t]) => {
     const abstand = t.length >= 3 ? (t[0] - t.at(-1)) / (t.length - 1) : null;
     return { id, anzahl: t.length, her: jetzt - t[0], faellig: abstand !== null && jetzt - t[0] >= abstand, bekannt: abstand !== null };
   });
   // Wer einen bekannten Abstand hat und noch nicht dran ist, wird nicht vorgeschlagen; der Rest erst nach zwei Tagen.
-  const passend = kandidaten.filter((k) => k.faellig || (!k.bekannt && k.her > 2 * TAG)).sort((a, b) => b.faellig - a.faellig || b.anzahl - a.anzahl || b.her - a.her);
+  const passend = kandidaten.filter((k) => laden || k.faellig || (!k.bekannt && k.her > 2 * TAG)).sort((a, b) => b.faellig - a.faellig || b.anzahl - a.anzahl || b.her - a.her);
   const aus = passend.slice(0, VORSCHLAEGE).map((k) => { const { name, symbol } = artikelVon(stand, k.id); return { id: k.id, name, symbol }; });
   for (const name of anfang ? ANFANG : []) {
     const id = normalisiere(name);
     if (aus.length >= VORSCHLAEGE) break;
-    if (!aufListe.has(id) && !zeiten[id]) aus.push({ id, name, symbol: imKatalog(name).symbol });
+    if (!aufListe.has(id) && !zeiten[id] && dort(id)) aus.push({ id, name, symbol: imKatalog(name).symbol });
   }
   return aus;
 }
