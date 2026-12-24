@@ -304,3 +304,28 @@ input, select { -webkit-user-select: text; user-select: text; }
   :root { --mal: 1.35; }
   :is(.kachel > .haupt, .eben, .karte, .falte summary, .meldung, .fehlt, .symbole button) { corner-shape: superellipse(1.5); }
 }
+
+/* Großer Bildschirm: dieselben Bausteine, nur nebeneinander. In der Mitte die Liste mit ihrer Leiste, rechts der Vorrat, ab 1180 px links die Listen. */
+@media (min-width: 900px) {
+  body:has(#leiste:not([hidden])) { --aussen: max(28px, (100vw - 1360px) / 2); --lb: 0px; --rb: 336px; --luecke: 44px; --vonlinks: var(--aussen); --vonrechts: calc(var(--aussen) + var(--rb) + var(--luecke)); padding: 14px var(--vonrechts) 0 var(--vonlinks); }
+  body:has(#leiste:not([hidden])) .spalte { max-width: none; padding-inline: 4px; }
+  #kopf { margin-inline: -4px; padding-inline: 4px; } .kopfzeile h1 { font-size: 34px; }
+  #links, #rechts { position: fixed; z-index: 3; top: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 34px 12px 32px; margin-inline: -12px; } #links { display: none; }
+  #rechts { right: var(--aussen); width: calc(var(--rb) + 24px); } #rechts > :first-child { margin-top: 0; }
+  #links > h2, #rechts > :first-child > h2 { min-height: 27px; }
+  #leiste { inset: auto var(--vonrechts) 0 var(--vonlinks); padding-bottom: 18px; } #meldungen { left: var(--vonlinks); right: var(--vonrechts); }
+  .seite { padding-bottom: 190px; }
+  html.tippt { background: var(--raum); }
+  #eingabe { inset: auto var(--vonrechts) 18px var(--vonlinks); width: auto; max-width: none; margin: 0 4px; border-radius: var(--dock); box-shadow: var(--schatten); max-height: 70dvh; } #eingabe::backdrop { background: rgb(10 10 12 / .16); }
+  #blatt { max-width: 520px; }
+}
+@media (min-width: 1180px) {
+  body:has(#leiste:not([hidden])) { --lb: 236px; --vonlinks: calc(var(--aussen) + var(--lb) + var(--luecke)); }
+  #links { display: block; left: var(--aussen); width: calc(var(--lb) + 24px); } #links[hidden] { display: none; }
+  #links h2 { margin: 0 2px 12px; } #links .karte { background: var(--flaeche); box-shadow: var(--weich); min-height: 72px; } #links .karte[aria-current] { box-shadow: inset 0 0 0 2px var(--tat), var(--weich); } #links .karte .name { font-size: 18px; } #links .karte .bild { width: 48px; height: 48px; font-size: 26px; }
+  #links .neueliste .text { background: var(--mulde); } #links .neueliste:not(:focus-within) .rundvoll { background: var(--grau); color: var(--tat); }
+  .titel { pointer-events: none; } .titel svg { display: none; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .kachel > .haupt:hover, #links .karte:not([aria-current]):hover { box-shadow: 0 2px 4px rgb(20 22 40 / .06), 0 8px 22px rgb(20 22 40 / .12); } .kurz .haupt:hover .bild { transform: scale(1.07); }
+}

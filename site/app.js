@@ -217,8 +217,23 @@ function zeichne() {
     if (vorher) { gleite(vorher); merkeOrte(vorher.orte); if (warVoll) feiere(); }
     gezeigt = ansicht;
   }
-  zeichneLeiste(stand, jetzt); zeichneMeldungen();
+  zeichneLeiste(stand, jetzt); zeichneMeldungen(); zeichneDaneben(stand);
 }
+/** Am großen Bildschirm steht daneben, was auf dem Handy ein Blatt oder weiter unten ist: links die Listen, rechts der Vorrat. */
+const breit = matchMedia('(min-width: 900px)');
+function zeichneDaneben(stand) {
+  $('links').hidden = $('rechts').hidden = !breit.matches;
+  if (!breit.matches) return $('rechts').replaceChildren();
+  if (!$('links').firstChild) $('links').append(h('h2', {}, 'Meine Listen'), h('div'), listenFeld('Neue Liste'));
+  ersetze($('links').children[1], listenKarten((id) => { zeigeListe(id); oeffneBlatt(); }));
+  const stelle = $('rechts').scrollTop; ersetze($('rechts'), ...vorrat(stand, true)); $('rechts').scrollTop = stelle;
+}
+breit.addEventListener('change', () => zeichne());
+// Mit einer Tastatur tippt man einfach los: Der erste Buchstabe landet schon im Feld.
+document.addEventListener('keydown', (e) => {
+  if (!breit.matches || $('leiste').hidden || e.metaKey || e.ctrlKey || e.altKey || !/^[\p{L}\d]$/u.test(e.key) || document.querySelector('dialog[open]') || e.target.closest('input, select, textarea')) return;
+  zeigeEingabe();
+});
 
 /** Die letzte Kachel ist gerade weg: Der Gruß federt herein. Nicht per CSS, sonst liefe es bei jedem Neuzeichnen. */
 function feiere() {
@@ -241,7 +256,7 @@ const faerbe = (l, ton) => { document.documentElement.dataset.laden = l; documen
 function nurInhalt() {
   gezeigt = ''; wischen.ordne(['alle'], 'alle');
   faerbe('alle', TOENE[0]);
-  for (const id of ['kopf', 'leiste', 'meldungen']) { $(id).replaceChildren(); $(id).hidden = true; }
+  for (const id of ['kopf', 'leiste', 'meldungen', 'links', 'rechts']) { $(id).replaceChildren(); $(id).hidden = true; }
 }
 
 /** Seite vor der Liste: Bild, Überschrift, Text, Formular. `los` wirft bei Fehlern, der Text steht dann über dem Knopf. */
@@ -399,12 +414,18 @@ function suchBlick() {
 /** Baut die Seite, ohne sie zu zeigen. Die Nachbarseite beim Wischen entsteht genauso. */
 function baueListe(stand, jetzt) {
   const teile = [merkzettel(stand, jetzt), ...(zuhause() ? teileLaeden(stand, jetzt) : teileFrei(stand, jetzt))].filter(Boolean);
+  if (!breit.matches) teile.push(...vorrat(stand, laden === 'alle'));
+  return teile;
+}
+/** Woraus man einträgt: unter der Liste, am großen Bildschirm rechts daneben. */
+function vorrat(stand, auchAlle) {
+  const teile = [];
   const letzte = L.zuletzt(stand), gezeigte = alleLetzten || letzte.length <= LETZTE + 1 ? letzte : letzte.slice(0, LETZTE);
   if (letzte.length) teile.push(h('section', { class: 'zuletzt', 'data-anker': 'zuletzt' }, h('h2', {}, 'Zuletzt verwendet'),
     h('ul', { class: 'schnell', lang: 'de' }, gezeigte.map((a) => vorratKachel(a, `z-${a.id}`, (li) => {
       li.classList.add('weg'); ruheBis = Date.now() + RUHE_MS; trageEin(a.name);
     }, false, 'kurz')), gezeigte.length < letzte.length && h('li', {}, h('button', { class: 'weitere', 'data-f': 'weitere', onclick: () => { alleLetzten = true; zeichne(); } }, h('span', { class: 'bild' }, zeichen('runter')), `${letzte.length - gezeigte.length} weitere`)))));
-  if (!zuhause() || laden === 'alle') teile.push(stoebern(stand));
+  if (!zuhause() || auchAlle) teile.push(stoebern(stand));
   return teile;
 }
 
@@ -1132,22 +1153,28 @@ function fuelleBlatt(...teile) {
   blatt.scrollTop = 0;
 }
 let neueListe = ''; // wie `entwurf`: Getipptes überlebt ein versehentliches Wegziehen
-function zeichneListen() {
-  blattSichere = null;
-  const neu = h('input', { class: 'text', type: 'text', placeholder: 'Neue Liste, z. B. Geburtstag', 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30, value: neueListe, oninput: (e) => { neueListe = e.currentTarget.value; } });
+/** Die Karten der Listen: tippen öffnet, halten zeigt die Details, ziehen sortiert. */
+function listenKarten(details) {
+  const ordne = ({ reihe }) => { speicher.schreibe(L.ordneListen(speicher.stand(), reihe.map((x) => x.slice(2)))); };
+  return h('ul', { class: 'listen' }, L.listen(speicher.stand()).map((l) => h('li', { class: 'listenplatz', 'data-kachel': `l-${l.id}` },
+      h('button', { class: 'karte', 'data-laden': 'liste', 'data-f': `liste-${l.id}`, style: `--ton:${tonVon(l)}`, 'aria-current': l.id === listeId ? 'true' : null, ...tippbar(`l-${l.id}`, () => waehleListe(l.id), () => details(l.id), ordne) },
+        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) })))));
+}
+function listenFeld(platzhalter = 'Neue Liste, z. B. Geburtstag') {
+  const neu = h('input', { class: 'text', type: 'text', placeholder: platzhalter, 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30, value: neueListe, oninput: (e) => { neueListe = e.currentTarget.value; } });
   const lege = (e) => {
     e.preventDefault();
     const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId });
     if (!r) return neu.focus();
-    neueListe = ''; speicher.schreibe(r.ops); waehleListe(r.id);
+    neueListe = neu.value = ''; neu.blur(); speicher.schreibe(r.ops); waehleListe(r.id);
   };
-  const ordne = ({ reihe }) => { speicher.schreibe(L.ordneListen(speicher.stand(), reihe.map((x) => x.slice(2)))); };
+  return h('form', { class: 'neueliste', onsubmit: lege }, neu, h('button', { class: 'rundvoll', 'aria-label': 'Liste anlegen' }, zeichen('plus')));
+}
+function zeichneListen() {
+  blattSichere = null;
   fuelleBlatt(
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Meine Listen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('ul', { class: 'listen' }, L.listen(speicher.stand()).map((l) => h('li', { class: 'listenplatz', 'data-kachel': `l-${l.id}` },
-      h('button', { class: 'karte', 'data-laden': 'liste', 'data-f': `liste-${l.id}`, style: `--ton:${tonVon(l)}`, 'aria-current': l.id === listeId ? 'true' : null, ...tippbar(`l-${l.id}`, () => waehleListe(l.id), () => wandle(() => zeigeListe(l.id)), ordne) },
-        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) }))))),
-    h('form', { class: 'neueliste', onsubmit: lege }, neu, h('button', { class: 'rundvoll', 'aria-label': 'Liste anlegen' }, zeichen('plus'))));
+    listenKarten((id) => wandle(() => zeigeListe(id))), listenFeld());
 }
 /** Details einer Liste: Name, Farbe, Symbol, löschen. */
 function zeigeListe(id) {
