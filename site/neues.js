@@ -3,8 +3,9 @@
 export const NEUES = [
   { nr: 2, am: '2026-12-25', punkte: [
     ['🥐', 'Alle Bilder neu', 'Rund 650 Bilder sind neu gezeichnet, viel echter als vorher. Auch die auf deiner Liste.'],
-    ['bild:suppengruen', 'Kennt viel mehr', 'Kauyo kennt jetzt rund 1.500 Artikel, von Suppengrün bis Adventskalender. Tippe einfach los.'],
-    ['bild:geschenkpapier', 'Fehlt noch ein Bild?', 'Dann fragt Kauyo einmal, ob es das Wort melden darf. So kann das Bild nachkommen.'],
+    ['bild:suppengruen', 'Kennt und versteht mehr', 'Kauyo kennt viel mehr Artikel und findet sie auch vertippt oder umschrieben: „Schampinjons“, „Zeug gegen Kalk“, „noch Milch“.'],
+    ['🏪', 'Volle Läden zuerst', 'Unten stehen die Läden vorn, bei denen etwas auf der Liste steht.'],
+    ['bild:geschenkpapier', 'Fehlt noch ein Bild?', 'Dann fragt Kauyo einmal, ob du es dir wünschst. So kann es nachkommen.'],
   ] },
   { nr: 1, am: '2026-12-24', punkte: [
     ['💻', 'Auch in groß am Computer', 'Öffne kauyo.app am Computer: Listen, Einkauf und Vorrat stehen nebeneinander.'],

@@ -720,7 +720,7 @@ function zeichneMeldungen() {
   }
   if (wortfrage && !frage) {
     const antwort = (ja) => () => { fehlbuch.schalte(ja); fehlbuch.merke(wortfrage.wort); wortfrage = null; zeichneMeldungen(); if (ja) melde('Danke! Neue Bilder kommen mit einem Update'); };
-    teile.push(h('div', { class: 'meldung lang', 'data-art': 'wortfrage' }, h('p', {}, `Für „${wortfrage.name}“ fehlt noch ein Bild. Darf Kauyo solche Wörter melden?`, h('span', { class: 'leiser' }, 'Nur das Wort, nicht von wem.')),
+    teile.push(h('div', { class: 'meldung lang', 'data-art': 'wortfrage' }, h('p', {}, `Für „${wortfrage.name}“ fehlt noch ein Bild. Möchtest du dir solche Bilder wünschen?`, h('span', { class: 'leiser' }, 'Dann geht das Wort an Kauyo, ohne deinen Namen.')),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
   const m = meldungen.at(-1);
@@ -1298,7 +1298,7 @@ function zeigeKarten(zurueck) {
     h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } })))));
 }
 function zeigeAuswertung(zurueck) {
-  unterseite('Kauyo verbessern', zurueck, h('label', { class: 'schalter' }, 'Beim Verbessern helfen', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+  unterseite('Mithelfen', zurueck, h('label', { class: 'schalter' }, 'Beim Verbessern helfen', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
     h('p', { class: 'klein' }, `Kauyo merkt sich, welche Funktionen ${jeNach('ihr nutzt, was ihr ändert', 'du nutzt, was du änderst')} und wo etwas hakt. Das macht die App besser und einen Jahresrückblick möglich. Alles bleibt ${jeNach('in eurem Haushalt', 'bei dir')}, nach 90 Tagen sind nur noch Monatszahlen übrig. Der Schalter gilt für dieses Gerät.`),
     h('label', { class: 'schalter' }, 'Neue Bilder wünschen', h('input', { type: 'checkbox', 'data-f': 'woerter', checked: fehlbuch.an(), onchange: (e) => fehlbuch.schalte(e.currentTarget.checked) })),
     h('p', { class: 'klein' }, 'Hat ein Artikel noch kein Bild, geht sein Name an Kauyo und wird dort gezählt, damit das Bild nachkommen kann. Von wem der Wunsch ist, steht nicht dabei. Was persönlich klingt, etwa „Geschenk für Oma“, bleibt bei dir.'));
