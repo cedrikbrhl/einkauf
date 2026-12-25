@@ -125,3 +125,17 @@ test('Voreinstellung: Grundbedarf bei Lidl, Besonderes bei REWE, Datteln und Hef
   for (const [laden, namen] of Object.entries(soll)) for (const n of namen) assert.equal(imKatalog(n).stammladen, laden, n);
   for (const a of KATALOG) assert.ok(LADEN_IDS.includes(a.stammladen), a.name);
 });
+
+test('auch andere Haushalte finden ihre Artikel mit passendem Bild', () => {
+  const symbol = (n) => imKatalog(n).symbol, kategorie = (n) => imKatalog(n).kategorie;
+  for (const n of ['Hackfleisch', 'Bratwurst', 'Lachs', 'Quark', 'Windeln', 'Hundefutter', 'Katzenstreu', 'Ibuprofen', 'Grillkohle', 'Lebkuchen', 'Rhabarber', 'Donuts', 'Zwetschgen', 'Regenschirm', 'Briefmarken']) assert.ok(symbol(n), n);
+  assert.deepEqual(['Hackfleisch', 'Leberkäse', 'Forelle', 'Salami'].map(kategorie), Array(4).fill('Fleisch und Fisch'));
+  assert.deepEqual(['Windeln', 'Katzenfutter'].map((n) => [kategorie(n), imKatalog(n).stammladen]), Array(2).fill(['Baby und Tier', 'dm']));
+  assert.equal(artVon('Baby und Tier', 'lebensmittel'), 'drogerie');
+});
+
+test('Bilder zeigen den Artikel und nicht einen, der nur ähnlich heißt', () => {
+  for (const [n, nicht] of [['Granatapfel', 'Apfel'], ['Leberkäse', 'Käse'], ['Hustensaft', 'Saft'], ['Scheuermilch', 'Milch'], ['Crème fraîche', 'Creme'], ['Lebkuchen', 'Kuchen'], ['Milchreis', 'Reis'], ['Hackfleisch', 'Veganes Hack']]) assert.notEqual(imKatalog(n).symbol, imKatalog(nicht).symbol, n);
+  for (const n of ['Medikamente', 'Dokumente']) assert.equal(imKatalog(n).symbol, '', n);
+  assert.equal(imKatalog('gebratene Ente').symbol, 'bild:gans');
+});

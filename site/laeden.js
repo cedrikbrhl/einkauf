@@ -56,5 +56,5 @@ export const KETTEN = {
 
 /** Kann es den Artikel in einem Laden dieser Art auch geben? Nur für „Vielleicht auch hier“, geschickt wird dorthin niemand. */
 export const auchDort = (ladenArt, artikel, art) => (ladenArt === 'asia' ? ASIATISCH.has(artikel.name) : !!ladenArt && (ladenArt === art || (ladenArt === 'lebensmittel' && artikel.kategorie === 'Haushalt')));
-const ASIATISCH = new Set(`Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln, Reis, Basmatireis, Sushireis, Nori, Misopaste, Sojasoße, Sesamöl, Ketjap Manis, Kokosmilch, Sesam, Curry, Currypaste, Sriracha, Sambal Oelek, Gochujang, Mirin, Reisessig, Reispapier, Panko, Kimchi, Mungbohnen, Zitronengras,
+const ASIATISCH = new Set(`Udon, Ramen, Reisnudeln, Mie-Nudeln, Glasnudeln, Reis, Basmatireis, Sushireis, Nori, Misopaste, Sojasoße, Sesamöl, Ketjap Manis, Kokosmilch, Sesam, Curry, Currypaste, Sriracha, Sambal Oelek, Gochujang, Mirin, Fischsauce, Austernsauce, Reisessig, Reispapier, Panko, Kimchi, Mungbohnen, Zitronengras,
   Tofu, Räuchertofu, Seidentofu, Tempeh, Edamame, Sprossen, Pak Choi, Chinakohl, Shiitake, Kräuterseitlinge, Koriander, Ingwer, Chili, Limetten, Zuckerschoten, Gyoza, Frühlingsrollen, Röstzwiebeln, Cashews, Grüntee`.split(/,\s*/));
