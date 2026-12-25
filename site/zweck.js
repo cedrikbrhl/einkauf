@@ -91,7 +91,11 @@ export const ZWECK = [
   [/gut-(zu-)?riechen|(duft|riech)[a-z]*-.*(mann|frau|freundin|koerper)/, ['Parfüm', 'Deo']],
   [/gestank|(?<!kaese-.*)\bstinkt?\b(?!.*(vampir|kaese|knolle))|\bmuffel|\bmuffig|\bmief|geruch|geruech|(duft|duftet|riechen?|riecht)-.*(wohnung|raum|zimmer|haus|\bbad\b)|(wohnung|raum|zimmer|haus)-.*(duft|riech)|schlechte-luft/, ['Raumduft', 'Febreze', 'Duftstäbchen']],
   [/(muecken|insekten|floh)-?stich|stiche?-von|gestochen|stich-.*(juck|salbe|creme)|juck/, ['Fenistil', 'Mückenspray']],
-  [/muecken|insekten|ameisen|\b(obst|frucht)?fliegen\b|\bmotten|\b(wespen|moskitos?|silberfische?|ungeziefer|kakerlaken|spinnen|bremsen|schnaken|gelsen)\b/, ['Mückenspray', 'Anti Brumm', 'Autan']],
+  [/ameisen/, ['Ameisenköder', 'Mückenspray']],
+  [/\bmotten/, ['Mottenpapier', 'Mückenspray']],
+  [/\b(obst|frucht)?fliegen\b/, ['Fliegenfalle', 'Mückenspray']],
+  [/meerrettich-?paste|gruene[rs]?-(sushi|meerrettich)|(paste|scharf)[a-z]*-.*sushi/, 'Wasabi'],
+  [/muecken|insekten|\b(wespen|moskitos?|silberfische?|ungeziefer|kakerlaken|spinnen|bremsen|schnaken|gelsen)\b/, ['Mückenspray', 'Anti Brumm', 'Autan']],
 
   // Beschwerden
   [/heuschnupfen|pollen|allergi|gegen-(graeser|birken)/, ['Allergietabletten', 'Nasenspray', 'Taschentücher']],
@@ -113,7 +117,7 @@ export const ZWECK = [
   [/(regel|menstruations|perioden|unterleibs)-?(schmerz|kraempf|beschwerd)|(periode|tage)-.*(schmerz|kraempf)|(schmerz|kraempf)[a-z]*-.*\b(periode|tagen?)\b/, ['Ibuprofen', 'Wärmflasche', 'Kopfschmerztabletten']],
   [/kraempf|krampf/, ['Magnesium', 'Wärmflasche']],
   [/(kopf|zahn|schaedel)-?(weh|schmerz)|tabletten?-(fuer|gegen)-(den-|die-)?kopf|migraene|brummschaedel|\b(kopf|schaedel|zahn|birne)\b.*(weh|tut\b|brumm|droehn|platzt|schmerz)|(brummt|droehnt|platzt|schmerzt)-.*(kopf|schaedel)|\bkater\b|zu-viel-(getrunken|gesoffen)|verkatert/, ['Kopfschmerztabletten', 'Ibuprofen', 'Aspirin']],
-  [/sodbrenn|(magen|saeure)-?.*(brenn|saeure|steigt|zu-viel)|aufstossen|saurer-magen/, ['Tabletten', 'Medikamente', 'Natron']],
+  [/sodbrenn|(magen|saeure)-?.*(brenn|saeure|steigt|zu-viel)|aufstossen|saurer-magen/, ['Sodbrennentabletten', 'Tabletten', 'Medikamente', 'Natron']],
   [/durchfall|duennpfiff|duennschiss|flotter-otto|duenner-stuhl|scheisserei|magen-darm/, ['Durchfalltabletten', 'Kohletabletten', 'Elektrolyte']],
   [/\b(speiuebel|uebel|(reise)?uebelkeit|schlecht-ist|ist-schlecht)\b|kotz|erbrech|brechreiz|reisekrank|seekrank/, ['Medikamente', 'Ingwertee', 'Zwieback']],
   [/verstopfung|verdauung|abfuehr|nicht-aufs-klo/, ['Leinsamen', 'Trockenpflaumen', 'Medikamente']],
@@ -319,7 +323,8 @@ export const ZWECK = [
   [/(naeh|stopf|knopf)[a-z]*-.*(faden|loch|annaeh|nadel|hose|socke)|(faden|garn)-.*naeh|annaehen|zum-naehen/, ['Nähgarn', 'Sicherheitsnadeln']],
 
   // Aussehen: Nudeln
-  [/\b(nudel|pasta)[a-z]*-.*(schmetterling|schleif|muschel|oehrchen|\bohren|buchstab|sternchen|hoernchen)|(schmetterling|schleif|muschel|oehrchen|buchstab|sternchen|hoernchen)[a-z]*-?.*(nudel|pasta)/, 'Nudeln'],
+  [/\b(nudel|pasta)[a-z]*-.*(schmetterling|schleif)|(schmetterling|schleif)[a-z]*-?.*(nudel|pasta)/, ['Farfalle', 'Nudeln']],
+  [/\b(nudel|pasta)[a-z]*-.*(muschel|oehrchen|\bohren|buchstab|sternchen|hoernchen)|(muschel|oehrchen|buchstab|sternchen|hoernchen)[a-z]*-?.*(nudel|pasta)/, 'Nudeln'],
   [/\b(nudel|pasta)[a-z]*-.*(roehr|rohr|hohl|\bschraeg|loch\b)|(roehr|rohr|hohl|schraeg)[a-z]*-?.*(nudel|pasta)/, ['Penne', 'Makkaroni', 'Rigatoni']],
   [/\b(nudel|pasta)[a-z]*-.*(spiral|gedreht|gezwirbel|locken|kringel|korkenzieher|schraube|wendel)|(spiral|gedreht|gezwirbel|locken|kringel|korkenzieher|schraube|wendel)[a-z]*-?.*(nudel|pasta)/, 'Fusilli'],
   [/\b(nudel|pasta)[a-z]*-.*(gefuellt|taeschchen|taschen|fuellung)|(gefuellt|taeschchen)[a-z]*-.*\b(nudeln?|pasta)\b|(teig)?tasche[a-z]*-.*(ital|schwaeb)/, ['Tortellini', 'Ravioli', 'Maultaschen']],

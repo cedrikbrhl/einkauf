@@ -5,6 +5,7 @@
 // Das Zeichen soll den Artikel zeigen, nicht einen anderen: Fehlt ein passendes Emoji, steht „bild:…“ für ein eigenes aus zeichnungen/bilder.js.
 import { verzeichnis, ohneFloskeln, kernwoerter, zusammensetzungen } from './finden.js';
 import { zweck } from './zweck.js';
+import { WOERTER, MARKEN, WEITERE_ARTIKEL } from './mehrwoerter.js';
 
 const LISTE = {
   'Obst und Gemüse': `🍎 Äpfel|Apfel; 🍐 Birnen; 🍌 Bananen; bild:orangenhalb Orangen; bild:mandarine Mandarinen; bild:clementine Clementinen; 🍋 Zitronen; 🍋‍🟩 Limetten; 🍇 Trauben|Weintrauben; 🍓 Erdbeeren;
@@ -15,7 +16,7 @@ const LISTE = {
     🥒 Gurke|Gurken|Salatgurke; bild:zucchini Zucchini|Zuchini|Zuccini; 🫑 Paprika, Paprikamix, Spitzpaprika; 🌶️ Chili|Chilischoten; bild:peperoni Peperoni, Pimientos|Bratpaprika|Pimientos de Padrón@rewe;
     🥕 Möhren|Karotten|Mohrrüben|Gelbe Rüben|Rüebli; 🥔 Kartoffeln|Erdäpfel|Grumbeeren, Drillinge; 🍠 Süßkartoffeln; bild:rotebete Rote Bete|Rote Beete; bild:radieschen Radieschen; bild:rettich Rettich|Daikon;
     bild:meerrettich Meerrettich|Kren; bild:pastinake Pastinaken@rewe; bild:petersilienwurzel Petersilienwurzel@rewe; bild:steckruebe Steckrüben@rewe; bild:topinambur Topinambur@rewe;
-    bild:schwarzwurzel Schwarzwurzeln@rewe; 🥦 Brokkoli|Broccoli, Brokkolini|Bimi@rewe; bild:blumenkohl Blumenkohl|Karfiol; 🥬 Salat, Kopfsalat, Romanasalat|Romana|Salatherzen, Salatmischung|Salatmix, Lollo Rosso;
+    bild:schwarzwurzel Schwarzwurzeln@rewe; 🥦 Brokkoli|Broccoli, Brokkolini|Bimi@rewe; bild:blumenkohl Blumenkohl|Karfiol|Blumkohl; 🥬 Salat, Kopfsalat, Romanasalat|Romana|Salatherzen, Salatmischung|Salatmix, Lollo Rosso;
     bild:eisbergsalat Eisbergsalat; bild:feldsalat Feldsalat|Ackersalat|Rapunzelsalat|Vogerlsalat; bild:rucola Rucola|Ruccola|Rukola; bild:chicoree Chicorée; bild:radicchio Radicchio@rewe;
     bild:endivie Endiviensalat|Endivie; bild:spinat Spinat, Bärlauch@rewe; bild:mangold Mangold@rewe; bild:gruenkohl Grünkohl; bild:weisskohl Weißkohl|Weißkraut, Kohl; bild:rotkohl Rotkohl|Rotkraut|Blaukraut;
     bild:spitzkohl Spitzkohl@rewe; bild:wirsing Wirsing@rewe; bild:chinakohl Chinakohl@rewe; bild:pakchoi Pak Choi@rewe; bild:rosenkohl Rosenkohl@rewe; bild:kohlrabi Kohlrabi; bild:lauch Lauch|Porree;
@@ -280,21 +281,28 @@ export function normalisiere(name) {
   return kennung(text) || (text.match(/[\p{L}\p{N}]+/gu) || []).join('-'); // ganz in anderer Schrift: „김치“ bleibt, wie es ist
 }
 const kennung = (text) => text
-    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/ı/g, 'i').replace(/ł/g, 'l')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export const KATALOG = Object.entries(LISTE).flatMap(([kategorie, text]) =>
+const liesListe = (liste) => Object.entries(liste).flatMap(([kategorie, text]) =>
   text.split(';').flatMap((gruppe) => {
     const [, symbol, namen] = /^\s*(\S+)\s+([\s\S]+)$/.exec(gruppe);
     return namen.split(',').map((roh) => {
       const [namenteil, laden] = roh.trim().split('@');
       const [name, ...auch] = namenteil.split('|');
-      return { name, auch, kategorie, symbol, stammladen: laden || STARTLADEN[kategorie] || 'lidl' };
+      return { name, auch, kategorie, symbol: symbol === '-' ? '' : symbol, stammladen: laden || STARTLADEN[kategorie] || 'lidl' };
     });
   }));
+const ARTIKEL = [...liesListe(LISTE), ...liesListe(WEITERE_ARTIKEL)], nachName = new Map(ARTIKEL.map((a) => [a.name, a]));
+const liesWoerter = (text) => text.trim().split(/;\s+/).map((z) => { const [name, woerter] = z.split('='); return [nachName.get(name), woerter.split('|')]; });
+for (const [a, woerter] of liesWoerter(WOERTER)) a.auch.push(...woerter);
+/** Marken behalten ihren Namen. `marke` sagt, was es ist. */
+const MARKENARTIKEL = liesWoerter(MARKEN).flatMap(([a, namen]) => namen.map((name) => ({ ...a, name, auch: [], marke: a.name })));
+export const KATALOG = [...ARTIKEL, ...MARKENARTIKEL];
 
-const nachId = new Map(KATALOG.flatMap((a) => [a.name, ...a.auch].map((n) => [normalisiere(n), a])));
+const nachMarke = new Map(MARKENARTIKEL.map((a) => [normalisiere(a.name), a])), markeZusammen = new Map([...nachMarke].map(([k, a]) => [k.replaceAll('-', ''), a]));
+const nachId = new Map(ARTIKEL.flatMap((a) => [a.name, ...a.auch].map((n) => [normalisiere(n), a])));
 for (const [id, a] of [...nachId]) if (id.endsWith('sosse')) { const auch = id.replace(/sosse$/, 'sauce'); if (!nachId.has(auch)) nachId.set(auch, a); } // „Sauce“ schreibt man wie „Soße“
 const ENDUNGEN = ['', 'n', 'en', 'e', 'er', 's'];
 const ohneUmlaut = (id) => id.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
@@ -319,7 +327,7 @@ function ausStamm(id) {
 }
 
 /** Diese Namen treffen nur als eigenes Wort: „Medikamente“ ist keine „Ente“, „Alkohol“ kein „Kohl“, ein „Bratschlauch“ weder „Lauch“ noch „Gartenschlauch“. */
-const NUR_GANZ = new Set(`ente farbe lauch schlauch kohl kohle lamm papier lappen samen bohnen erde pass maus karte karten block lampe leiter garn wolle hemd schal kappe brille brett messer zange
+const NUR_GANZ = new Set(`wurzeln glaeser teller tassen kamm serum mohn tablet leber ente farbe lauch schlauch kohl kohle lamm papier lappen samen bohnen erde pass maus karte karten block lampe leiter garn wolle hemd schal kappe brille brett messer zange
  weizen mate watte pfanne topf eisen sauger korn knochen becher kapseln pants karton buerste puder eimer spiesse tabs pods huelle wischer helles besen salat minze hirse`.split(/\s+/));
 /** Wortenden, die etwas anderes meinen, als sie sagen. Ohne Artikel dahinter: lieber kein Bild als ein falsches. Der erste Treffer gilt. */
 const SONST = [
@@ -360,11 +368,11 @@ function suchen(name) {
   const stellen = w.flatMap((_, i) => w.slice(i).map((_, n) => w.slice(i, i + n + 1).join('-'))).sort((a, b) => b.length - a.length);
   // Mit Bindestrich zählt das letzte Glied: Rote-Bete-Saft ist ein Saft, eine SIM-Karte keine Grußkarte.
   const glied = /\p{L}-\p{L}+\s*$/u.test(name) && (sonst(id) !== undefined ? sonst(id) : nachId.get(w.at(-1)));
-  return katalogArtikel(id) || (UMSCHRIEBEN.test(id) && katalogArtikel(zweck(id)[0] || '')) || (w.length === 2 && zusammensetzungen(w).map((v) => nachId.get(v) || nachZusammen.get(v)).find(Boolean)) || (haupt && suchen(haupt[1])) || ausStamm(id) || fastSo(id, 8) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde) || (sonst(id) === null ? null : fastSo(id, 4)));
+  return katalogArtikel(id) || (UMSCHRIEBEN.test(id) && katalogArtikel(zweck(id)[0] || '')) || (w.length === 2 && zusammensetzungen(w).map((v) => nachId.get(v) || nachZusammen.get(v)).find(Boolean)) || (haupt && suchen(haupt[1])) || ausStamm(id) || fastSo(id, 8) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde) || erstes(stellen, (x) => nachMarke.get(x)) || (sonst(id) === null ? null : fastSo(id, 4)));
 }
 /** Alle Namen mit ihren Artikeln, für Tippfehler und nach Gehör Geschriebenes. Erst gebaut, wenn es gebraucht wird. */
 let aehnliche;
-export const aehnlicheArtikel = (id) => (aehnliche ??= verzeichnis([...nachId]))(id);
+export const aehnlicheArtikel = (id) => (aehnliche ??= verzeichnis([...nachId, ...nachMarke]))(id);
 /** Eigene Wörter, die nur klingen wie ein Artikel. */
 const KLINGT_NUR_SO = new Set(['feder', 'federn']);
 /** Nur ein Tippfehler, und nur ein Artikel kommt infrage: Dann stimmt auch das Bild. Bei kurzen Wörtern muss es gleich klingen. */
@@ -400,7 +408,7 @@ export function katalogArtikel(name) {
   const id = normalisiere(name);
   const o = ohneUmlaut(id), kandidaten = ENDUNGEN.flatMap((e) => [o + e, ...(o.endsWith(e) ? [o.slice(0, o.length - e.length)] : [])]);
   const k = kandidaten.map((x) => ohneUmlaute.get(x)).find((x) => x && gleichesWort(x, id));
-  return nachId.get(id) || nachId.get(k) || nachZusammen.get(id.replaceAll('-', '')) || null;
+  return nachId.get(id) || nachId.get(k) || nachZusammen.get(id.replaceAll('-', '')) || nachMarke.get(id) || markeZusammen.get(id.replaceAll('-', '')) || null;
 }
 
 export function imKatalog(name) {
@@ -412,7 +420,7 @@ export function imKatalog(name) {
 const DETAIL_TAFEL = new Map(DETAILS.flatMap(([namen, werte]) => namen.split(', ').map((n) => [n, werte.split(', ')])));
 export function detailsVon(name, kategorie) {
   const a = treffer(name);
-  return DETAIL_TAFEL.get(a?.name) || DETAIL_TAFEL.get(kategorie || a?.kategorie) || DETAIL_TAFEL.get('');
+  return DETAIL_TAFEL.get(a?.marke || a?.name) || DETAIL_TAFEL.get(kategorie || a?.kategorie) || DETAIL_TAFEL.get('');
 }
 
 /** `ladenArt`: die Art des Ladens, bei dem er steht. Sie hilft bei Artikeln, die die Liste nicht kennt. */

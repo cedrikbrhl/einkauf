@@ -879,7 +879,7 @@ test('Füllwörter fallen beim Eintragen weg, wenn genau ein Artikel übrig blei
 test('Suche: vertippt, nach Gehör, umgedreht und umschrieben', () => {
   const erste = (t) => L.suche(leer(), t)[0]?.name;
   for (const [ein, aus] of [['Mozarela', 'Mozzarella'], ['Slaz', 'Salz'], ['Brlt', 'Brot'], ['Tofo', 'Tofu'], ['Spühlmaschienentaps', 'Spülmaschinentabs'], ['Schampinjons', 'Champignons'], ['Tsatsiki', 'Zaziki'], ['Schpageti', 'Spaghetti'],
-    ['Saft Orange', 'Orangensaft'], ['Öl Olive', 'Olivenöl'], ['Platten für Lasagne', 'Lasagneplatten'], ['laktosefreie Milch', 'Milch'], ['griechischer Joghurt 10%', 'Joghurt'], ['bring mir eine Tafel Schokolade mit', 'Schokolade']]) assert.ok([erste(ein), L.suche(leer(), ein)[1]?.name].includes(aus), `${ein}: ${erste(ein)}`);
+    ['Saft Orange', 'Orangensaft'], ['Öl Olive', 'Olivenöl'], ['Platten für Lasagne', 'Lasagneplatten'], ['laktosefreie Milch', 'Laktosefreie Milch'], ['griechischer Joghurt 10%', 'Griechischer Joghurt'], ['bring mir eine Tafel Schokolade mit', 'Schokolade']]) assert.ok([erste(ein), L.suche(leer(), ein)[1]?.name].includes(aus), `${ein}: ${erste(ein)}`);
   assert.equal(erste('mil'), 'Milch'); // halb Getipptes bleibt, wie es war
   assert.deepEqual(L.suche(leer(), 'Xyzqwv'), []);
 });

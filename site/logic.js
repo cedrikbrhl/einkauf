@@ -325,7 +325,7 @@ export function nachKategorie(stand, jetzt, liste) {
 const vorgabeVon = (stand, name) => { const w = ladenwahl(stand), k = imKatalog(name); return benutzt(w, vorgabe(w, k), k.kategorie); };
 export function artikelIn(stand, kategorie) {
   const eigene = new Set(Object.keys(stand.artikel));
-  const ausListe = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name }));
+  const ausListe = KATALOG.filter((a) => a.symbol && !a.marke).map((a) => ({ id: normalisiere(a.name), name: a.name }));
   const ids = new Set(ausListe.map((a) => a.id));
   return [...ausListe, ...[...eigene].filter((id) => !ids.has(id)).map((id) => ({ id }))]
     .map(({ id, name }) => ({ id, ...(eigene.has(id) ? artikelVon(stand, id) : { name, ...imKatalog(name), stammladen: vorgabeVon(stand, name) }) }))

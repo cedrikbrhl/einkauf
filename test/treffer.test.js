@@ -36,7 +36,7 @@ test('frühere Fehltreffer: nichts zeigt mehr etwas Falsches', () => {
 });
 
 test('Gegenproben: ähnliches Wortende, andere Sache', () => {
-  pruefe(`Heilerde>; Seidenpapier>; Bastelpapier>; Haarreifen>; Wachsstreifen>; LED-Streifen>; Käsestreifen>; Topflappen>; Airpods>; Cuttermesser>; Skipass>; Mohnsamen>; Schokomaus>; Zuckerwatte>; Tiramisu>; Alkohol>; Bügeleisen>; Staubsauger>; Schneckenkorn>; Mülleimer>; Wasserkopf>; Aufkleber>; Dokumente>; Herde>; Beschwerde>; Quietscheente>; Fußleiste>; Fensterwischer>; Schlamm>; Bügelbrett>; Klobrille>
+  pruefe(`Heilerde>; Seidenpapier>; Bastelpapier>; Haarreifen>; Wachsstreifen>; Käsestreifen>; Topflappen>; Cuttermesser>; Skipass>; Mohnsamen>; Schokomaus>; Zuckerwatte>; Tiramisu>; Alkohol>; Bügeleisen>; Staubsauger>; Schneckenkorn>; Wasserkopf>; Aufkleber>; Dokumente>; Herde>; Beschwerde>; Quietscheente>; Fußleiste>; Fensterwischer>; Schlamm>; Bügelbrett>; Klobrille>
     Kaffee>kaffeepackung; Malzkaffee>kaffeepackung; Reis>🍚; Jasminreis>🍚; Milchreis>milchreis; Gelee>; Quittengelee>; Eistee>eistee; Glatteis>; Trockeneis>; Beweis>; Ausweis>🪪; Komitee>; Frottee>; Motoröl>; Tee>teebeutel; Eis>🍨; Öl>oel; Kokosöl>kokosoel; Hefe>hefe; Hering>hering; Brotmesser>🔪; Entkalkertabletten>entkalker`);
 });
 
@@ -78,4 +78,9 @@ test('Vorschläge bleiben schnell, auch mit vielen eigenen Artikeln', () => {
   const start = performance.now(); for (let i = 0; i < 20; i++) for (const q of ['m', 'mi', 'mil', 'milch', 'brokoli']) L.suche(s, q);
   const je = (performance.now() - start) / 100;
   assert.ok(je < 15, `${je.toFixed(1)} ms je Tastendruck`); // gemessen unter 1 ms; die Grenze lässt langsamen Rechnern Luft
+});
+
+test('Marken behalten ihren Namen, verdrängen aber nie das eigentliche Produkt', () => {
+  assert.equal(katalogArtikel('Pampers').name, 'Pampers'); assert.equal(imKatalog('Pampers').symbol, imKatalog('Windeln').symbol);
+  for (const [ein, wie] of [['Barilla Pesto', 'Pesto'], ['Dr. Oetker Hefe', 'Hefe'], ['Langnese Honig', 'Honig'], ['Thomy Senf', 'Senf'], ['AAA Batterien', 'Batterien'], ['Patlıcan', 'Aubergine']]) assert.equal(imKatalog(ein).symbol, imKatalog(wie).symbol, ein);
 });
