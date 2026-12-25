@@ -133,7 +133,7 @@ h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.018
 .merkzettel { margin-bottom: 20px; border-radius: var(--taste); background: var(--flaeche); box-shadow: var(--weich); overflow: hidden; }
 .merkkopf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 13px 0 16px; text-align: left; } .merkkopf .was { flex: none; font-weight: 650; font-size: 16px; letter-spacing: -.01em; color: var(--titel); }
 .merkkopf .namen { flex: 1; min-width: 0; font-size: 15px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .merkkopf .zahl { font-size: 15px; font-weight: 600; color: var(--titel); font-variant-numeric: tabular-nums; } .merkkopf svg { flex: none; width: 18px; height: 18px; color: var(--leise); transition: transform .4s var(--feder); } .merkkopf[aria-expanded="true"] svg { transform: rotate(180deg); }
-.merk + .merk, .merkkopf + ul { border-top: 1px solid var(--linie); } .merk { transition: opacity .3s .12s var(--feder); } .merk.weg { opacity: 0; }
+.merk + .merk, .merkkopf + ul { border-top: 1px solid var(--linie); } .merk { position: relative; transition: opacity .3s .12s var(--feder); } .merk.weg { opacity: 0; }
 .merk .haupt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px 8px 14px; text-align: left; } :is(.merk .haupt, .merkkopf).druck { background: var(--grau); }
 .ring { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--schiene); color: var(--auf); } .ring svg { width: 15px; height: 15px; stroke-width: 3.2; opacity: 0; } .merk.weg .ring { background: var(--tat); border-color: var(--tat); } .merk.weg .ring svg { opacity: 1; }
 .merk .name { flex: 1; min-width: 0; font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; } .merk .notiz { font-weight: 400; color: var(--leise); } .merk > .haupt > .fahne { position: static; } .wohin { flex: none; font-size: 15px; font-weight: 600; color: var(--titel); }
@@ -257,7 +257,7 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .woerter { margin: 12px 0; } .woerter li { display: flex; align-items: center; min-height: 48px; } .woerter li + li { border-top: 1px solid var(--linie); } .woerter .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; } .woerter .name::first-letter { text-transform: uppercase; } .woerter .wert { color: var(--leise); font-variant-numeric: tabular-nums; } .woerter .weg { flex: none; width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; color: var(--leise); } .woerter .weg svg { width: 18px; height: 18px; }
 
 /* Meine Listen */
-.listen { position: relative; display: grid; gap: 10px; margin-top: 8px; } .listenplatz { min-width: 0; } .karte { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.listen { position: relative; display: grid; gap: 10px; margin-top: 8px; } .listenplatz { position: relative; min-width: 0; } .karte { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .karte { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 80px; padding: 12px 14px 12px 19px; border-radius: var(--feld); background: var(--kapsel); color: inherit; text-align: left; }
 .karte[aria-current] { box-shadow: inset 0 0 0 2px var(--tat); } .kartentext { display: grid; min-width: 0; } .karte .name { font-size: 20px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; } .karte .notiz { font-size: 15px; color: var(--leise); } .karte .bild { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--kachel); font-size: 34px; line-height: 1; } .karte .bild.buchstabe { color: var(--titel); font-size: 26px; font-weight: 700; }
 .apps .karte { min-height: 66px; text-decoration: none; } .apps svg { flex: none; width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: var(--kachel); color: var(--name); }
@@ -271,7 +271,7 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 #eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - var(--frei)); border-radius: var(--blattecke) var(--blattecke) 0 0; overflow: hidden;
   box-shadow: 0 90px var(--blatt), 0 180px var(--blatt), 0 270px var(--blatt), 0 360px var(--blatt); } /* reicht bis hinter die durchsichtige Tastatur */
 /* Mit offener Tastatur gibt das iPhone jede Bewegung zuerst der Seite. Darum rollt hier die App selbst (rollen.js). */
-#eingabe, #eingabe * { touch-action: none; }
+#eingabe, #eingabe * { touch-action: pinch-zoom; }
 /* Solange getippt wird, steht die Liste still. Sonst schiebt das iPhone sie weg und zeigt sie hinter der durchsichtigen Tastaturleiste. */
 html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
 #eingabe[open], #eingabe.geht { display: flex; flex-direction: column; }
@@ -296,7 +296,7 @@ html.tippt { background: var(--blatt); } html.tippt body { position: fixed; inse
 /* Anmelden, Konto, Haushalt */
 .start .marke, .start.konto .marke { color: var(--tinte); display: flex; align-items: center; gap: 14px; margin-bottom: min(38px, 4.5vh); font-size: 38px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: var(--tinte); } .logo { display: block; flex: none; width: 66px; height: auto; } .logo .kachel:nth-of-type(1) { fill: #b0d0ff; } .logo .kachel:nth-of-type(2) { fill: #ffbfae; } .logo .kachel:nth-of-type(3) { fill: #e5c5fc; } .logo .kachel:nth-of-type(4) { fill: #1b1c1e; } .logo .haken { fill: none; stroke: #fff; stroke-width: 46; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-color-scheme: dark) { .logo .kachel:nth-of-type(4) { fill: #f4f5f3; } .logo .haken { stroke: #1b1c1e; } }
-.start.konto { padding-top: calc(env(safe-area-inset-top) + 11vh); padding-bottom: 40px; } .start.konto .chip:is(.voll, .zweit) { flex: none; width: 100%; min-height: 56px; } .start.konto .zweit { padding: 0 8px; } .start.fragen .schritt .chip { flex: 1; width: auto; } .start .stufe { margin: 0 0 6px; } .start .klein { margin-top: 30px; } .chip:disabled { opacity: .6; }
+.start.konto { padding-top: calc(env(safe-area-inset-top) + 11vh); padding-bottom: 40px; } .start.konto .chip:is(.voll, .zweit) { flex: none; width: 100%; min-height: 56px; } .start.konto .zweit { padding: 0 8px; } .start.fragen .schritt .chip { flex: 1; width: auto; } .start .stufe { margin: 0 0 6px; } .start .klein { margin-top: 30px; } .chip:is(:disabled, [aria-disabled="true"]) { opacity: .6; }
 .neben { display: flex; flex-direction: column; align-items: center; margin-top: 14px; } .neben button { min-height: 46px; padding: 0 16px; font-size: 17px; font-weight: 500; color: var(--tat); }
 .mitglieder { border-radius: var(--taste); background: var(--kapsel); overflow: hidden; } .mitglieder li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 54px; padding: 5px 8px 5px 17px; font-weight: 500; } .mitglieder li + li { border-top: 1px solid var(--linie); } .leise { font-weight: 400; color: var(--leise); }
 .tat button { min-height: 44px; padding: 0 10px; font-size: 16px; font-weight: 500; color: var(--warn); } .tat .fehler { padding: 0 10px 8px; }
@@ -349,4 +349,34 @@ input, select { -webkit-user-select: text; user-select: text; }
 }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   .kachel > .haupt:hover, #links .karte:not([aria-current]):hover { box-shadow: 0 2px 4px rgb(20 22 40 / .06), 0 8px 22px rgb(20 22 40 / .12); } .kurz .haupt:hover .bild { transform: scale(1.07); }
+}
+
+/* Nur für Vorlesen und Schaltersteuerung */
+.vl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Fokusrahmen innen, wo der Kasten sonst abschneidet */
+:is(.zeilen .zeile, .merkkopf, .merk .haupt, .gleich .chip):focus-visible { outline-offset: -3px; }
+/* Große Schrift: zwei statt drei Kacheln nebeneinander, Meldung und Blattkopf dürfen umbrechen */
+html.gross .kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } html.gross .kachel .name { -webkit-line-clamp: 3; } html.gross .schnell { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.gross .meldung { flex-wrap: wrap; } html.gross .meldung p { flex: 1 1 100%; padding: 6px 12px 0 0; }
+html.gross .blattkopf { flex-wrap: wrap; } html.gross .blattkopf h2 { flex: 1 1 70%; order: 3; hyphens: auto; -webkit-hyphens: auto; }
+/* Beschriftung bleibt, sobald etwas im Feld steht */
+.beschriftet { position: relative; display: block; } .beschriftet > span { position: absolute; top: 5px; left: 20px; right: 20px; font-size: 12px; line-height: 1.2; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.beschriftet:has(> :placeholder-shown) > span { visibility: hidden; } .beschriftet > .text:not(:placeholder-shown) { padding-top: 16px; }
+@media (max-height: 420px) { #kopf { position: static; } .dock { padding: 4px; } .laeden { margin: 0 -4px -4px; padding: 2px 8px; } #leiste { padding-top: 6px; } .brauche { min-height: 44px; } .plus { width: 36px; height: 36px; } #meldungen, body[data-laden="liste"] #meldungen { bottom: auto; top: 8px; } }
+@media (prefers-contrast: more) {
+  :root { --leise: #3C3E44; --linie: #85878F; --strich: #63666E; --schiene: #63666E; --glas: 100%; --mulde: var(--flaeche); }
+  #kopf { background: var(--raum); }
+  :is(.kachel:not(.blass) > .haupt, .falte summary, .merkzettel, .chip, .text, select, .brauche, .karte:not([aria-current]), .zeilen, .rund, .hierhin, .unten button, .dock) { border: 1px solid var(--schiene); }
+  .laden[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tat); }
+  .bunt .woher { display: block; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --leise: #D3D5DB; --linie: #85878F; --strich: #A9AEB4; --schiene: #A9AEB4; } .schalter input:checked::after { background: #111113; } }
+.woher { display: none; font-size: 13px; line-height: 1.15; color: var(--titel); }
+@media (forced-colors: active) {
+  :is(.haupt, .chip, .fertig, .rund, .karte, .text, select, .falte summary, .brauche, .laden, .unten button, .meldung, .meldung button, .zeilen, .merkzettel) { border: 1px solid ButtonBorder; }
+  dialog { border: 1px solid CanvasText; }
+  :is(.chip, .laden, .drauf > .haupt, .symbole button, .farben button)[aria-pressed="true"], .karte[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .laden[aria-pressed="true"] .zahl { color: inherit; }
+  .farben button::before { forced-color-adjust: none; }
+  .schalter input { forced-color-adjust: none; background: Canvas; border-color: ButtonBorder; } .schalter input::after { background: ButtonText; }
+  .schalter input:checked { background: Highlight; } .schalter input:checked::after { background: HighlightText; }
 }
