@@ -194,7 +194,17 @@ export function artikelId(stand, name) {
 
 /** Erinnerungen sind Artikel, die man nicht kauft, sondern erledigt: „Pfand wegbringen“. Am Namen erkannt oder von Hand gesetzt (`merk`). Ohne eigenen Laden gelten sie überall. */
 const MERK = /(?:bringen|geben|holen|tauschen|einlösen|mitnehmen|entsorgen|reklamieren)$|^(?:alt(?:batterien?|glas|papier|kleider|öl)|leergut)(?!\p{L})|(?<!\p{L})(?:pfand|retouren?|co[2₂])(?!\p{L})|pfandflaschen/iu;
-export const istMerk = (name) => !katalogArtikel(name) && MERK.test(name.trim());
+/** Dasselbe für alles, was man unterwegs erledigt: am Tun am Ende („Brief einwerfen“) oder am Ort allein („Bücherei“, „Tanken“). */
+const TUN = /(?<!(?:^|\s)(?:zum|fürs))[\s-](?:abheben|überweisen|(?:be|ein)zahlen|einwerfen|(?:ab|ver|weg|ein|zurück|los)?schicken|gießen|nachmachen(?: lassen)?|verlängern|reparieren|waschen|putzen|saugen|schneiden|anrufen|ausleihen|abmelden|anmelden|wechseln|kürzen(?: lassen)?)$/iu;
+const ORT = /^(?:(?:auto |voll)?tanken|tankstelle|fris(?:eur|eurin|ör)|(?:friseur|frisör|arzt|zahnarzt|impf|tüv)-?\s?termin|arzt|zahnarzt|tierarzt|apotheke|bücherei|bibliothek|bank|geldautomat|post|päckchen|pakete?|rezepte?|sperrmüll|wertstoffhof|recyclinghof|waschanlage|werkstatt|schuster|schlüsseldienst)(?:$|\s+(?:zum|zur|beim?|am|um)\s)/iu;
+/** Diese stehen in der Artikelliste, sind aber nichts zum Kaufen. */
+const NICHT_KAUFEN = new Set(['Pfandflaschen']);
+export const istMerk = (name) => { const a = katalogArtikel(name), n = name.trim(); return a ? NICHT_KAUFEN.has(a.name) : MERK.test(n) || TUN.test(n) || ORT.test(n); };
+/** Bilder für Erinnerungen: Das erste Stichwort im Namen gilt, erst danach das Bild eines Artikels („Kuchen abholen“) und zuletzt die Glocke. */
+const MERKBILDER = [[/pfand|leergut|altglas|glascontainer|flaschen/, 'bild:pfandflaschen'], [/paket|päckchen|retoure|rücksendung|bestellung/, '📦'], [/rezept|medikament|apotheke|tabletten/, '💊'], [/altpapier|pappe/, '📰'], [/altkleider|kleiderspende/, '👕'], [/altbatterie|batterien/, '🔋'],
+  [/müll|gelbe[rn]? sack|wertstoff|recycling/, 'bild:muellbeutel'], [/(?<!\p{L})(?:brief|post)(?!marke|karte)/u, '✉️'], [/bücher|bibliothek|(?<!\p{L})buch(?!\p{L})/u, '📚'], [/schlüssel/, '🔑'], [/blumen gießen|pflanzen gießen|gießen$/, 'bild:giesskanne'],
+  [/tanken|tankstelle/, '⛽'], [/fris(?:eur|ör)|haare schneiden/, '💈'], [/geld|(?<!\p{L})bank(?!\p{L})|überweis|bezahlen|einzahlen/u, '💶'], [/reinigung|hemd|anzug|kürzen/, '👔'], [/zahnarzt/, '🦷'], [/(?<!\p{L})(?:tier)?arzt/u, '🩺'], [/(?<!\p{L})auto(?!\p{L})|werkstatt|waschanlage|tüv|reifen/u, '🚗'], [/fahrrad/, '🚲'], [/termin/, '📅']];
+export const merkBild = (name) => { const n = name.toLowerCase(); return MERKBILDER.find(([muster]) => muster.test(n))?.[1] || imKatalog(name).symbol || '🔔'; };
 
 /** Der Tag als „2026-12-28“, nach der Uhr des Handys. */
 export const tagVon = (ms) => { const d = new Date(ms), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
@@ -207,7 +217,7 @@ export function artikelVon(stand, id) {
   const name = a?.name || katalogArtikel(id)?.name || id;
   // null heißt „wieder wie in der Artikelliste“, so nimmt „Rückgängig“ etwas zurück.
   const merk = a?.merk ?? istMerk(name);
-  const w = ladenwahl(stand), katalog = imKatalog(name), liste = { ...katalog, stammladen: vorgabe(w, katalog) }, daten = { ...liste, ...(merk && { stammladen: 'egal', symbol: liste.symbol || '🔔' }), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name, merk };
+  const w = ladenwahl(stand), katalog = imKatalog(name), liste = { ...katalog, stammladen: vorgabe(w, katalog) }, daten = { ...liste, ...(merk && { stammladen: 'egal', symbol: merkBild(name) }), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name, merk };
   return { ...daten, stammladen: benutzt(w, daten.stammladen, daten.kategorie) };
 }
 const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
@@ -576,25 +586,34 @@ export function vorschlaege(stand, jetzt, { anfang = true, laden = null } = {}) 
   return aus;
 }
 
+/** Was in fast jedem Haushalt auf der Liste steht. Beim Tippen kommt es zuerst: „mil“ meint Milch, nicht Milka. */
+const HAEUFIG = `Milch Brot Eier Butter Käse Joghurt Bananen Äpfel Tomaten Kartoffeln Zwiebeln Gurke Paprika Möhren Salat Nudeln Reis Mehl Zucker Salz Öl Kaffee Tee Wasser Bier Wein Saft Cola Hackfleisch Hähnchen Wurst Schinken Quark Sahne Toast Brötchen Toilettenpapier Küchenrolle Spülmittel Waschmittel Müllbeutel
+  Zahnpasta Shampoo Duschgel Seife Deo Taschentücher Hafermilch Haferflocken Müsli Schokolade Chips Kekse Eis Pizza Pommes Spaghetti Zitronen Knoblauch Ingwer Avocado Brokkoli Zucchini Champignons Spinat Erdbeeren Trauben Orangen Birnen Mandarinen Beeren Tofu Hummus Feta Mozzarella Parmesan Frischkäse Margarine Aufschnitt Salami Lachs Fisch
+  Honig Marmelade Ketchup Senf Mayo Essig Olivenöl Pfeffer Brühe Linsen Kichererbsen Mais Nüsse Mandeln Sekt Orangensaft Apfelsaft Windeln Batterien Backpapier Alufolie Frischhaltefolie Gefrierbeutel Spülmaschinentabs Weichspüler Schwämme Kerzen Zahnbürsten Pflaster Katzenfutter Hundefutter Blumen Gummibärchen Kokosmilch Tomatenmark Kakao Basilikum Petersilie
+  Karotten Klopapier Obst Gemüse Suppe Soße Steak Speck Schnitzel Rucola Pesto Skyr Hefe Backpulver Zimt Cornflakes Rosinen Reiniger Creme Tampons Binden Rasierer Limo Döner Hack Pasta Mülltüten Weintrauben Mineralwasser Küchenpapier Glühbirnen Schnuller Geschenkpapier Socken`.split(/\s+/);
+const SUCHLISTE = (() => {
+  const rang = new Map(HAEUFIG.map((n, i) => [normalisiere(n), i])), wie = (n) => { const id = normalisiere(n); return id.endsWith('sosse') ? [id, id.replace(/sosse$/, 'sauce')] : [id]; };
+  return KATALOG.map((a) => { const id = normalisiere(a.name); return { id, name: a.name, symbol: a.symbol, formen: wie(a.name), auch: a.auch.map((n) => ({ n, formen: wie(n), rang: rang.get(normalisiere(n)) ?? 999, selbst: gleichesWort(normalisiere(n), id) })), rang: rang.get(id) ?? 999 }; });
+})();
+const SUCHTAFEL = new Map(SUCHLISTE.map((a) => [a.id, a]));
+
 export function suche(stand, text, anzahl = 8) {
   const q = normalisiere(text);
   if (!q) return [];
-  const gemeint = artikelId(stand, text);
-  const eigene = Object.keys(stand.artikel).map((id) => { const { name, symbol } = artikelVon(stand, id); return { id, name, symbol, eigen: true }; });
-  const kennt = new Set(eigene.map((a) => a.id));
-  const rest = KATALOG.map((a) => ({ id: normalisiere(a.name), name: a.name, symbol: a.symbol, eigen: false })).filter((a) => !kennt.has(a.id));
-  const auch = new Map(KATALOG.map((a) => [normalisiere(a.name), a.auch]));
-  const passt = (id) => (id.startsWith(q) ? 0 : id.includes(`-${q}`) ? 1 : id.includes(q) ? 2 : 9);
+  const gemeint = artikelId(stand, text), kennt = new Set(Object.keys(stand.artikel));
+  const passt = (formen) => Math.min(...formen.map((id) => (id === q ? -1 : id.startsWith(q) ? 0 : id.includes(`-${q}`) ? 1 : id.includes(q) ? 2 : 9)));
   // Trifft nur ein anderer Name („Karotten“), steht er dabei. Bei Einzahl und Mehrzahl versteht sich das von selbst.
-  const bewertet = [...eigene, ...rest].map((a) => {
-    const wert = Math.min(passt(a.id), passt(normalisiere(a.name)));
-    const andere = wert < 9 ? null : (auch.get(a.id) || []).find((n) => passt(normalisiere(n)) < 9);
-    if (wert === 9 && !andere && a.id !== gemeint) return vertippt(q, a.id) ? { ...a, wert: 5 } : null; // „Brokoli“
-    return { ...a, wert: andere ? passt(normalisiere(andere)) : wert, ...(andere && !gleichesWort(normalisiere(andere), a.id) && { auch: andere }) };
-  });
-  return bewertet.filter(Boolean)
-    .sort((a, b) => (a.id !== gemeint) - (b.id !== gemeint) || b.eigen - a.eigen || a.wert - b.wert || a.name.length - b.name.length)
-    .slice(0, anzahl).map(({ wert, ...a }) => a);
+  const bewerte = (id, name, eigen) => {
+    const l = SUCHTAFEL.get(id), wert = Math.max(0, passt([id, ...(l?.formen || []), ...(eigen ? [normalisiere(name)] : [])]));
+    if (wert < 9) return { id, name, eigen, wert, rang: l?.rang ?? 999 };
+    const andere = (l?.auch || []).map((x) => ({ ...x, wert: passt(x.formen) })).filter((x) => x.wert < 9).sort((a, b) => a.wert - b.wert || a.rang - b.rang)[0];
+    if (andere) return { id, name, eigen, wert: Math.max(0, andere.wert), rang: andere.rang, ...(!andere.selbst && { auch: andere.n }) };
+    return id === gemeint ? { id, name, eigen, wert, rang: 0 } : vertippt(q, id) ? { id, name, eigen, wert: 5, rang: l?.rang ?? 999 } : null; // „Brokoli“
+  };
+  const treffer = [...[...kennt].map((id) => bewerte(id, stand.artikel[id].name || katalogArtikel(id)?.name || id, true)), ...SUCHLISTE.filter((a) => !kennt.has(a.id)).map((a) => bewerte(a.id, a.name, false))];
+  return treffer.filter(Boolean)
+    .sort((a, b) => (a.id !== gemeint) - (b.id !== gemeint) || b.eigen - a.eigen || a.wert - b.wert || a.rang - b.rang || !!a.auch - !!b.auch || a.name.length - b.name.length)
+    .slice(0, anzahl).map(({ wert, rang, ...a }) => ({ ...a, symbol: a.eigen ? artikelVon(stand, a.id).symbol : SUCHTAFEL.get(a.id).symbol }));
 }
 
 /** Höchstens `grenze` Buchstaben falsch, zu viel, zu wenig oder mit dem Nachbarn vertauscht? */
