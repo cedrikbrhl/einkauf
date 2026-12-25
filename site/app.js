@@ -304,7 +304,7 @@ function zeichneEingang(art = 'wahl', bisher = '') {
       mitgebracht.lege(code, neuerName);
       try { await firebase.registriere(mail.value.trim(), wort.value, neuerName); } catch (e) { mitgebracht.nimm(); throw e; }
     },
-    neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'Die Listen liegen bei Google Firebase in Frankfurt. Wer die App betreibt, könnte sie technisch einsehen.' });
+    neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'Deine Listen sehen nur die Menschen in deinem Haushalt. Gespeichert sind sie in Frankfurt bei Google Firebase, technischen Zugang hat nur, wer Kauyo betreibt.' });
   if (art === 'vergessen') return zeichneSeite('nein', { titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
     los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ art: 'anmelden', mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
@@ -351,7 +351,7 @@ function lage() {
 function zeichneName() {
   if ($('liste').querySelector('[data-anmeldung=name]')) return;
   const name = nameFeld();
-  zeichneSeite('name', { titel: 'Wie heißt du?', text: 'Die App fragt nur einmal. So weiß sie, wer etwas eingetragen hat.', felder: [name], knopf: 'Weiter', los: async () => {
+  zeichneSeite('name', { titel: 'Wie heißt du?', text: 'So seht ihr, wer etwas auf die Liste gesetzt hat.', felder: [name], knopf: 'Weiter', los: async () => {
     const n = name.value.trim(); if (!n) throw 'Gib deinen Vornamen ein.';
     ich = n.toLowerCase(); merke.setze('ich', ich); firebase.setzeName(n).catch(() => {}); zeichne();
   } });
@@ -368,9 +368,9 @@ function zeichneStartfragen(art = 'lebensmittel') {
     weiter.textContent = !essen && !wahl.length ? 'Im Supermarkt' : essen ? 'Weiter' : 'Los geht’s'; weiter.disabled = essen && !wahl.length;
   };
   const chips = h('div', { class: 'wahl' }, Object.keys(alle).filter((l) => alle[l].art === art).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `start-${l}`, onclick: () => { const n = wahl.indexOf(l); if (n < 0) wahl.push(l); else wahl.splice(n, 1); male(); } })));
-  $('liste').replaceChildren(h('div', { class: 'start fragen' }, bild({ symbol: essen ? '🛒' : '🧴' }),
+  $('liste').replaceChildren(h('div', { class: 'start konto fragen' }, logo(), h('p', { class: 'klein stufe' }, `Frage ${essen ? 1 : 2} von 2`),
     h('h1', { tabindex: -1 }, jeNach(essen ? 'Wo kauft ihr Lebensmittel?' : 'Und Drogerieartikel?', essen ? 'Wo kaufst du Lebensmittel?' : 'Und Drogerieartikel?')),
-    h('p', {}, essen ? 'Tippe zuerst auf den Laden, in dem du am meisten kaufst, dann auf die anderen.' : 'Gibt es keine Drogerie, stehen sie einfach beim Supermarkt.'), chips,
+    h('p', {}, essen ? 'Tippe zuerst auf den Laden, in dem du am meisten kaufst, dann auf die anderen.' : 'Hast du keine Lieblingsdrogerie, stehen sie einfach beim Supermarkt.'), chips,
     h('div', { class: 'schritt' }, !essen && h('button', { class: 'chip', onclick: () => zeichneStartfragen() }, 'Zurück'), weiter),
     h('p', { class: 'klein' }, 'Weitere und eigene Läden kannst du später in den Einstellungen dazunehmen.')));
   male(); $('liste').querySelector('h1').focus({ preventScroll: true });
@@ -629,8 +629,8 @@ function stoebern(stand) {
 
 function zeichneLeiste(stand, jetzt) {
   const z = L.zaehler(stand, jetzt);
-  const alt = $('leiste').querySelector('.laeden')?.scrollLeft ?? 0;
-  const knoepfe = ['alle', ...L.laeden(stand).filter((l) => l !== 'egal')].map((l) => {
+  const reihe = $('leiste').querySelector('.laeden'), alt = reihe?.scrollLeft ?? 0, orte = new Map([...(reihe?.querySelectorAll('[data-ziel]') || [])].map((k) => [k.dataset.ziel, k.offsetLeft]));
+  const knoepfe = ['alle', ...L.leiste(stand, volle(z))].map((l) => {
     const zahl = l === 'alle' ? z.alle : z[l];
     return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-ziel': l !== 'alle' && l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), ...(l === 'alle' ? haltbar(schalteGruppen, () => wechsle(l)) : haltbar((e) => e && sortiereReihe($('leiste').querySelector(`[data-ziel="${l}"]`), e, ordneLaeden), () => wechsle(l))) },
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
@@ -638,7 +638,21 @@ function zeichneLeiste(stand, jetzt) {
   ersetze($('leiste'),
     h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: () => zeigeEingabe() }, jeNach('Wir brauchen …', 'Ich brauche …'), h('span', { class: 'plus' }, zeichen('plus'))),
     zuhause() && h('div', { class: 'laeden' }, knoepfe))));
-  if (zuhause()) $('leiste').querySelector('.laeden').scrollLeft = alt;
+  if (!zuhause()) return;
+  const neu = $('leiste').querySelector('.laeden'); neu.scrollLeft = alt;
+  // Rückt ein Laden vor oder zurück, gleitet er dorthin. Der offene bleibt dabei im Blick.
+  const gerueckt = [...neu.querySelectorAll('[data-ziel]')].map((k) => [k, (orte.get(k.dataset.ziel) ?? k.offsetLeft) - k.offsetLeft]);
+  if (sortiert || orte.size !== gerueckt.length || !gerueckt.some(([, x]) => Math.abs(x) > 24)) { sortiert = false; return; }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const [k, x] of gerueckt) if (x) k.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  if (laden !== 'alle') zeigeKnopf('nearest');
+}
+/** Läden, bei denen etwas auf der Liste steht. Der offene bleibt, wo er beim Öffnen war, damit er beim letzten Haken nicht unter dem Finger wegrückt. */
+let vorn = null, sortiert = false;
+function volle(z) {
+  const da = new Set(Object.keys(z).filter((l) => z[l] > 0));
+  if (vorn?.laden !== laden) vorn = { laden, voll: da.has(laden) };
+  vorn.voll ||= da.has(laden);
+  return vorn.voll ? da.add(laden) : da;
 }
 
 function wechsle(l, inline = 'nearest') {
@@ -653,7 +667,7 @@ function zeigeKnopf(inline) {
 }
 /** Die Reihenfolge der Läden gilt für euch beide, wie die der Listen. */
 function ordneLaeden(reihe) {
-  if (reihe) { speicher.schreibe(L.ordneLaeden(speicher.stand(), reihe)); buch.notiere('laeden-sortiert'); }
+  if (reihe) { sortiert = true; speicher.schreibe(L.ordneLaeden(speicher.stand(), reihe, volle(L.zaehler(sicht(), Date.now())))); buch.notiere('laeden-sortiert'); }
   finger.clear(); zeichne();
 }
 
@@ -662,7 +676,7 @@ function ordneLaeden(reihe) {
 function seiten(stand, jetzt) {
   if (!zuhause()) return ['alle'];
   const z = L.zaehler(stand, jetzt);
-  return ['alle', ...L.laeden(stand).filter((l) => l !== 'egal' && (l === laden || z[l]))].concat(laden === 'egal' || !L.ladenwahl(stand).an.has(laden) && laden !== 'alle' ? laden : []);
+  return ['alle', ...L.leiste(stand, volle(z)).filter((l) => l === laden || z[l])].concat(laden === 'egal' || !L.ladenwahl(stand).an.has(laden) && laden !== 'alle' ? laden : []);
 }
 const gebaut = {}; // je Seite, was sich beim Bauen entschieden hat
 const zustand = () => [betreten, hattePlan, falteOffen, alleLetzten];
@@ -1269,7 +1283,7 @@ function zeigeEinstellungen(gleich) {
     zugang && firebase && h('div', { class: 'zeilen' }, haushalt !== ERSTER && zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', firebase.name()),
       haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte'), haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder')),
     h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
-    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Mitschreiben und melden'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
+    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
     !zugang && h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
   if (seiten[gleich]) seiten[gleich](heim); else male();
@@ -1284,10 +1298,10 @@ function zeigeKarten(zurueck) {
     h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } })))));
 }
 function zeigeAuswertung(zurueck) {
-  unterseite('Mitschreiben', zurueck, h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
-    h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`),
-    h('label', { class: 'schalter' }, 'Fehlende Bilder melden', h('input', { type: 'checkbox', 'data-f': 'woerter', checked: fehlbuch.an(), onchange: (e) => fehlbuch.schalte(e.currentTarget.checked) })),
-    h('p', { class: 'klein' }, 'Fehlt zu einem Artikel ein Bild, erfährt der Betreiber von Kauyo das Wort und wie oft es vorkam, aber nicht, von wem es ist. Was persönlich klingt, etwa „Geschenk für Oma“, bleibt hier.'));
+  unterseite('Kauyo verbessern', zurueck, h('label', { class: 'schalter' }, 'Beim Verbessern helfen', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+    h('p', { class: 'klein' }, `Kauyo merkt sich, welche Funktionen ${jeNach('ihr nutzt, was ihr ändert', 'du nutzt, was du änderst')} und wo etwas hakt. Das macht die App besser und einen Jahresrückblick möglich. Alles bleibt ${jeNach('in eurem Haushalt', 'bei dir')}, nach 90 Tagen sind nur noch Monatszahlen übrig. Der Schalter gilt für dieses Gerät.`),
+    h('label', { class: 'schalter' }, 'Neue Bilder wünschen', h('input', { type: 'checkbox', 'data-f': 'woerter', checked: fehlbuch.an(), onchange: (e) => fehlbuch.schalte(e.currentTarget.checked) })),
+    h('p', { class: 'klein' }, 'Hat ein Artikel noch kein Bild, geht sein Name an Kauyo und wird dort gezählt, damit das Bild nachkommen kann. Von wem der Wunsch ist, steht nicht dabei. Was persönlich klingt, etwa „Geschenk für Oma“, bleibt bei dir.'));
 }
 function zeigeNeues(zurueck) {
   const gesehen = Number(merke.lies('neues')) || 0;
@@ -1519,13 +1533,13 @@ async function sucheFassung(e) {
   knopf.disabled = false; knopf.textContent = r === 'aktuell' ? 'Du hast die neueste Version' : 'Keine Verbindung. Nochmal versuchen';
 }
 
-/** Mitschreiben soll niemanden überraschen: Beim ersten Mal sagt es die App auf jedem Gerät. */
+/** Das Nutzungsprotokoll soll niemanden überraschen: Beim ersten Mal sagt es die App auf jedem Gerät. */
 function weiseHin() {
   if (merke.lies('protokoll-hinweis') || !buch.an()) return;
   const uhr = setInterval(() => {
     if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || document.querySelector('dialog[open]')) return;
     clearInterval(uhr); merke.setze('protokoll-hinweis', 'ja');
-    melde(jeNach('Neu: Die App schreibt mit, wie ihr sie nutzt', 'Neu: Die App schreibt mit, wie du sie nutzt'), { knopf: 'Ansehen', auf: () => zeigeEinstellungen('auswertung') });
+    melde(jeNach('Kauyo merkt sich, welche Funktionen ihr nutzt, und wird so besser', 'Kauyo merkt sich, welche Funktionen du nutzt, und wird so besser'), { knopf: 'Ansehen', auf: () => zeigeEinstellungen('auswertung') });
   }, 1500);
 }
 

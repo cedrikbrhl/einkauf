@@ -3,6 +3,8 @@
 // (Banane, Bananen) erkennt katalogId() von selbst; „Apfel“ und „Gurken“ stehen nur dabei, damit auch „Apfel rot“ trifft.
 // „Tempeh@rewe“: Startladen, wo er von dem der Kategorie abweicht. Lidl ist der Grundbedarf, REWE das Besondere.
 // Das Zeichen soll den Artikel zeigen, nicht einen anderen: Fehlt ein passendes Emoji, steht „bild:…“ für ein eigenes aus zeichnungen/bilder.js.
+import { verzeichnis, ohneFloskeln, kernwoerter, zusammensetzungen } from './finden.js';
+
 const LISTE = {
   'Obst und Gemüse': `🍎 Äpfel|Apfel; 🍐 Birnen; 🍌 Bananen; bild:orangenhalb Orangen; bild:mandarine Mandarinen; bild:clementine Clementinen; 🍋 Zitronen; 🍋‍🟩 Limetten; 🍇 Trauben|Weintrauben; 🍓 Erdbeeren;
     🫐 Heidelbeeren|Blaubeeren, Beeren; bild:himbeere Himbeeren; bild:brombeere Brombeeren; 🍒 Kirschen; 🍑 Pfirsiche; bild:nektarine Nektarinen; bild:aprikose Aprikosen|Marillen; bild:pflaume Pflaumen,
@@ -355,7 +357,30 @@ function suchen(name) {
   const stellen = w.flatMap((_, i) => w.slice(i).map((_, n) => w.slice(i, i + n + 1).join('-'))).sort((a, b) => b.length - a.length);
   // Mit Bindestrich zählt das letzte Glied: Rote-Bete-Saft ist ein Saft, eine SIM-Karte keine Grußkarte.
   const glied = /\p{L}-\p{L}+\s*$/u.test(name) && (sonst(id) !== undefined ? sonst(id) : nachId.get(w.at(-1)));
-  return katalogArtikel(id) || (haupt && suchen(haupt[1])) || ausStamm(id) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde));
+  return katalogArtikel(id) || (haupt && suchen(haupt[1])) || ausStamm(id) || fastSo(id, 8) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde) || (sonst(id) === null ? null : fastSo(id, 4)));
+}
+/** Alle Namen mit ihren Artikeln, für Tippfehler und nach Gehör Geschriebenes. Erst gebaut, wenn es gebraucht wird. */
+let aehnliche;
+export const aehnlicheArtikel = (id) => (aehnliche ??= verzeichnis([...nachId]))(id);
+/** Eigene Wörter, die nur klingen wie ein Artikel. */
+const KLINGT_NUR_SO = new Set(['feder', 'federn']);
+/** Nur ein Tippfehler, und nur ein Artikel kommt infrage: Dann stimmt auch das Bild. Bei kurzen Wörtern muss es gleich klingen. */
+function fastSo(id, ab) {
+  if (id.replaceAll('-', '').length < ab || KLINGT_NUR_SO.has(id)) return;
+  const [a, b] = aehnlicheArtikel(id), n = id.length;
+  if (!a || a.halb || a.wert > (n < 6 ? 0.45 : n < 8 ? 0.8 : n < 12 ? 1.05 : 1.5)) return;
+  return !b || b.halb || b.ziel.symbol === a.ziel.symbol || b.wert - a.wert >= 0.3 ? a.ziel : undefined;
+}
+/** Was könnte mit einer Umschreibung gemeint sein? Das Wahrscheinlichste zuerst. */
+export function gemeinteArtikel(name) {
+  const id = normalisiere(name), blank = ohneFloskeln(id), kern = kernwoerter(id), aus = new Set(), dazu = (a) => { if (a) aus.add(a); };
+  if (!id) return [];
+  if (blank && blank !== id) dazu(katalogArtikel(blank.replaceAll('-', ' ')));
+  for (const v of zusammensetzungen(kern)) dazu(nachId.get(v) || nachZusammen.get(v));
+  dazu(treffer(name)); if (blank) dazu(treffer(blank.replaceAll('-', ' ')));
+  for (const w of kern) dazu(katalogArtikel(w));
+  if (!aus.size) for (const w of [kern.join('-'), ...kern]) { const [a] = w.length > 3 ? aehnlicheArtikel(w) : []; if (a && !a.halb && a.wert <= 1.1) dazu(a.ziel); }
+  return [...aus];
 }
 /** Erst der ganze Name (auch Einzahl), dann ein enthaltenes Wort, dann ein Wortende, immer das längste. Mitten im Wort trifft nichts, damit „Preiselbeere“ kein „Eis“ wird. */
 const gemerkt = new Map();

@@ -745,6 +745,19 @@ test('Läden sortieren: gilt für Leiste und „Alle“, Fehlendes kommt dahinte
   assert.deepEqual(L.laeden({ listen: { zuhause: { laeden: 'kaputt' } } }), L.laeden(leer()));
 });
 
+test('Leiste: Läden mit etwas auf der Liste stehen vorn, beide Gruppen in der eigenen Reihenfolge', () => {
+  const s = mit('Hummus', 'Zahnpasta'), voll = new Set(['dm', 'lidl']);
+  assert.deepEqual(L.leiste(s, voll), ['lidl', 'dm', 'rewe', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere']);
+  assert.deepEqual(L.leiste(s, new Set()), L.laeden(s).slice(0, -1));
+  // In der Leiste umsortiert: Nur die Plätze innerhalb der Gruppe ändern sich, die leeren bleiben für später, wo sie waren.
+  const t = L.anwenden(s, L.ordneLaeden(s, ['dm', 'lidl', 'rewe', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere'], voll));
+  assert.deepEqual(L.laeden(t), ['dm', 'rewe', 'lidl', 'rossmann', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere', 'egal']);
+  assert.deepEqual(L.leiste(t, voll).slice(0, 3), ['dm', 'lidl', 'rewe']);
+  const u = L.anwenden(s, L.ordneLaeden(s, ['lidl', 'dm', 'rossmann', 'rewe', 'aldi', 'asia', 'baumarkt', 'elektronik', 'andere'], voll));
+  assert.deepEqual(L.laeden(u).slice(0, 4), ['lidl', 'rossmann', 'dm', 'rewe']);
+  assert.deepEqual(L.ordneLaeden(s, L.leiste(s, voll), voll), []); // nur losgelassen
+});
+
 test('Eintragen lässt sich zurücknehmen, auch mit späteren Details', () => {
   const opt = { jetzt: T0, ich: 'laura', neueId }, vorher = leer();
   let r = L.eintragen(vorher, 'Zauberwürfel', opt), s = L.anwenden(vorher, r.ops);
@@ -855,4 +868,18 @@ test('Stöbern: erst jedes Bild einmal, Häufiges und Bekanntes, auf Wunsch alle
   assert.ok(kurz.weitere > 50, String(kurz.weitere));
   assert.ok(hat('Spaghetti') && hat('Tortiglioni') && !hat('Makkaroni'));
   assert.deepEqual(new Set(kurz.artikel.map((a) => a.symbol)), new Set(ganz.artikel.map((a) => a.symbol)));
+});
+
+test('Füllwörter fallen beim Eintragen weg, wenn genau ein Artikel übrig bleibt', () => {
+  const z = (t) => L.zerlege(leer(), t).map((x) => (x.notiz ? `${x.name}: ${x.notiz}` : x.name));
+  for (const [ein, aus] of [['wir brauchen noch Milch', ['Milch']], ['Eier mitbringen', ['Eier']], ['bitte Brot, Butter nicht vergessen', ['Brot', 'Butter']], ['noch 2 Gurken', ['Gurken: 2']], ['Klopapier ist alle!', ['Klopapier']], ['setz Äpfel auf die Liste', ['Äpfel']]]) assert.deepEqual(z(ein), aus, ein);
+  for (const t of ['Paket holen', 'Pfand mitnehmen', 'laktosefreie Milch', 'Rezept holen', 'Geschenk für Oma', 'Der kleine Bio-Laden', 'Mein Schatz']) assert.deepEqual(z(t), [t]);
+});
+
+test('Suche: vertippt, nach Gehör, umgedreht und umschrieben', () => {
+  const erste = (t) => L.suche(leer(), t)[0]?.name;
+  for (const [ein, aus] of [['Mozarela', 'Mozzarella'], ['Slaz', 'Salz'], ['Brlt', 'Brot'], ['Tofo', 'Tofu'], ['Spühlmaschienentaps', 'Spülmaschinentabs'], ['Schampinjons', 'Champignons'], ['Tsatsiki', 'Zaziki'], ['Schpageti', 'Spaghetti'],
+    ['Saft Orange', 'Orangensaft'], ['Öl Olive', 'Olivenöl'], ['Platten für Lasagne', 'Lasagneplatten'], ['laktosefreie Milch', 'Milch'], ['griechischer Joghurt 10%', 'Joghurt'], ['bring mir eine Tafel Schokolade mit', 'Schokolade']]) assert.ok([erste(ein), L.suche(leer(), ein)[1]?.name].includes(aus), `${ein}: ${erste(ein)}`);
+  assert.equal(erste('mil'), 'Milch'); // halb Getipptes bleibt, wie es war
+  assert.deepEqual(L.suche(leer(), 'Xyzqwv'), []);
 });

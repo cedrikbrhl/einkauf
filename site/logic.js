@@ -8,7 +8,8 @@
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
 import { LAEDEN, ANFANGS_AN, KETTEN, auchDort, APPS, OHNE_KARTE } from './laeden.js';
-import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, gleichesWort, artVon } from './katalog.js';
+import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, aehnlicheArtikel, gemeinteArtikel, gleichesWort, artVon } from './katalog.js';
+import { ohneFloskeln } from './finden.js';
 
 const TAG = 864e5;
 export const FEHLT_DAUER = 3 * TAG;
@@ -134,8 +135,12 @@ export const brauchtStart = (stand) => !stand.listen?.[ZUHAUSE] && !Object.keys(
 
 /** Läden in eurer Reihenfolge: für die Leiste, die Abschnitte in „Alle“ und das Wischen. Was darin fehlt, etwa ein neuer Laden, kommt dahinter. „Egal wo“ steht immer am Ende. */
 export const laeden = (stand) => ladenwahl(stand).reihe;
-export function ordneLaeden(stand, reihe) {
-  const da = laeden(stand), neu = [...new Set([...reihe.filter((l) => da.includes(l) && l !== 'egal'), ...da.filter((l) => l !== 'egal')])];
+/** Die Leiste zeigt zuerst, wo etwas zu holen ist (`voll`), dahinter die leeren, beide in eurer Reihenfolge. */
+export const leiste = (stand, voll) => { const da = laeden(stand).filter((l) => l !== 'egal'); return [...da.filter((l) => voll.has(l)), ...da.filter((l) => !voll.has(l))]; };
+/** `voll`: In der Leiste umsortiert, dort stehen die leeren hinten. Das gilt nur für den Augenblick: Jede der beiden Gruppen tauscht nur unter sich die Plätze. */
+export function ordneLaeden(stand, reihe, voll = null) {
+  const da = laeden(stand), kennt = reihe.filter((l) => da.includes(l) && l !== 'egal'), gruppen = voll && [kennt.filter((l) => voll.has(l)), kennt.filter((l) => !voll.has(l))];
+  const neu = voll ? da.filter((l) => l !== 'egal').map((l) => (kennt.includes(l) ? gruppen[voll.has(l) ? 0 : 1].shift() : l)) : [...new Set([...kennt, ...da.filter((l) => l !== 'egal')])];
   return neu.join() === da.slice(0, -1).join() ? [] : aendereListe(stand, ZUHAUSE, { laeden: neu });
 }
 /** Alle, die man an- und ausschalten kann: erst die benutzten in ihrer Reihenfolge, dann der Rest. */
@@ -345,9 +350,17 @@ const ZAHLWORT = { ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 
 const VORN = new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})\\.?|x|×|mal)?\\s+(.*\\p{L}.*)$`, 'iu');
 const HINTEN = new RegExp(`^(.*\\p{L}.*?)\\s+(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})|x|×)?$`, 'iu');
 const angabe = (zahl, einheit) => (einheit ? `${zahl} ${einheit}` : zahl);
+/** „wir brauchen noch Milch“, „Eier mitbringen“: Bleibt ohne die Füllwörter genau ein Artikel zum Kaufen übrig, ist nur der gemeint. „Paket holen“ und „Pfand mitnehmen“ bleiben, wie sie sind. */
+function ohneBeiwerk(text) {
+  const woerter = text.replace(/[.!?]+$/, '').split(/\s+/), rest = woerter.filter((w) => ohneFloskeln(normalisiere(w)));
+  if (!rest.length || rest.length === woerter.length || /^und$/i.test(woerter.at(-1))) return null;
+  const kern = rest.join(' '), a = katalogArtikel(kern) || katalogArtikel(VORN.exec(kern)?.[3] || '');
+  return a && !NICHT_KAUFEN.has(a.name) && !(MERK.test(text) && ['Reise', 'Sonstiges', 'Elektronik'].includes(a.kategorie)) ? kern : null;
+}
 const kennt = (stand, t) => !!stand.artikel[artikelId(stand, t)] || !!katalogArtikel(t);
 function mengeUndName(stand, text) {
   if (kennt(stand, text)) return { name: text, notiz: '' }; // „Vitamin B12“
+  const kern = ohneBeiwerk(text); if (kern) return mengeUndName(stand, kern);
   const wort = /^(\p{L}+)\s+(.+)$/u.exec(text), zahl = wort && ZAHLWORT[wort[1].toLowerCase()];
   const vorn = VORN.exec(zahl ? `${zahl} ${wort[2]}` : text);
   if (vorn) {
@@ -615,14 +628,24 @@ export function suche(stand, text, anzahl = 8) {
     if (wert < 9) return { id, name, eigen, wert, rang: l?.rang ?? 999 };
     const andere = (l?.auch || []).map((x) => ({ ...x, wert: passt(x.formen) })).filter((x) => x.wert < 9).sort((a, b) => a.wert - b.wert || a.rang - b.rang)[0];
     if (andere) return { id, name, eigen, wert: Math.max(0, andere.wert), rang: andere.rang, ...(!andere.selbst && { auch: andere.n }) };
-    return id === gemeint ? { id, name, eigen, wert, rang: 0 } : vertippt(q, id) ? { id, name, eigen, wert: 5, rang: l?.rang ?? 999 } : null; // „Brokoli“
+    return id === gemeint ? { id, name, eigen, wert, rang: 0 } : eigen && !l && vertippt(q, id) ? { id, name, eigen, wert: 5, rang: 999 } : null; // „Omas Kuhcen“
   };
   const treffer = [...[...kennt].map((id) => bewerte(id, stand.artikel[id].name || katalogArtikel(id)?.name || id, true)), ...SUCHLISTE.filter((a) => !kennt.has(a.id)).map((a) => bewerte(a.id, a.name, false))];
-  return treffer.filter(Boolean)
-    .sort((a, b) => (a.id !== gemeint) - (b.id !== gemeint) || b.eigen - a.eigen || a.wert - b.wert || a.rang - b.rang || !!a.auch - !!b.auch || a.name.length - b.name.length)
+  const sicher = treffer.filter(Boolean)
+    .sort((a, b) => (a.id !== gemeint) - (b.id !== gemeint) || b.eigen - a.eigen || a.wert - b.wert || a.rang - b.rang || !!a.auch - !!b.auch || a.name.length - b.name.length);
+  return (kennt.has(gemeint) || SUCHTAFEL.has(gemeint) ? sicher : mitGeratenem(sicher, q, text, kennt))
     .slice(0, anzahl).map(({ wert, rang, ...a }) => ({ ...a, symbol: a.eigen ? artikelVon(stand, a.id).symbol : SUCHTAFEL.get(a.id).symbol }));
 }
 
+/** So heißt nichts: Dann kommen Tippfehler dazu und was mit einer Umschreibung gemeint sein könnte. Was genau so anfängt, bleibt vorn. */
+function mitGeratenem(sicher, q, text, kennt) {
+  const als = (a) => { const id = normalisiere(a.name); return { id, name: a.name, eigen: kennt.has(id), rang: SUCHTAFEL.get(id)?.rang ?? 999 }; };
+  const nah = aehnlicheArtikel(q).map((x) => ({ ...als(x.ziel), nah: x.wert, halb: x.halb })).map((x) => ({ ...x, nah: x.nah - (x.rang < 999 ? 0.25 : 0) - (x.eigen ? 0.25 : 0) })).sort((a, b) => a.halb - b.halb || a.nah - b.nah);
+  const ganz = nah.filter((x) => !x.halb && x.nah <= nah[0].nah + 0.7).slice(0, 4), halb = nah.filter((x) => x.halb).slice(0, 3), fast = q.length >= 8 && ganz[0]?.nah <= 1 ? ganz : [];
+  const vorn = sicher.filter((x) => x.wert < 2), gemeint = q.length > 3 ? gemeinteArtikel(text).map(als) : [];
+  const reihe = [...vorn, ...fast, ...gemeint, ...ganz, ...sicher, ...(ganz.length ? [] : halb)], da = new Set();
+  return reihe.filter((x) => !da.has(x.id) && da.add(x.id)).map(({ nah: _, halb: __, ...x }) => x);
+}
 /** Höchstens `grenze` Buchstaben falsch, zu viel, zu wenig oder mit dem Nachbarn vertauscht? */
 function aehnlich(a, b, grenze) {
   if (Math.abs(a.length - b.length) > grenze) return false;

@@ -153,3 +153,8 @@ test('eigene Bilder: jede Zeichnung ist gebacken und die Datei ist auf dem neues
     assert.equal(datei.toString('latin1', 8, 12), 'WEBP', b); assert.ok(datei.length < 30000, `${b}: ${datei.length}`);
   }
 });
+
+test('Vertipptes bekommt das richtige Bild, fremde Wörter keins', () => {
+  for (const [ein, aus] of [['Mozarela', 'Mozzarella'], ['Erdnusbutter', 'Erdnussbutter'], ['Toaletten Papier', 'Toilettenpapier'], ['Süskartoffel', 'Süßkartoffeln']]) assert.equal(imKatalog(ein).symbol, imKatalog(aus).symbol, ein);
+  for (const n of ['Kasse', 'Feder', 'Lampion', 'Tapete', 'Thermometer', 'Pavillon', 'Krawatte']) assert.equal(imKatalog(n).symbol, '', n);
+});
