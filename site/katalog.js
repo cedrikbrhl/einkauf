@@ -307,7 +307,7 @@ for (const [id, a] of [...nachId]) if (id.endsWith('sosse')) { const auch = id.r
 const ENDUNGEN = ['', 'n', 'en', 'e', 'er', 's'];
 const ohneUmlaut = (id) => id.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
 /** Sehen aus wie Einzahl und Mehrzahl, sind aber zweierlei. Ohne Umlaute, das kürzere zuerst. */
-const VERSCHIEDEN = new Set(['kohl kohle', 'kohl kohlen', 'topf topfen', 'topf topfer', 'rose rosen', 'heft hefter', 'schal schaler', 'toast toaster', 'drucker drucken', 'schal schale', 'schal schalen', 'lack lacken', 'pass passe', 'maus mauser']);
+const VERSCHIEDEN = new Set(['kohl kohle', 'kohl kohlen', 'topf topfen', 'topf topfer', 'rose rosen', 'heft hefter', 'schal schaler', 'toast toaster', 'drucker drucken', 'schal schale', 'schal schalen', 'lack lacken', 'pass passe', 'maus mauser', 'schampu schampus']);
 /** Nur Einzahl und Mehrzahl desselben Wortes: Banane/Bananen, Taschentuch/Taschentücher, aber nicht Schrauber/Schrauben oder Ei/Eis. */
 export function gleichesWort(a, b) {
   const [kurz, lang] = [ohneUmlaut(a), ohneUmlaut(b)].sort((x, y) => x.length - y.length);
