@@ -5,6 +5,7 @@ export const NEUES = [
     ['🥐', 'Alle Bilder neu', 'Rund 650 Bilder sind neu gezeichnet, viel echter als vorher. Auch die auf deiner Liste.'],
     ['bild:suppengruen', 'Kennt und versteht mehr', 'Kauyo kennt viel mehr Artikel und findet sie auch vertippt oder umschrieben: „Schampinjons“, „Zeug gegen Kalk“, „noch Milch“.'],
     ['🏪', 'Volle Läden zuerst', 'Unten stehen die Läden vorn, bei denen etwas auf der Liste steht.'],
+    ['🔄', 'Herunterziehen aktualisiert', 'Fehlt etwas auf der Liste? Zieh sie ganz oben herunter, dann gleicht Kauyo neu ab.'],
     ['bild:geschenkpapier', 'Fehlt noch ein Bild?', 'Dann fragt Kauyo einmal, ob du es dir wünschst. So kann es nachkommen.'],
   ] },
   { nr: 1, am: '2026-12-24', punkte: [

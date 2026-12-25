@@ -12,6 +12,7 @@ import { ERSTER, codeText, liesCode, mitgliederVon, namenVon, anleitung, fehlerT
 import { aufnahme, gleite, kurve } from './gleiten.js';
 import { kannTreiben, treibe } from './antrieb.js';
 import { wacheFassung } from './fassung.js';
+import { frischeAuf, nachgabe, SCHWELLE } from './auffrischen.js';
 import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
@@ -1283,7 +1284,7 @@ function zeigeEinstellungen(gleich) {
     zugang && firebase && h('div', { class: 'zeilen' }, haushalt !== ERSTER && zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', firebase.name()),
       haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte'), haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder')),
     h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
-    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
+    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
     !zugang && h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
   if (seiten[gleich]) seiten[gleich](heim); else male();
@@ -1525,12 +1526,56 @@ function neueFassung() {
   if (frisch && !$('blatt').open && !$('eingabe').open) return ladeNeu();
   zeichneMeldungen();
 }
-async function sucheFassung(e) {
+/* ---------- Aktualisieren: herunterziehen oder in den Einstellungen antippen ---------- */
+let leitung = null; // setzt verbinde()
+async function aktualisiere() {
+  const r = await frischeAuf({ sync: leitung, suche: fassung?.suche, online: () => navigator.onLine });
+  buch.notiere('aktualisiert', { ergebnis: r });
+  if (r === 'neuladen') ladeNeu();
+  return r;
+}
+async function knopfAktualisieren(e) {
   const knopf = e.currentTarget;
-  knopf.disabled = true; knopf.textContent = 'Wird gesucht …';
-  const r = await fassung.suche();
-  if (r === 'neu') return ladeNeu();
-  knopf.disabled = false; knopf.textContent = r === 'aktuell' ? 'Du hast die neueste Version' : 'Keine Verbindung. Nochmal versuchen';
+  knopf.disabled = true; knopf.textContent = 'Einen Moment …';
+  const r = await aktualisiere();
+  if (r === 'neuladen') return;
+  knopf.disabled = false; knopf.textContent = r === 'aktuell' ? 'Alles aktuell' : 'Keine Verbindung. Nochmal versuchen';
+}
+// Im Browser zieht Safari selbst die Seite neu. Als App vom Home-Bildschirm fehlt das, darum hier.
+const alsApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if (alsApp) {
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), text = h('span', { role: 'status' }), oben = h('div', { id: 'frische', hidden: true }, ring, text);
+  ring.setAttribute('viewBox', '0 0 24 24'); ring.setAttribute('aria-hidden', 'true');
+  for (const [k, d] of [['spur', 'M12 3a9 9 0 1 1-.01 0'], ['bogen', 'M12 3a9 9 0 1 1-.01 0'], ['haken', 'M7.5 12.4l3.1 3.1 6-6.6']]) { const p = document.createElementNS(ring.namespaceURI, 'path'); p.setAttribute('class', k); p.setAttribute('d', d); p.setAttribute('pathLength', '1'); ring.append(p); }
+  document.body.append(oben);
+  let laeuft = false;
+  const teile = [$('kopf'), $('bahn')];
+  /** Rückt die Seite um `y` px. Am Ende bleibt kein `transform` stehen. */
+  const ruecke = (y, weich) => {
+    const zeit = weich && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 420 : 0;
+    for (const el of [...teile, oben]) {
+      const ziel = el === oben ? `translateY(${y / 2}px)` : y ? `translateY(${y}px)` : '', von = getComputedStyle(el).transform;
+      el.style.transform = ziel;
+      if (zeit) el.animate([{ transform: von }, { transform: ziel || 'none' }], { duration: zeit, easing: kurve() });
+    }
+  };
+  const zu = () => { ruecke(0, true); oben.dataset.lage = 'weg'; setTimeout(() => { if (!laeuft && oben.dataset.lage === 'weg') { oben.hidden = true; text.textContent = ''; } }, 420); };
+  // Wer währenddessen weitermacht, soll nicht warten: Die Seite steht wieder an ihrem Platz, bevor eine Kachel sich verschieben lässt.
+  document.addEventListener('pointerdown', () => { if (laeuft && teile[0].style.transform) zu(); }, true);
+  zieheHerunter(document.body, {
+    darf: (e) => e.pointerType === 'touch' && !laeuft && anmeldung === 'ja' && !$('leiste').hidden && window.scrollY <= 0 && !document.querySelector('dialog[open]') && !!e.target.closest('#kopf, #bahn'),
+    beginnt: () => { oben.hidden = false; oben.dataset.lage = 'zieht'; text.textContent = ''; return 0; },
+    folgt: (weg) => { const y = nachgabe(weg); ruecke(y); ring.style.setProperty('--teil', Math.min(1, y / SCHWELLE)); oben.classList.toggle('reicht', y >= SCHWELLE); },
+    async los(weg) {
+      if (nachgabe(weg) < SCHWELLE) return zu();
+      laeuft = true; oben.dataset.lage = 'laeuft'; text.textContent = 'Wird aktualisiert …'; ruecke(54, true);
+      const [r] = await Promise.all([aktualisiere(), new Promise((f) => { setTimeout(f, 700); })]);
+      if (r === 'neuladen') return;
+      if (oben.dataset.lage === 'weg') { laeuft = false; return zu(); }
+      oben.dataset.lage = r; text.textContent = r === 'aktuell' ? 'Alles aktuell' : 'Keine Verbindung';
+      setTimeout(() => { laeuft = false; zu(); }, r === 'aktuell' ? 900 : 1900);
+    },
+  });
 }
 
 /** Das Nutzungsprotokoll soll niemanden überraschen: Beim ersten Mal sagt es die App auf jedem Gerät. */
@@ -1589,6 +1634,7 @@ async function verbinde() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { buch.sichere(); sende(); raeumeProtokoll(); } });
   let da = false;
   wache = leitungswache({ verbunden: () => speicher.status().verbunden, probe: firebase.probe, aufwecken: firebase.aufwecken });
+  leitung = { status: speicher.status, gesichert: speicher.gesichert, verbinde: () => speicher.verbinde(firebase.tor), wecke: wache.wecke, probe: firebase.probe };
   const horche = (pause) => { if (da && !document.hidden && !speicher.status().fehler) wache.pruefe(pause); };
   setInterval(horche, 5000);
   document.addEventListener('pointerdown', () => horche(6000), true); // wer tippt, schaut gerade hin

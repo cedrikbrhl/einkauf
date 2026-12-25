@@ -74,6 +74,13 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 @media (max-width: 385px) { .kopfzeile h1 { font-size: 26px; } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
 @media (max-width: 350px) { .kopfzeile .haendler { font-size: 0; gap: 0; padding: 0 12px; } }
 
+/* Herunterziehen zum Aktualisieren: erscheint in der Lücke zwischen Statusleiste und Kopf. */
+#frische { position: fixed; z-index: 5; top: calc(env(safe-area-inset-top) - 14px); left: 0; right: 0; height: 28px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 15px; font-weight: 500; color: var(--titel); pointer-events: none; transition: opacity .25s; } #frische[hidden] { display: none; } #frische[data-lage="weg"] { opacity: 0; }
+#frische svg { width: 24px; height: 24px; overflow: visible; } #frische path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } #frische .spur { opacity: .2; } #frische .bogen { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--teil, 0)); transform-origin: 12px 12px; } #frische .haken { opacity: 0; }
+#frische.reicht[data-lage="zieht"] svg { transform: scale(1.14); } #frische svg { transition: transform .25s var(--schwung); }
+#frische[data-lage="laeuft"] .bogen { stroke-dashoffset: .72; animation: dreht .8s linear infinite; } @keyframes dreht { to { transform: rotate(1turn); } }
+#frische[data-lage="aktuell"] .haken { opacity: 1; } #frische[data-lage="aktuell"] .bogen { stroke-dashoffset: 0; } #frische[data-lage="offline"] .bogen { opacity: 0; }
+
 /* Anmeldung und Lage */
 .anmeldung { display: grid; gap: 10px; margin-top: 26px; } .fehler { color: var(--warn) !important; font-size: 16px; } .fehler:empty { display: none; } .start .chip.voll { background: var(--tat); color: var(--auf); }
 .lage { padding-block: 2px 4px; font-size: 15px; color: var(--warn); }
