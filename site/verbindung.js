@@ -4,7 +4,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onA
   createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider, deleteUser,
 } from './firebase/firebase-auth.js';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager, connectFirestoreEmulator, collection, doc, query, where, onSnapshot, writeBatch, setDoc, updateDoc,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager, connectFirestoreEmulator, collection, doc, query, where, orderBy, increment, onSnapshot, writeBatch, setDoc, updateDoc,
   getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, deleteDoc, deleteField, runTransaction, limit, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
 } from './firebase/firebase-firestore.js';
 import { verschachtelt } from './logic.js';
@@ -139,6 +139,11 @@ export function starteFirebase(config, emulator) {
     istBetreiber: () => getDocsFromServer(query(collection(db, 'gruendung'), limit(1))).then(() => true, (e) => { abgelehnt(e); return false; }),
     gruendungen: async () => (await mitFrist(getDocsFromServer(collection(db, 'gruendung')))).docs.map((d) => ({ code: d.id, ...d.data() })).sort((a, b) => b.seit - a.seit),
     async neueGruendung() { const code = neuerCode(); await tue((t) => { t.set(doc(db, 'gruendung', code), { seit: Date.now() }); }); return code; },
+    /** Ein Wort ohne Bild: Der Zähler steigt um eins. Mehr steht dort nicht. */
+    meldeWort: (wort, tag) => tue((t) => { t.set(doc(db, 'fehlende', wort), { zahl: increment(1), zuletzt: tag }, { merge: true }); }),
+    /** Nur für den Betreiber: die häufigsten zuerst. */
+    fehlendeWoerter: async () => (await mitFrist(getDocsFromServer(query(collection(db, 'fehlende'), orderBy('zahl', 'desc'), limit(300))))).docs.map((d) => ({ wort: d.id, ...d.data() })),
+    loescheWort: (wort) => tue((t) => { t.delete(doc(db, 'fehlende', wort)); }),
     loescheGruendung: (code) => tue((t) => { t.delete(doc(db, 'gruendung', code)); }),
   };
 

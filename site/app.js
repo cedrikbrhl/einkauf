@@ -16,6 +16,8 @@ import { leitungswache } from './leitung.js';
 import { hebeAn, zieht, sortiereReihe } from './ziehen.js';
 import { wacheWischen } from './wischen.js';
 import { rolleSelbst, zieheHerunter, unterwegs } from './rollen.js';
+import { sammelbuch, wortversand, wortFuer } from './woerter.js';
+import { NEUES, NEUESTE, gibtNeues } from './neues.js';
 import { protokollbuch, versand, knopfName, grenze } from './protokoll.js';
 
 const RUECKGAENGIG_MS = 6000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
@@ -49,6 +51,10 @@ let anmeldung = !zugang || (merke.lies('angemeldet') && haushalt) ? 'ja' : 'offe
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 /** Was wird benutzt, was korrigiert, was hakt? Nur für die eigene Auswertung (protokoll.js). */
 const buch = protokollbuch({ ablage, wer: () => ich, neueId, vorgabe: () => !zugang || haushalt === ERSTER, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
+/** Wörter, für die ein Bild fehlt: gemeldet wird nur mit Erlaubnis (woerter.js). */
+const fehlbuch = sammelbuch({ ablage });
+// Wer Kauyo auf diesem Gerät gerade erst kennenlernt, für den ist nichts „neu“.
+if (zugang ? !merke.lies('angemeldet') : probe) merke.setze('neues', String(NEUESTE));
 document.addEventListener('click', (e) => { const n = knopfName(e.target.closest?.('[data-f]')?.dataset.f); if (n) buch.notiere(n); });
 for (const art of ['error', 'unhandledrejection']) addEventListener(art, (e) => {
   const f = e.reason ?? e.error; if (!f && !e.message) return;
@@ -66,7 +72,7 @@ if (!APPS[appWahl?.laden]) appWahl = null;
 /** Farben der Listen. Die Reihenfolge ist gespeichert (`farbe` ist die Stelle), darum nur hinten ergänzen. Der erste Ton gehört anfangs „Zuhause“. */
 const TOENE = [160, 256, 85, 305, 200, 24, 125, 340], FARBNAMEN = ['Grün', 'Blau', 'Gold', 'Lila', 'Türkis', 'Rot', 'Hellgrün', 'Pink'];
 const tonVon = (l) => TOENE[l.farbe % TOENE.length];
-let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false, blattOhne = false, alleLetzten = false, betreten = null, hattePlan = false, merkOffen = false;
+let falteOffen = false, anker = null, frage = null, meldungen = [], uhr = 0, blattId = null, blattVorher = null, blattRuht = false, blattSichere = null, nurDiesmal = false, benennt = false, blattOhne = false, alleLetzten = false, betreten = null, wortfrage = null, hattePlan = false, merkOffen = false;
 // Mit „weitere“ sind es drei volle Reihen.
 const LETZTE = 11,
   NEUANFANG_MS = 4 * 3600e3;
@@ -101,6 +107,7 @@ function h(tag, eig = {}, ...kinder) {
   return el;
 }
 const PFADE = {
+  kreuz: 'M7 7l10 10M17 7L7 17',
   plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18',
   karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
   haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
@@ -379,7 +386,7 @@ function zeichneKopf(stand, jetzt) {
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
     app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, draggable: 'false', 'aria-label': `${app.name} öffnen`, ...(laden === 'alle' ? haltbar(() => zeigeApps(hier)) : {}) }, zeichen('karte'), appName),
-    h('button', { class: 'rund', 'data-f': 'einst', 'aria-label': 'Einstellungen', onclick: () => zeigeEinstellungen() }, zeichen('regler'))),
+    h('button', { class: gibtNeues(merke.lies('neues')) ? 'rund punkt' : 'rund', 'data-f': 'einst', 'aria-label': gibtNeues(merke.lies('neues')) ? 'Einstellungen, es gibt Neues' : 'Einstellungen', onclick: () => zeigeEinstellungen() }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   // Die Raumfarbe wechselt weich: erst danach ablesen.
   clearTimeout(farbUhr); farbUhr = setTimeout(() => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor; }, 540);
@@ -696,6 +703,11 @@ function zeichneMeldungen() {
     teile.push(h('div', { class: 'meldung', 'data-art': 'frage', 'data-laden': f.laden }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
+  if (wortfrage && !frage) {
+    const antwort = (ja) => () => { fehlbuch.schalte(ja); fehlbuch.merke(wortfrage.wort); wortfrage = null; zeichneMeldungen(); if (ja) melde('Danke! Neue Bilder kommen mit einem Update'); };
+    teile.push(h('div', { class: 'meldung lang', 'data-art': 'wortfrage' }, h('p', {}, `Für „${wortfrage.name}“ fehlt noch ein Bild. Darf Kauyo solche Wörter melden?`, h('span', { class: 'leiser' }, 'Nur das Wort, nicht von wem.')),
+      h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
+  }
   const m = meldungen.at(-1);
   if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text', 'data-laden': m.farbe }, h('p', {}, m.text),
     m.knopf && h('button', { 'data-f': m.auf ? 'details' : 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; (m.tat || m.auf)(); zeigeMeldungen(); } }, m.knopf)));
@@ -778,12 +790,28 @@ function trageEin(name, notiz = '', fuer = null) {
   const kannte = !!speicher.stand().artikel[r.id] || !eigen({ name });
   speicher.schreibe(r.ops); buch.notiere($('eingabe').open ? 'eingetragen' : 'eingetragen-liste');
   if (!kannte) buch.notiere('unbekannt', { artikel: name });
+  if (!r.schonDa) fehltBild(r.id);
   const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
   const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
   const text = !r.schonDa && k.merk ? `${was}: als Erinnerung${zuhause() && k.laden !== 'egal' ? ` ${beiLaden(k.laden)}` : ''}` : !r.schonDa ? `${was}: ${k.nurDiesmal ? 'diesmal' : 'jetzt'} ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
   if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden, knopf: 'Details', auf: () => zeigeBlatt(r.id) });
   return { text, id: r.id, name: k.name, neu: !r.schonDa, zurueck: r.zurueck };
+}
+/** Kein Bild dafür? Mit Erlaubnis merkt es sich die App. Sonst fragt sie einmal, sobald die Liste wieder frei zu sehen ist. */
+let wortUhr = 0;
+function fehltBild(id) {
+  const a = L.artikelVon(sicht(), id), wort = !a.symbol && !L.kacheln(sicht(), Date.now()).find((k) => k.id === id)?.merk && wortFuer(a.name);
+  if (!wort) return;
+  if (!fehlbuch.darfFragen()) return fehlbuch.merke(wort);
+  if (wortUhr) return;
+  wortUhr = setInterval(() => {
+    if (document.hidden || meldungen.length || frage || document.querySelector('dialog[open]')) return;
+    clearInterval(wortUhr); wortUhr = 0; fehlbuch.gefragt();
+    const f = wortfrage = { name: a.name, wort };
+    setTimeout(() => { if (wortfrage === f) { wortfrage = null; zeichneMeldungen(); } }, FRAGE_MS);
+    zeichneMeldungen();
+  }, 700);
 }
 /** Alles aus dem Eingabefeld, zurück kommen der Text für die Meldung und, bei genau einem Artikel, dessen Kennung. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
 function trageEinText(eingabe, statt, fuer) {
@@ -1100,7 +1128,7 @@ function waehleListe(id) {
   if (id !== listeId) buch.notiere('liste-gewechselt');
   listeId = id; merke.setze('liste', id);
   // „Rückgängig“ gehört zur alten Liste: Nach deren Löschen würde es verwaiste Einträge zurückholen.
-  frage = null; meldungen = []; ruheBis = 0; offen.clear();
+  frage = wortfrage = null; meldungen = []; ruheBis = 0; offen.clear();
   if ($('blatt').open) schliesseBlatt();
   if (laden !== 'alle') wechsle('alle'); else { zeichne(); window.scrollTo(0, 0); }
 }
@@ -1231,16 +1259,16 @@ function zeigeApps(hier) {
 /** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
 function zeigeEinstellungen(gleich) {
   verlasseBlatt(); delete $('blatt').dataset.laden;
-  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen };
+  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen, neues: zeigeNeues, fehlende: zeigeFehlende };
   const heim = () => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus({ preventScroll: true }); });
   const zeile = (ziel, name, wert) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](heim)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
   const anzahl = () => { const n = L.karten(stand()).length; return n ? `${n} an` : 'Aus'; };
   const male = () => fuelleBlatt(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     zugang && firebase && h('div', { class: 'zeilen' }, haushalt !== ERSTER && zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', firebase.name()),
-      haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte')),
+      haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte'), haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder')),
     h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
-    h('div', { class: 'zeilen' }, zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Nutzung mitschreiben', buch.an() ? 'An' : 'Aus'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
+    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Mitschreiben und melden'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: sucheFassung }, 'Nach Update suchen')),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
     !zugang && h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
   if (seiten[gleich]) seiten[gleich](heim); else male();
@@ -1255,8 +1283,16 @@ function zeigeKarten(zurueck) {
     h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } })))));
 }
 function zeigeAuswertung(zurueck) {
-  unterseite('Auswertung', zurueck, h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
-    h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`));
+  unterseite('Mitschreiben', zurueck, h('label', { class: 'schalter' }, 'Nutzung mitschreiben', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+    h('p', { class: 'klein' }, `${jeNach(`Welche Funktionen ihr nutzt, was ihr korrigiert und wann etwas hakt. Nur für ${euchAlle()}.`, 'Welche Funktionen du nutzt, was du korrigierst und wann etwas hakt. Nur für dich.')} Nach 90 Tagen bleiben nur Monatszahlen für den Jahresrückblick. Der Schalter gilt für dieses Gerät.`),
+    h('label', { class: 'schalter' }, 'Fehlende Bilder melden', h('input', { type: 'checkbox', 'data-f': 'woerter', checked: fehlbuch.an(), onchange: (e) => fehlbuch.schalte(e.currentTarget.checked) })),
+    h('p', { class: 'klein' }, 'Fehlt zu einem Artikel ein Bild, erfährt der Betreiber von Kauyo das Wort und wie oft es vorkam, aber nicht, von wem es ist. Was persönlich klingt, etwa „Geschenk für Oma“, bleibt hier.'));
+}
+function zeigeNeues(zurueck) {
+  const gesehen = Number(merke.lies('neues')) || 0;
+  merke.setze('neues', String(NEUESTE)); zeichne();
+  unterseite('Was ist neu', zurueck, ...NEUES.flatMap((n) => [h('h3', { class: 'neuestand' }, new Date(`${n.am}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }), n.nr > gesehen && h('span', { class: 'neupunkt' }, 'Neu')),
+    h('ul', { class: 'tipps' }, n.punkte.map(([symbol, titel, text]) => h('li', {}, bild({ symbol, name: titel }), h('div', {}, h('h4', {}, titel), h('p', {}, text)))))]));
 }
 
 /* ---------- Konto und Haushalt ---------- */
@@ -1314,7 +1350,7 @@ async function verlasseHaushalt(allein) {
   gehtGerade = true; speicher.trenne();
   try { await firebase.verlasse(haushalt, allein); } catch (e) { gehtGerade = false; speicher.verbinde(firebase.tor); throw e; }
   const konto = merke.lies('konto');
-  haushalt = null; speicher.leeren(); buch.vergiss(); merke.vergiss(); merke.setze('haushalt', ''); merke.setze('konto', konto); // bricht es danach ab, liegt hier nichts Altes mehr
+  haushalt = null; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); merke.vergiss(); merke.setze('haushalt', ''); merke.setze('konto', konto); // bricht es danach ab, liegt hier nichts Altes mehr
 }
 function zeigeKonto(zurueck) {
   abmeldenSicher = false;
@@ -1364,6 +1400,21 @@ function zeigeGruendungen(zurueck) {
   };
   unterseite('Neue Haushalte', zurueck, h('p', { class: 'klein' }, 'Mit einem Code gründet jemand einen eigenen Haushalt mit eigenen Listen. Jeder Code gilt nur einmal, für die erste Person. Alle weiteren lädt sie selbst ein: ' + EINLADEWEG + '.'),
     h('div', { class: 'wahl' }, tatknopf({ text: 'Neuen Code erstellen', klasse: 'chip', f: 'neuer-code', waehrend: 'Wird erstellt …', tue: async () => { await firebase.neueGruendung(); await lade(); } })), offen, zahl);
+  lade();
+}
+/** Nur für den Betreiber: Wörter ohne Bild, die häufigsten oben. Was inzwischen ein Bild hat, fällt von selbst heraus. */
+function zeigeFehlende(zurueck) {
+  const liste = h('ul', { class: 'woerter' }), stand = h('p', { class: 'klein' }, 'Wird geladen …'), taten = h('div', { class: 'wahl' });
+  const lade = async () => {
+    try {
+      const alle = (await firebase.fehlendeWoerter()).filter((w) => !imKatalog(w.wort).symbol);
+      liste.replaceChildren(...alle.map((w) => h('li', {}, h('span', { class: 'name' }, w.wort), h('span', { class: 'wert' }, `${w.zahl}×`),
+        h('button', { class: 'weg', 'data-f': 'wort-weg', 'aria-label': `${w.wort} löschen`, onclick: async (e) => { e.currentTarget.disabled = true; try { await firebase.loescheWort(w.wort); } catch (f) { stand.textContent = fehlerText(f); return; } await lade(); } }, zeichen('kreuz')))));
+      stand.textContent = alle.length ? 'Die Zahl sagt, auf wie vielen Geräten das Wort vorkam.' : 'Gerade fehlt kein Bild.';
+      taten.replaceChildren(...(alle.length ? tatknopf({ text: 'Liste kopieren', klasse: 'chip', f: 'woerter-kopieren', tue: async () => { await navigator.clipboard.writeText(alle.map((w) => `${w.wort} (${w.zahl})`).join('\n')); melde('Liste kopiert'); } }) : []));
+    } catch (e) { stand.textContent = e.code === 'permission-denied' ? 'Dafür fehlt noch die neue Regel in Firebase.' : fehlerText(e); }
+  };
+  unterseite('Fehlende Bilder', zurueck, stand, liste, taten);
   lade();
 }
 
@@ -1494,7 +1545,7 @@ async function meldeAb(e) {
 /** Räumt dieses Gerät leer und beginnt neu. Mit `abmelden` auch ohne Konto, sonst bleibt es angemeldet. */
 async function verlasseGeraet(abmelden, notiz) {
   const konto = merke.lies('konto');
-  raeumt = true; speicher.leeren(); buch.vergiss(); merke.vergiss();
+  raeumt = true; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); merke.vergiss();
   if (!abmelden && konto) merke.setze('konto', konto);
   if (notiz) merke.setze('raus', 'ja');
   try { await (abmelden ? firebase.abmelden() : firebase.raeumeGeraet()); } catch { /* der Rest gelingt beim Neuladen */ }
@@ -1518,7 +1569,8 @@ async function verbinde() {
   const { starteFirebase } = await import('./verbindung.js');
   firebase = starteFirebase(zugang, emulator);
   const sende = versand({ buch, tor: firebase.protokoll, bereit: () => da && speicher.status().verbunden });
-  setInterval(() => { if (!document.hidden) { raeumeProtokoll(); sende(); } }, 60e3);
+  const sendeWoerter = wortversand({ buch: fehlbuch, melde: (w, tag) => firebase.meldeWort(w, tag), bereit: () => da && speicher.status().verbunden });
+  setInterval(() => { if (!document.hidden) { raeumeProtokoll(); sende(); sendeWoerter(); } }, 60e3);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { buch.sichere(); sende(); raeumeProtokoll(); } });
   let da = false;
   wache = leitungswache({ verbunden: () => speicher.status().verbunden, probe: firebase.probe, aufwecken: firebase.aufwecken });
@@ -1539,7 +1591,7 @@ async function verbinde() {
     if (neu === ERSTER) firebase.istBetreiber().then((ja) => merke.setze('betreiber', ja ? 'ja' : ''), () => {});
     if (!speicher.status().verbunden) { ohneNetz = false; ohneSeit = 0; zaehle(); } // die Zeit auf der Anmeldeseite zählt nicht als „ohne Netz“
     da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne();
-    setTimeout(() => { raeumeProtokoll(); sende(); }, 5000);
+    setTimeout(() => { raeumeProtokoll(); sende(); sendeWoerter(); }, 5000);
   };
   let nutzer = null;
   findeHeim = async () => {
@@ -1645,7 +1697,7 @@ function neuAnfangen() {
   const zuletztDa = Number(merke.lies('da')); merke.setze('da', String(Date.now()));
   if (!zuletztDa || Date.now() - zuletztDa < NEUANFANG_MS || $('blatt').open || $('eingabe').open) return;
   laden = 'alle'; listeId = L.ZUHAUSE; merkOffen = false; merke.setze('ansicht', laden); merke.setze('liste', listeId);
-  frage = null; meldungen = []; alleLetzten = false; entwurf = neueListe = ''; window.scrollTo(0, 0);
+  frage = wortfrage = null; meldungen = []; alleLetzten = false; entwurf = neueListe = ''; window.scrollTo(0, 0);
 }
 for (const art of ['visibilitychange', 'pagehide']) (art === 'pagehide' ? window : document).addEventListener(art, () => { if (art === 'pagehide' || document.hidden) merke.setze('da', String(Date.now())); });
 neuAnfangen(); buch.notiere('geoeffnet', {});

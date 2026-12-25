@@ -89,5 +89,15 @@ service cloud.firestore {
         && getAfter(ort('haushalte', request.resource.data.haushalt)).data.gruender == ich()
         && getAfter(ort('haushalte', request.resource.data.haushalt)).data.code == code;
     }
+
+    /** Wörter, für die ein Bild fehlt. Wer einen Haushalt hat, zählt ein Wort um eins hoch. Lesen und löschen kann nur der Betreiber. */
+    match /fehlende/{wort} {
+      function neu() { return request.resource.data; }
+      function gueltig() { return angemeldet() && (wir() || exists(ort('nutzer', ich()))) && wort.matches('^[^0-9@/_.]{3,40}$')
+        && neu().keys().hasOnly(['zahl', 'zuletzt']) && neu().zuletzt is string && neu().zuletzt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'); }
+      allow get, list, delete: if betreiber();
+      allow create: if gueltig() && neu().zahl == 1;
+      allow update: if gueltig() && neu().zahl == resource.data.zahl + 1;
+    }
   }
 }

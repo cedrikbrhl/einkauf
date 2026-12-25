@@ -200,7 +200,11 @@ const MALEN = {
   wuerstchenvegan: (v) => MALEN.wuerstchen(v) + g(-36, 36, 1, BIO), aufschnittvegan: (v) => MALEN.aufschnitt(v) + BIO,
   wuerstchen: (v) => [[-2, 0], [10, 12], [22, 24]].map(([, y]) => `<g transform="translate(0 ${y - 7})">${l('M12 34C22 24 40 18 53 17', '#8E3A1F', 12)}${l('M12 33C22 23 40 17 53 16', v('#E88E5C', '#BC5527'), 10)}${glanz('M18 26C26 20 36 16 46 14.500', .45, 2)}</g>`).join(''),
   patty: (v) => e(32, 41, 28, 14, '#4A2616') + e(32, 35, 28, 15, v('#9C5C38', '#5E321D', 'rund')) + l('M13 31l12 11M23 25l18 18M36 22l16 14', '#3E1E11', 3.2, .75),
-  hackfleisch: (v) => e(32, 49, 28, 9, '#E6ECF1') + mal(22, (i) => { const x = 13 + (i * 11) % 39, y = 46 - ((i * 7) % 26) * Math.max(.1, 1 - ((x - 32) / 23) ** 2); return `<path d="M${x - 4} ${y}q4-6 8 0" stroke="${['#D9675C', '#C24B45', '#E58277'][i % 3]}" stroke-width="5" ${S} transform="rotate(${(i * 47) % 120 - 60} ${x} ${y})"/>`; }),
+  hackfleisch: (v) => { // Wie aus dem Fleischwolf: feine Stränge nebeneinander, in drei Lagen, in einer flachen Schale
+    const strang = (x, y, hoch, i) => { const w = (i % 2 ? 1 : -1) * 1.1, d = `M${x} ${y}c${w} ${hoch * .3} ${-w} ${hoch * .7} 0 ${hoch}`; return l(d, '#A8322F', 5.4) + l(d, ['#DB5F58', '#E57A70', '#D2524D'][i % 3], 4.1) + l(`M${x - .8} ${y + 1.500}c${w} ${hoch * .3} ${-w} ${hoch * .600} 0 ${hoch * .8}`, '#F7B3A8', 1, .8); };
+    const lage = (n, x, y, hoch, ab) => mal(n, (i) => strang(x + i * 4.2, y + ((i * 7) % 3) - Math.abs(i - (n - 1) / 2) * -.35, hoch, i + ab));
+    return r(3, 25, 58, 31, 8, v('#FFFFFF', '#CBD6DF')) + r(7, 28, 50, 24, 5, '#B9C6D1') + lage(9, 15.2, 12, 14, 0) + lage(11, 11, 21, 14, 1) + lage(12, 8.9, 31, 14, 2) + f('M3 46h58v3c0 5-3 8-8 8H11c-5 0-8-3-8-8z', v('#FFFFFF', '#D3DDE5')) + l('M9 50h46', '#fff', 1.6, .9);
+  },
   hack: (v) => MALEN.hackfleisch(v) + BIO,
   seitan: (v) => f('M5 40c-1-13 12-22 27-21 14 0 27 7 27 20 0 12-12 18-27 18S6 52 5 40z', '#6B3F1C') + f('M5 36c-1-13 12-22 27-21 14 0 27 7 27 20 0 12-12 18-27 18S6 48 5 36z', v('#C98A52', '#85501F', 'rund')) + f('M30 18c14-1 26 6 26 17 0 10-10 15-23 15 6-9 5-22-3-32z', v('#F3D3A8', '#D3A36A')) + l('M37 24c5 1 9 3 12 7M38 32c5 0 9 2 13 5M37 41c4-1 8 0 11 1', '#B07F48', 2.2),
   schnitzel: (v) => f('M8 38c-4-12 9-15 17-20 9-6 24-8 29 2 4 9 1 17-6 23-8 7-16 13-26 12C15 54 10 46 8 38z', v('#F0B95E', '#B36E22')) + mal(22, (i) => k(...streu(i, 14, 37, 24, 25), 1.7, ['#FFE0A0', '#9A5A18'][i % 2])) + e(46, 47, 11, 8, '#FFD93B', -20) + e(46, 47, 8, 5.4, '#FFF0A5', -20) + l('M39 50l14-6M44 41l4 12', '#FFD93B', 1.6),

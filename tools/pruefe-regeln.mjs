@@ -105,6 +105,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await ja('Eigener Wegweiser', tue('fremd', lege('nutzer/fremd', { haushalt: 'h2' }))); await ja('lesen', lies('fremd', 'nutzer/fremd')); await nein('fremder Wegweiser', lies('ben', 'nutzer/fremd')); await nein('fremden ändern', tue('ben', lege('nutzer/fremd', { haushalt: 'h2' }))); await nein('Ballast im Wegweiser', tue('fremd', lege('nutzer/fremd', { haushalt: 'h2', x: 'y' }))); await ja('Wegweiser löschen', tue('fremd', weg('nutzer/fremd')));
   await nein('Wegweiser in einen fremden Haushalt', tue('mia', lege('nutzer/mia', { haushalt: 'h2' }))); await nein('Wegweiser ins Leere', tue('mia', lege('nutzer/mia', { haushalt: 'gibtsnicht' })));
   console.log(`${gut} Zugriffe auf Haushalte wie gewünscht`);
+  // ---------- Wörter ohne Bild ----------
+  const wort = (w, zahl, mehr = {}) => lege(`fehlende/${w}`, { zahl, zuletzt: '2026-12-25', ...mehr });
+  await nein('Wer keinen Haushalt hat, meldet nichts', tue('fremd', wort('yuzu', 1))); await ja('Fremd trägt den eigenen Haushalt ein', tue('fremd', lege('nutzer/fremd', { haushalt: 'h2' })));
+  await ja('Fremd (mit Haushalt) meldet ein Wort', tue('fremd', wort('süßlupinen schrot', 1))); await ja('Laura zählt es hoch', tue('laura', wort('süßlupinen schrot', 2)));
+  await nein('Um mehr als eins', tue('fremd', wort('süßlupinen schrot', 9))); await nein('Gleich mit hundert anfangen', tue('fremd', wort('yuzu', 100))); await nein('Zurücksetzen', tue('fremd', wort('süßlupinen schrot', 1)));
+  await nein('Mit Namen dazu', tue('fremd', wort('yuzu', 1, { von: 'fremd' }))); await nein('Zahlen im Wort', tue('fremd', wort('ruf 0171', 1))); await nein('Adresse', tue('fremd', wort('a@b', 1))); await nein('Zu lang', tue('fremd', wort('x'.repeat(41), 1)));
+  await nein('Ohne Datum', tue('fremd', lege('fehlende/yuzu', { zahl: 1 }))); await nein('Ohne Anmeldung', tue('niemand', wort('yuzu', 1)));
+  for (const wer of ['fremd', 'laura', 'niemand']) { await nein(`${wer} liest die Wörter`, lies(wer, 'fehlende')); await nein(`${wer} liest ein Wort`, lies(wer, 'fehlende/yuzu')); await nein(`${wer} löscht`, tue(wer, weg('fehlende/süßlupinen schrot'))); }
+  await ja('Cedrik liest sie', lies('cedrik', 'fehlende')); await ja('Cedrik löscht eins', tue('cedrik', weg('fehlende/süßlupinen schrot')));
+
   console.log(fehler ? `${fehler} Fehler` : 'Regeln in Ordnung');
   process.exitCode = fehler ? 1 : 0;
 }

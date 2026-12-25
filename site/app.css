@@ -182,6 +182,7 @@ body[data-laden="liste"] #meldungen { bottom: calc(var(--fuss) + 81px); }
 .meldung p { flex: 1; font-size: 16px; line-height: 1.25; } .meldung button { min-height: 44px; padding: 0 16px; border-radius: var(--rund); font-weight: 600; background: rgb(255 255 255 / .16); } .meldung .ja { background: #fff; color: #1B1C1E; }
 .meldung :focus-visible { outline-color: currentColor; }
 .meldung.steht { animation: none; }
+.meldung.lang { padding-block: 10px; } .meldung .leiser { display: block; margin-top: 3px; font-size: 14px; opacity: .8; }
 @keyframes auf { from { transform: translateY(18px) scale(.96); opacity: 0; } }
 
 /* Blätter */
@@ -241,6 +242,12 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 
 /* Tipps */
 .tipps { display: grid; gap: 18px; margin-top: 12px; } .tipps li { display: flex; gap: 14px; } .tipps .bild { flex: none; width: 34px; font-size: 27px; line-height: 1.2; text-align: center; } .tipps h3 { margin: 0; font-size: 17px; font-weight: 600; } .tipps p { color: var(--leise); font-size: 16px; }
+ .tipps h4 { margin: 0; font-size: 17px; font-weight: 600; } .tipps .bild img { width: 34px; height: 34px; }
+/* Was ist neu: Punkt am Knopf, Schildchen in der Zeile */
+.rund.punkt { position: relative; } .rund.punkt::after { content: ""; position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--dringend); border: 2px solid var(--raum); }
+.neupunkt { padding: 2px 8px 3px; border-radius: 10px; background: var(--tat); color: var(--auf); font-size: 13px; font-weight: 700; } .neuestand { display: flex; align-items: center; gap: 9px; margin: 24px 0 0; font-size: 15px; font-weight: 600; color: var(--leise); } .blattkopf + .neuestand { margin-top: 12px; }
+/* Fehlende Bilder, nur für den Betreiber */
+.woerter { margin: 12px 0; } .woerter li { display: flex; align-items: center; min-height: 48px; } .woerter li + li { border-top: 1px solid var(--linie); } .woerter .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; } .woerter .name::first-letter { text-transform: uppercase; } .woerter .wert { color: var(--leise); font-variant-numeric: tabular-nums; } .woerter .weg { flex: none; width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; color: var(--leise); } .woerter .weg svg { width: 18px; height: 18px; }
 
 /* Meine Listen */
 .listen { position: relative; display: grid; gap: 10px; margin-top: 8px; } .listenplatz { min-width: 0; } .karte { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -331,7 +338,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 @media (min-width: 1700px) { .kacheln { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; } }
 @media (min-width: 2200px) {
   .kacheln { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; } .kachel > .haupt { gap: 5px; }
-  .kachel .platz { max-height: 70px; } .kachel .bild { width: min(70px, 100cqh); height: min(70px, 100cqh); font-size: min(60px, 85cqh); } .kachel .name { font-size: 17px; hyphenate-limit-chars: auto 3 4; } .kachel .notiz { font-size: 15px; }
+  .kachel .platz { max-height: 70px; } .kachel .bild { width: min(70px, 100cqh); height: min(70px, 100cqh); font-size: min(60px, 85cqh); } .kachel .name { font-size: 17px; hyphenate-limit-chars: auto 3 4; -webkit-hyphenate-limit-after: 4; } .kachel .notiz { font-size: 15px; }
 }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   .kachel > .haupt:hover, #links .karte:not([aria-current]):hover { box-shadow: 0 2px 4px rgb(20 22 40 / .06), 0 8px 22px rgb(20 22 40 / .12); } .kurz .haupt:hover .bild { transform: scale(1.07); }
