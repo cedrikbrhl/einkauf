@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { BILDER, bildAdresse, istBild } from '../site/bilder.js';
+import * as zeichnungen from '../zeichnungen/bilder.js';
+import { kennung } from '../tools/backe-bilder.mjs';
 import { LAEDEN, LADEN_IDS, ANFANGS_AN, KETTEN, APPS } from '../site/laeden.js';
 import { KATEGORIEN, KATALOG, normalisiere, imKatalog, artVon, detailsVon, katalogArtikel, gleichesWort, emojiAus, SYMBOLE } from '../site/katalog.js';
 
@@ -109,7 +112,7 @@ test('Symbole: aus der Eingabe kommt genau ein Emoji', () => {
 test('eigene Bilder: jedes genannte gibt es, jedes gezeichnete wird gebraucht', () => {
   const genannt = new Set(KATALOG.map((a) => a.symbol).filter(istBild));
   assert.deepEqual([...genannt].sort(), [...BILDER].sort());
-  for (const b of BILDER) assert.match(bildAdresse(b), /^data:image\/svg/);
+  for (const b of BILDER) assert.match(bildAdresse(b), /^bilder\/[\w-]+\.webp\?[0-9a-f]{8}$/);
   assert.equal(bildAdresse('bild:gibtsnicht'), null); assert.equal(bildAdresse('🍎'), null); assert.equal(bildAdresse('bild:constructor'), null);
   assert.equal(imKatalog('Frühlingszwiebel').symbol, 'bild:fruehlingszwiebel');
   assert.equal(imKatalog('Zwiebel').symbol, '🧅');
@@ -138,4 +141,15 @@ test('Bilder zeigen den Artikel und nicht einen, der nur ähnlich heißt', () =>
   for (const [n, nicht] of [['Granatapfel', 'Apfel'], ['Leberkäse', 'Käse'], ['Hustensaft', 'Saft'], ['Scheuermilch', 'Milch'], ['Crème fraîche', 'Creme'], ['Lebkuchen', 'Kuchen'], ['Milchreis', 'Reis'], ['Hackfleisch', 'Veganes Hack']]) assert.notEqual(imKatalog(n).symbol, imKatalog(nicht).symbol, n);
   for (const n of ['Medikamente', 'Dokumente']) assert.equal(imKatalog(n).symbol, '', n);
   assert.equal(imKatalog('gebratene Ente').symbol, 'bild:gans');
+});
+
+test('eigene Bilder: jede Zeichnung ist gebacken und die Datei ist auf dem neuesten Stand', () => {
+  const ordner = new URL('../site/bilder/', import.meta.url);
+  assert.deepEqual([...BILDER].sort(), [...zeichnungen.BILDER].sort());
+  assert.deepEqual(readdirSync(ordner).filter((f) => !f.startsWith('.')).sort(), BILDER.map((b) => `${b.slice(5)}.webp`).sort());
+  for (const b of BILDER) {
+    assert.equal(bildAdresse(b).split('?')[1], kennung(b), `${b}: node tools/backe-bilder.mjs aufrufen`);
+    const datei = readFileSync(new URL(`${b.slice(5)}.webp`, ordner));
+    assert.equal(datei.toString('latin1', 8, 12), 'WEBP', b); assert.ok(datei.length < 30000, `${b}: ${datei.length}`);
+  }
 });

@@ -1,7 +1,7 @@
-// Misst jedes eigene Bild in Headless-Chrome aus und schreibt die Tabelle PASSEND in site/bilder.js: Größe wie bei den Emojis (längste Seite rund 61 von 64), mittig, nichts abgeschnitten.
+// Misst jedes eigene Bild in Headless-Chrome aus und schreibt die Tabelle PASSEND in zeichnungen/bilder.js: Größe wie bei den Emojis (längste Seite rund 61 von 64), mittig, nichts abgeschnitten.
 // Aufruf nach jedem neuen Bild: node tools/passe-bilder-ein.mjs   (nur prüfen: --pruefe)
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-const DATEI = new URL('../site/bilder.js', import.meta.url), quelle = readFileSync(DATEI, 'utf8'), nurPruefen = process.argv.includes('--pruefe');
+const DATEI = new URL('../zeichnungen/bilder.js', import.meta.url), quelle = readFileSync(DATEI, 'utf8'), nurPruefen = process.argv.includes('--pruefe');
 const ordner = mkdtempSync(join(tmpdir(), 'bilder-')), kopie = join(ordner, 'b.mjs');
 writeFileSync(kopie, nurPruefen ? quelle : quelle.replace(/const PASSEND = \{[\s\S]*?\};/, 'const PASSEND = {};'));
 const { BILDER, bildAdresse } = await import(kopie), SEITE = join(ordner, 's.html');

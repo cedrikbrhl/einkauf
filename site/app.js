@@ -1,7 +1,7 @@
 // Kauyo: Oberfläche. Zeichnet den Stand und schickt Änderungen an den Speicher. Texte immer als Text, nie als HTML.
 import { APPS } from './laeden.js';
 import { KATEGORIEN, KATEGORIEZEICHEN, SYMBOLE, symbolName, imKatalog, katalogArtikel, emojiAus, normalisiere, detailsVon, listenZeichen, LISTENSYMBOLE } from './katalog.js';
-import { bildAdresse, istBild } from './bilder.js';
+import { BILDER, bildAdresse, istBild } from './bilder.js';
 import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
@@ -1707,4 +1707,6 @@ if (zugang) weiseHin();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('dienst'))) {
   fassung = wacheFassung({ dienst: navigator.serviceWorker, neu: () => { fassungDa = true; neueFassung(); } });
   setInterval(() => { if (!document.hidden) fassung.sucheBald(); }, 15 * 60e3);
+  // Erst wenn die App steht: alle Bilder in Ruhe holen, damit sie auch im Laden ohne Netz da sind.
+  navigator.serviceWorker.ready.then((r) => setTimeout(() => r.active?.postMessage({ bilder: BILDER.map(bildAdresse) }), 5e3));
 }
