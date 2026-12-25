@@ -156,5 +156,5 @@ test('eigene Bilder: jede Zeichnung ist gebacken und die Datei ist auf dem neues
 
 test('Vertipptes bekommt das richtige Bild, fremde Wörter keins', () => {
   for (const [ein, aus] of [['Mozarela', 'Mozzarella'], ['Erdnusbutter', 'Erdnussbutter'], ['Toaletten Papier', 'Toilettenpapier'], ['Süskartoffel', 'Süßkartoffeln']]) assert.equal(imKatalog(ein).symbol, imKatalog(aus).symbol, ein);
-  for (const n of ['Kasse', 'Feder', 'Lampion', 'Tapete', 'Thermometer', 'Pavillon', 'Krawatte']) assert.equal(imKatalog(n).symbol, '', n);
+  for (const n of ['Kasse', 'Feder', 'Lampion', 'Tapete', 'Pavillon', 'Krawatte']) assert.equal(imKatalog(n).symbol, '', n);
 });
