@@ -99,10 +99,10 @@ h2 { font-size: calc(20px * var(--lese)); line-height: 1.25; font-weight: 700; l
 .kachel > .haupt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; padding: 6px 4px 7px; /* immer quadratisch, Bild und Text zusammen in der (optischen) Mitte */ border-radius: var(--taste); background: var(--flaeche); box-shadow: var(--weich); text-align: center;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kachel.weg > .haupt { transform: scale(.8); opacity: 0; }
-/* Abgehakt: An der Stelle der Kachel springt kurz ein Haken auf. */
-.kachel.weg::after { content: ""; position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; border-radius: 50%; pointer-events: none; animation: haken .4s var(--schwung) both;
-  background: var(--tat) var(--haken) center / 32px no-repeat; }
-@keyframes haken { 0% { transform: scale(.4); opacity: 0; } 50%, 66% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
+/* Abgehakt: Die ganze Kachel wird kurz zur Haken-Kachel aus dem Logo, in der Farbe der Liste. */
+.kachel.weg::after { content: ""; position: absolute; inset: 0; border-radius: var(--taste); pointer-events: none; animation: haken .4s var(--schwung) both;
+  background: var(--tat) var(--haken) center / 46% no-repeat; }
+@keyframes haken { 0% { transform: scale(.8); opacity: 0; } 50%, 66% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
 .bild.buchstabe { font-weight: 500; }
 :is(.bild, .symbole button) > img { display: block; width: 1.18em; height: 1.18em; margin: -.015em auto; pointer-events: none; }
 /* Das Bild bekommt, was der Text übrig lässt: Bei viel Text wird es kleiner, nie die Kachel größer. */
@@ -317,6 +317,7 @@ input, select { -webkit-user-select: text; user-select: text; }
    Kreise und Kapseln bleiben rund. Die großen Blätter auch: Als Squircle müsste das iPhone sie bei jeder Bewegung neu ausstanzen. Und die Leiste: Safari 27.3 verliert sonst ihren Weichzeichner und Schatten. Ältere Browser zeigen die normalen Ecken. */
 @supports (corner-shape: superellipse(1.5)) {
   :root { --mal: 1.35; }
+  .kachel.weg::after { corner-shape: superellipse(1.5); }
   :is(.kachel > .haupt, .eben, .karte, .falte summary, .meldung, .fehlt, .symbole button) { corner-shape: superellipse(1.5); }
 }
 
