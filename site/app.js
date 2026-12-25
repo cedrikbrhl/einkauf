@@ -321,7 +321,7 @@ function zeichneAnmeldung(neu) {
 function zeichneEingang(art = 'wahl', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Alle schreiben auf, was fehlt. Im Laden siehst du gleich, was du dort brauchst.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), klein: 'Kauyo ist Japanisch für „Ich kauf’s“. Man spricht es Kau-jo.' });
+  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Alle schreiben auf, was fehlt. Im Laden siehst du gleich, was du dort brauchst.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), klein: ['Kauyo ist Japanisch für „Ich kauf’s“.', h('br'), 'Man spricht es Kau-jo.'] });
   const einladung = einladungsFeld();
   if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Den Einladungscode bekommst du von der Person, von der du Kauyo kennst. Ohne Code geht es gerade noch nicht.', felder: [einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
     los: async () => {
