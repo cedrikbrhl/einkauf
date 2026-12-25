@@ -1,7 +1,7 @@
 // Kauyo: Was ist neu? Nur, was man beim Einkaufen wirklich merkt, in einfachen Sätzen. Das Neueste steht oben.
 // `nr` zählt hoch. Solange jemand die neueste Nummer nicht gesehen hat, sitzt am Einstellungsknopf ein kleiner Punkt.
 export const NEUES = [
-  { nr: 3, am: '2026-12-26', punkte: [
+  { nr: 3, am: '2026-12-25', punkte: [
     ['↩️', 'Mehr lässt sich zurücknehmen', '„Rückgängig“ gibt es jetzt auch, wenn du etwas antippst, einen Laden änderst oder eine Liste löschst.'],
     ['➕', 'Das Plus holt Artikel herüber', 'Steht etwas schon bei einem anderen Laden, kommt es mit dem Plus für diesen Einkauf hierher.'],
     ['✏️', 'Listen leichter bearbeiten', 'An der offenen Liste sitzt ein Stift für Name, Farbe und Symbol.'],
