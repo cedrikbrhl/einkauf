@@ -8,7 +8,7 @@
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
 import { LAEDEN, ANFANGS_AN, KETTEN, auchDort, APPS, OHNE_KARTE } from './laeden.js';
-import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, aehnlicheArtikel, gemeinteArtikel, gleichesWort, artVon } from './katalog.js';
+import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, aehnlicheArtikel, gemeinteArtikel, meintAnderes, gleichesWort, artVon } from './katalog.js';
 import { ohneFloskeln } from './finden.js';
 
 const TAG = 864e5;
@@ -355,7 +355,7 @@ function ohneBeiwerk(text) {
   const woerter = text.replace(/[.!?]+$/, '').split(/\s+/), rest = woerter.filter((w) => ohneFloskeln(normalisiere(w)));
   if (!rest.length || rest.length === woerter.length || /^und$/i.test(woerter.at(-1))) return null;
   const kern = rest.join(' '), a = katalogArtikel(kern) || katalogArtikel(VORN.exec(kern)?.[3] || '');
-  return a && !NICHT_KAUFEN.has(a.name) && !(MERK.test(text) && ['Reise', 'Sonstiges', 'Elektronik'].includes(a.kategorie)) ? kern : null;
+  return a && !meintAnderes(text, a.name) && !NICHT_KAUFEN.has(a.name) && !(MERK.test(text) && ['Reise', 'Sonstiges', 'Elektronik'].includes(a.kategorie)) ? kern : null;
 }
 const kennt = (stand, t) => !!stand.artikel[artikelId(stand, t)] || !!katalogArtikel(t);
 function mengeUndName(stand, text) {

@@ -374,13 +374,15 @@ function fastSo(id, ab) {
   if (!a || a.halb || a.wert > (n < 6 ? 0.45 : n < 8 ? 0.8 : n < 12 ? 1.05 : 1.5)) return;
   return !b || b.halb || b.ziel.symbol === a.ziel.symbol || b.wert - a.wert >= 0.3 ? a.ziel : undefined;
 }
+/** „Drucker ist leer“: Gemeint ist etwas anderes, als dasteht. */
+export const meintAnderes = (name, artikel) => { const n = zweck(normalisiere(name)); return n.length > 0 && !n.includes(artikel); };
 /** Was könnte mit einer Umschreibung gemeint sein? Das Wahrscheinlichste zuerst. */
 export function gemeinteArtikel(name) {
   const id = normalisiere(name), blank = ohneFloskeln(id), kern = kernwoerter(id), aus = new Set(), dazu = (a) => { if (a) aus.add(a); };
   if (!id) return [];
-  if (blank && blank !== id) dazu(katalogArtikel(blank.replaceAll('-', ' ')));
-  if (!aus.size) for (const n of zweck(id)) dazu(katalogArtikel(n));
   for (const v of zusammensetzungen(kern)) dazu(nachId.get(v) || nachZusammen.get(v));
+  for (const n of zweck(id)) dazu(katalogArtikel(n)); // vor dem Weglassen: „Drucker ist leer“ meint Patronen
+  if (blank && blank !== id) dazu(katalogArtikel(blank.replaceAll('-', ' ')));
   dazu(treffer(name)); if (blank) dazu(treffer(blank.replaceAll('-', ' ')));
   for (const w of kern) dazu(katalogArtikel(w));
   if (!aus.size) for (const w of [kern.join('-'), ...kern]) { const [a] = w.length > 3 ? aehnlicheArtikel(w) : []; if (a && !a.halb && a.wert <= 1.1) dazu(a.ziel); }
