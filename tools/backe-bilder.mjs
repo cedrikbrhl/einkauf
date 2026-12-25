@@ -5,7 +5,9 @@ import { createHash } from 'node:crypto'; import { existsSync, mkdirSync, mkdtem
 import { BILDER, bildAdresse } from '../zeichnungen/bilder.js';
 export const KANTE = 240, GUETE = .88;
 /** Kennung einer Zeichnung: ändert sich genau dann, wenn das Bild anders aussieht. */
-export const kennung = (bild) => createHash('sha256').update(`${KANTE}/${GUETE}/${bildAdresse(bild)}`).digest('hex').slice(0, 8);
+/** Winkelfunktionen weichen je nach Rechner in der letzten Stelle ab: gerundet ist die Kennung überall gleich. */
+const gerundet = (text) => text.replace(/-?\d*\.\d+(?:e-?\d+)?|-?\d+e-\d+/g, (z) => String(Number(Number(z).toFixed(4)) || 0));
+export const kennung = (bild) => createHash('sha256').update(`${KANTE}/${GUETE}/${gerundet(bildAdresse(bild))}`).digest('hex').slice(0, 8);
 if (process.argv[1]?.endsWith('backe-bilder.mjs')) {
   const ZIEL = new URL('../site/bilder/', import.meta.url).pathname, LISTE = new URL('../site/bilderliste.js', import.meta.url); mkdirSync(ZIEL, { recursive: true });
   const alt = existsSync(LISTE) ? (await import(LISTE)).BILDERLISTE : {}, neu = Object.fromEntries(BILDER.map((b) => [b.slice(5), kennung(b)]).sort(([a], [b]) => (a < b ? -1 : 1)));
