@@ -81,7 +81,7 @@ const LETZTE = 11,
 /* ---------- Schriftgröße des iPhones ---------- */
 if ('standalone' in navigator && CSS.supports('font', '-apple-system-body')) {
   const probe = document.createElement('span'); probe.style.cssText = 'font: -apple-system-body; position: absolute; visibility: hidden';
-  const messe = () => { document.body.append(probe); const f = parseFloat(getComputedStyle(probe).fontSize) / 17; probe.remove(); const g = Math.min(2, Math.max(1, f)), html = document.documentElement; html.style.setProperty('-webkit-text-size-adjust', `${Math.round(g * 100)}%`); html.classList.toggle('gross', g >= 1.25); };
+  const messe = () => { document.body.append(probe); const f = parseFloat(getComputedStyle(probe).fontSize) / 17; probe.remove(); const g = Math.min(1.6, Math.max(1, f)), html = document.documentElement; html.style.setProperty('--lese', g.toFixed(3)); html.style.setProperty('--titelgroesse', (1 + (g - 1) * 0.4).toFixed(3)); html.classList.toggle('gross', g >= 1.25); };
   messe(); document.addEventListener('visibilitychange', () => { if (!document.hidden) messe(); });
 }
 
