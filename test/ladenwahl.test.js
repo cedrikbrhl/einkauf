@@ -40,7 +40,7 @@ test('Laden ausschalten: Seine Artikel gehen in den nächsten, beim Einschalten 
   assert.deepEqual(wo(s), { Milch: 'rewe', Butter: 'lidl' });
 });
 
-test('Alle Läden aus: Es bleibt „Anderer Markt“', () => {
+test('Alle Läden aus: Es bleibt „Anderer Laden“', () => {
   let s = mit(leer, 'Milch', 'Zahnpasta');
   for (const l of L.laeden(s)) if (l !== 'andere' && l !== 'egal') s = tue(s, L.schalteLaden(s, l, false));
   assert.deepEqual(L.laeden(s), ['andere', 'egal']);

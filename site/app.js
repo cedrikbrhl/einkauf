@@ -131,7 +131,7 @@ const PFADE = {
   kreuz: 'M7 7l10 10M17 7L7 17',
   plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18',
   karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
-  hoch: 'M6 14.500l6-6 6 6', haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
+  hoch: 'M6 14.500l6-6 6 6', links: 'M14.500 6l-6 6 6 6', haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
   dringend: 'M12 5.200v8.400M12 18.300v.1', angebot: 'M17.500 6.500l-11 11M9.900 8a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0M17.900 16a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0',
 };
@@ -254,7 +254,7 @@ function zeichneDaneben(stand) {
   $('links').hidden = $('rechts').hidden = !breit.matches;
   if (!breit.matches) return $('rechts').replaceChildren();
   if (!$('links').firstChild) $('links').append(h('h2', {}, 'Meine Listen'), h('div'), listenFeld('Neue Liste'));
-  ersetze($('links').children[1], listenKarten((id) => { zeigeListe(id); oeffneBlatt(); }));
+  ersetze($('links').children[1], listenKarten((id) => { zeigeListe(id, true); oeffneBlatt(); }));
   const stelle = $('rechts').scrollTop; ersetze($('rechts'), ...vorrat(stand, true)); $('rechts').scrollTop = stelle;
 }
 breit.addEventListener('change', () => zeichne());
@@ -321,15 +321,15 @@ function zeichneAnmeldung(neu) {
 function zeichneEingang(art = 'wahl', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Gemeinsam aufschreiben, gemeinsam einkaufen. Alle sehen sofort, was noch fehlt.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode') });
+  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Alle schreiben auf, was fehlt. Im Laden siehst du gleich, was du dort brauchst.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), klein: 'Kauyo ist Japanisch für „Ich kauf’s“. Man spricht es Kau-jo.' });
   const einladung = einladungsFeld();
-  if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Den Einladungscode bekommst du von der Person, die dich eingeladen hat.', felder: [einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
+  if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Den Einladungscode bekommst du von der Person, von der du Kauyo kennst. Ohne Code geht es gerade noch nicht.', felder: [einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
     los: async () => {
       const code = einladungAus(einladung); neuerName = name.value.trim(); if (!neuerName) throw 'Gib deinen Vornamen ein.';
       mitgebracht.lege(code, neuerName);
       try { await firebase.registriere(mail.value.trim(), wort.value, neuerName); } catch (e) { mitgebracht.nimm(); throw e; }
     },
-    neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'Deine Listen sehen nur die Menschen in deinem Haushalt. Gespeichert sind sie in Frankfurt bei Google Firebase, technischen Zugang hat nur, wer Kauyo betreibt.' });
+    neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'In Kauyo sehen deine Listen nur die Menschen in deinem Haushalt. Gespeichert sind sie bei Google in Frankfurt. E-Mail-Adresse und Anmeldung verarbeitet Google in den USA. Technisch herankommen kann auch, wer Kauyo betreibt.' });
   if (art === 'vergessen') return zeichneSeite('nein', { titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
     los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ art: 'anmelden', mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
@@ -368,7 +368,7 @@ function lage() {
   const { fehler, gestoert } = speicher.status();
   if (fehler === 'permission-denied') return 'Dieser Zugang ist nicht freigeschaltet. Es wird nichts abgeglichen.';
   if (gestoert) return `Bitte schließe die App und öffne sie neu.${speicher.gesichert() ? ' Deine Änderungen sind gespeichert.' : ''}`;
-  if (fehler) return 'Der Abgleich ist unterbrochen. Es wird weiter versucht.';
+  if (fehler) return 'Die Verbindung ist unterbrochen. Kauyo versucht es weiter.';
   return !ohneNetz ? null : navigator.onLine === false ? 'Ohne Netz. Änderungen werden nachgeholt.' : 'Verbindung wird gesucht. Änderungen werden nachgeholt.';
 }
 
@@ -390,12 +390,12 @@ function zeichneStartfragen(art = 'lebensmittel') {
   const weiter = h('button', { class: 'chip voll', 'data-f': 'start-weiter', onclick: () => { if (essen) { zeichneStartfragen('drogerie'); window.scrollTo(0, 0); } else { speicher.schreibe(L.beginne(speicher.stand(), antwort)); zeichne(); } } });
   const male = () => {
     for (const b of chips.children) { const n = wahl.indexOf(b.dataset.laden); b.setAttribute('aria-pressed', String(n >= 0)); b.replaceChildren(ladenName(b.dataset.laden), ...(n >= 0 && wahl.length > 1 ? [h('span', { class: 'stelle' }, String(n + 1))] : [])); }
-    weiter.textContent = !essen && !wahl.length ? 'Im Supermarkt' : essen ? 'Weiter' : 'Los geht’s'; weiter.disabled = essen && !wahl.length;
+    weiter.textContent = essen ? 'Weiter' : 'Los geht’s'; weiter.disabled = essen && !wahl.length;
   };
   const chips = h('div', { class: 'wahl' }, Object.keys(alle).filter((l) => alle[l].art === art).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `start-${l}`, onclick: () => { const n = wahl.indexOf(l); if (n < 0) wahl.push(l); else wahl.splice(n, 1); male(); } })));
   $('liste').replaceChildren(h('div', { class: 'start konto fragen' }, logo(), h('p', { class: 'klein stufe' }, `Frage ${essen ? 1 : 2} von 2`),
-    h('h1', { tabindex: -1 }, jeNach(essen ? 'Wo kauft ihr Lebensmittel?' : 'Und Drogerieartikel?', essen ? 'Wo kaufst du Lebensmittel?' : 'Und Drogerieartikel?')),
-    h('p', {}, essen ? 'Tippe zuerst auf den Laden, in dem du am meisten kaufst, dann auf die anderen.' : 'Hast du keine Lieblingsdrogerie, stehen sie einfach beim Supermarkt.'), chips,
+    h('h1', { tabindex: -1 }, jeNach('Wo kauft ihr', 'Wo kaufst du') + (essen ? ' Lebensmittel?' : ' Drogerieartikel?')),
+    h('p', {}, essen ? 'Tippe zuerst auf den Laden, in dem du am meisten kaufst, dann auf die anderen.' : 'Zum Beispiel Zahnpasta oder Duschgel. Ohne Auswahl stehen sie beim Supermarkt.'), chips,
     h('div', { class: 'schritt' }, !essen && h('button', { class: 'chip', onclick: () => zeichneStartfragen() }, 'Zurück'), weiter),
     h('p', { class: 'klein' }, 'Weitere und eigene Läden kannst du später in den Einstellungen dazunehmen.')));
   male(); $('liste').querySelector('h1').focus({ preventScroll: true });
@@ -475,7 +475,12 @@ function zeichneListe(stand, jetzt, teile = null) {
   anker = null;
 }
 
-const leer = (titel, text, symbol) => h('div', { class: 'leer' }, symbol && bild({ symbol }), h('p', { class: 'gross' }, titel), text && h('p', {}, text));
+const leer = (titel, text, symbol, ...mehr) => h('div', { class: 'leer' }, symbol && bild({ symbol }), h('p', { class: 'gross' }, titel), text && h('p', {}, text), mehr);
+/** Auf dieser Liste wurde noch nie etwas abgehakt: Dann ist sie nicht „eingekauft“, sondern neu, und ein Satz hilft beim Anfangen. */
+const nochNie = (stand) => !L.zuletzt(stand).length;
+const nochLeer = (symbol, ...mehr) => leer('Noch nichts auf der Liste', `Tippe unten auf „${jeNach('Wir brauchen', 'Ich brauche')} …“ und schreib auf, was fehlt.`, symbol, ...mehr);
+/** Solange jemand allein ist und noch nichts gekauft hat, liegt der Weg zum Einladen offen da. Danach steht er nur noch in den Einstellungen. */
+const einladen = (stand) => zuhause() && laden === 'alle' && nochNie(stand) && (zugang ? firebase && haushalt && haushalt !== ERSTER && mitglieder().length === 1 : probe) && h('button', { class: 'chip einladen', 'data-f': 'einladen-vorn', onclick: () => zeigeEinstellungen('haushalt') }, 'Jemanden einladen');
 
 function teileLaeden(stand, jetzt) {
   const { gruppen, vielleicht } = L.ansicht(stand, laden, jetzt);
@@ -486,9 +491,11 @@ function teileLaeden(stand, jetzt) {
   hattePlan ||= geplant;
   const teile = [];
   if (laden !== 'alle' && !hattePlan && (voll || vielleicht.length)) teile.push(h('p', { class: 'ungeplant' }, `Nichts geplant ${beiLaden(laden)}`));
+  else if (!voll && laden === 'alle' && nochNie(stand)) teile.push(nochLeer('🛒', einladen(stand)));
   else if (!voll) teile.push(leer(laden === 'alle' ? 'Alles eingekauft' : `${hattePlan ? 'Fertig' : 'Nichts geplant'} ${beiLaden(laden)}`, '', laden === 'alle' ? '🎉' : '👌'));
   if (laden === 'alle' && gruppen.length && !gruppiert) teile.push(reihe(L.ohneGruppen(stand, jetzt), gruppen.flatMap((g) => g.bald)));
   else for (const g of gruppen) teile.push(gruppe(g, laden === 'alle' || g.laden !== laden, undefined, laden === 'alle'));
+  const dazu = voll && einladen(stand); if (dazu) teile.push(h('p', { class: 'mitte' }, dazu));
   if (vielleicht.length) teile.push(h('details', { class: 'falte', open: falteOffen, ontoggle: (e) => { if (e.currentTarget.closest('#liste')) falteOffen = e.currentTarget.open; } },
     h('summary', {}, bild({ symbol: '🔎' }), `Vielleicht auch hier (${vielleicht.length})`, zeichen('pfeil')),
     nachLaden.map((g) => gruppe(g, true, `Geplant ${beiLaden(g.laden)}`))));
@@ -497,7 +504,7 @@ function teileLaeden(stand, jetzt) {
 
 function teileFrei(stand, jetzt) {
   const gruppen = L.nachKategorie(stand, jetzt, listeId);
-  if (!gruppen.length) return [leer('Noch nichts drauf', '', zeichenVon(dieseListe()) || '📝')];
+  if (!gruppen.length) return [nochNie(stand) ? nochLeer(zeichenVon(dieseListe()) || '📝') : leer('Alles erledigt', '', '👌')];
   return gruppen.map((g) => h('section', { class: 'gruppe', 'data-laden': 'liste', 'data-abschnitt': g.kategorie }, h('h2', {}, g.kategorie), h('ul', { class: 'kacheln', lang: 'de' }, g.kacheln.map((k) => kachel(k))), wartezeile(g.bald)));
 }
 
@@ -730,7 +737,7 @@ const wischen = wacheWischen($('bahn'), {
 function melde(text, { knopf, tat: nimmZurueck, auf, laden: farbe, was } = {}) {
   const tat = nimmZurueck && (() => { buch.notiere('zurueck', { von: was, text }); nimmZurueck(); });
   // Rücknehmbares stapelt sich: Nach „Rückgängig“ erscheint der Schritt davor. Ein bloßer Hinweis beendet den Stapel.
-  meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, farbe }] : [{ text, knopf, auf, farbe }];
+  meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, auf, farbe }] : [{ text, auf, farbe }];
   zeigeMeldungen();
 }
 function zeigeMeldungen() {
@@ -745,17 +752,18 @@ function zeichneMeldungen() {
   if (frage) {
     const f = frage;
     const antwort = (ja) => () => { buch.notiere('lernfrage', { artikel: L.artikelVon(sicht(), f.id).name, laden: f.laden, ja }); frage = null; ruheBis = 0; speicher.schreibe(L.lernantwort(sicht(), f.id, f.laden, ja, Date.now())); };
-    teile.push(h('div', { class: 'meldung', 'data-art': 'frage', 'data-laden': f.laden }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} künftig gleich ${beiLaden(f.laden)}?`),
+    teile.push(h('div', { class: 'meldung', 'data-art': 'frage', 'data-laden': f.laden }, h('p', {}, `${L.artikelVon(sicht(), f.id).name} ab jetzt immer ${beiLaden(f.laden)}?`),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
   if (wortfrage && !frage) {
-    const antwort = (ja) => () => { fehlbuch.schalte(ja); fehlbuch.merke(wortfrage.wort); wortfrage = null; zeichneMeldungen(); if (ja) melde('Danke! Neue Bilder kommen mit einem Update'); };
-    teile.push(h('div', { class: 'meldung lang', 'data-art': 'wortfrage' }, h('p', {}, `Für „${wortfrage.name}“ fehlt noch ein Bild. Möchtest du dir solche Bilder wünschen?`, h('span', { class: 'leiser' }, 'Dann geht das Wort an Kauyo, ohne deinen Namen.')),
+    const antwort = (ja) => () => { fehlbuch.schalte(ja); fehlbuch.merke(wortfrage.wort); wortfrage = null; zeichneMeldungen(); if (ja) melde('Danke! So kommen neue Bilder nach'); };
+    teile.push(h('div', { class: 'meldung lang', 'data-art': 'wortfrage' }, h('p', {}, `Für „${wortfrage.name}“ fehlt noch ein Bild. Soll Kauyo fehlende Bilder ab jetzt melden?`, h('span', { class: 'leiser' }, 'Dieses und künftige Wörter ohne Bild gehen dann an Kauyo, ohne deinen Namen.')),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
   const m = meldungen.at(-1);
   if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text', 'data-laden': m.farbe }, h('p', {}, m.text),
-    m.knopf && h('button', { 'data-f': m.auf ? 'details' : 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; (m.tat || m.auf)(); zeigeMeldungen(); if (m.tat) { sage(`Zurückgenommen: ${m.text}`); $('liste').querySelector('.haupt')?.focus({ preventScroll: true }); } } }, m.knopf)));
+    m.auf && h('button', { 'data-f': 'details', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.auf(); zeigeMeldungen(); } }, 'Details'),
+    m.tat && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); sage(`Zurückgenommen: ${m.text}`); $('liste').querySelector('.haupt')?.focus({ preventScroll: true }); } }, m.knopf)));
   if (fassungDa && !spaeter && !teile.length) teile.push(h('div', { class: 'meldung', 'data-art': 'fassung' }, h('p', {}, 'Neue Version'),
     h('button', { 'data-f': 'spaeter', onclick: () => { spaeter = true; zeichneMeldungen(); } }, 'Später'), h('button', { class: 'ja', 'data-f': 'neuladen', onclick: ladeNeu }, 'Aktualisieren')));
   const text = teile.map((el) => `${el.querySelector('p').textContent}${el.querySelector('[data-f=zurueck]') ? '. Rückgängig steht über der Leiste.' : ''}`).join(' ');
@@ -841,9 +849,9 @@ function trageEin(name, notiz = '', fuer = null) {
   const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
   const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
-  const text = !r.schonDa && k.merk ? `${was}: als Erinnerung${zuhause() && k.laden !== 'egal' ? ` ${beiLaden(k.laden)}` : ''}` : !r.schonDa ? `${was}: ${k.nurDiesmal ? 'diesmal' : 'jetzt'} ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
-  if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden, knopf: 'Details', auf: () => zeigeBlatt(r.id) });
-  return { text, id: r.id, name: k.name, neu: !r.schonDa, zurueck: r.zurueck };
+  const text = !r.schonDa && k.merk ? `${was}: als Erinnerung${zuhause() && k.laden !== 'egal' ? ` ${beiLaden(k.laden)}` : ''}` : !r.schonDa ? `${was}: ${k.nurDiesmal ? 'diesmal' : 'jetzt'} ${wo}` : r.hierher ? `${was}: diesmal ${wo}` : r.ops.length ? `${was}: Menge geändert` : zuhause() ? `${was}: schon auf der Liste, ${wo}` : `${was}: schon ${wo}`;
+  if (!$('eingabe').open) melde(text, { laden: zuhause() && k.laden, auf: () => zeigeBlatt(r.id), was: 'eintragen', ...(r.zurueck.length > 0 && { knopf: 'Rückgängig', tat: () => speicher.schreibe(r.zurueck) }) });
+  return { text, id: r.id, name: k.name, neu: !r.schonDa, hierher: r.hierher, zurueck: r.zurueck };
 }
 /** Kein Bild dafür? Mit Erlaubnis merkt es sich die App. Sonst fragt sie einmal, sobald die Liste wieder frei zu sehen ist. */
 let wortUhr = 0;
@@ -865,7 +873,9 @@ function trageEinText(eingabe, statt, fuer) {
   const teile = L.zerlege(sicht(), eingabe).filter((t, i, alle) => /\p{L}/u.test(t.name) || (statt && i === alle.length - 1));
   if (statt) teile.splice(-1, 1, { notiz: teile.at(-1)?.notiz || '', name: statt });
   const neu = teile.map((t) => trageEin(t.name, t.notiz, fuer)).filter(Boolean);
-  return neu.length > 1 ? { text: `${neu.length} Artikel eingetragen`, neu: true, zurueck: neu.flatMap((t) => t.zurueck) } : neu[0] || null;
+  if (neu.length < 2) return neu[0] || null;
+  const alt = neu.filter((t) => !t.neu).length, frisch = neu.length - alt;
+  return { text: !alt ? `${frisch} Artikel eingetragen` : !frisch ? `Alle ${alt} standen schon auf der Liste` : `${frisch} eingetragen, ${alt} ${alt === 1 ? 'stand' : 'standen'} schon drauf`, neu: true, zurueck: neu.flatMap((t) => t.zurueck) };
 }
 
 const wiederDrauf = (id) => Object.entries(sicht().liste).filter(([, e]) => e.artikel === id).map(([k, daten]) => ({ typ: 'set', sammlung: 'liste', id: k, daten }));
@@ -896,6 +906,15 @@ function vorTastatur() {
 }
 /** Getippt, aber nicht eingetragen: Wer das Blatt aus Versehen wegzieht, findet es beim nächsten Öffnen wieder. */
 let entwurf = '';
+/** Geht die App in den Hintergrund, kann das iPhone sie beenden. Getipptes überlebt das: der Entwurf vier Stunden, die Notiz im Blatt für immer. */
+const ENTWURF_MS = 4 * 3600e3;
+try { const e = JSON.parse(merke.lies('entwurf')); if (e?.text && Date.now() - e.am < ENTWURF_MS) entwurf = e.text; } catch { /* unlesbar */ }
+function sichereGetipptes() {
+  const text = $('eingabe').open ? $('eingabe').querySelector('input')?.value.trim() || '' : entwurf;
+  if (text || merke.lies('entwurf')) merke.setze('entwurf', text && JSON.stringify({ text, am: Date.now() }));
+  if (document.activeElement?.id === 'notiz') blattSichere?.();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) sichereGetipptes(); }); window.addEventListener('pagehide', sichereGetipptes);
 /** `fuer`: der Laden, an dessen Abschnitt das Plus angetippt wurde. Er steht dann oben, und alles Eingetragene landet dort. */
 function zeigeEingabe(fuer = null) {
   const feld = h('input', { class: 'text', type: 'text', placeholder: fuer ? jeNach('Was braucht ihr?', 'Was brauchst du?') : 'z. B. Brot, 2 Gurken', 'aria-label': jeNach('Was braucht ihr?', 'Was brauchst du?'), autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
@@ -907,7 +926,7 @@ function zeigeEingabe(fuer = null) {
     const t = trageEinText(feld.value, statt, fuer);
     if (t) feld.value = '';
     ohneDetails(); male();
-    if (t) zeigeEben(t.text, { id: t.id, tat: t.zurueck.length > 0 && (() => { buch.notiere('zurueck', { von: 'eintragen', text: t.text }); speicher.schreibe(t.zurueck); return t.neu ? (t.name ? `${t.name}: wieder entfernt` : 'Alle wieder entfernt') : `${t.name}: Menge wie vorher`; }) });
+    if (t) zeigeEben(t.text, { id: t.id, tat: t.zurueck.length > 0 && (() => { buch.notiere('zurueck', { von: 'eintragen', text: t.text }); speicher.schreibe(t.zurueck); return t.neu ? (t.name ? `${t.name}: wieder entfernt` : 'Zurückgenommen') : t.hierher ? `${t.name}: wieder ${beiLaden(L.kacheln(sicht(), Date.now()).find((k) => k.id === t.id).laden)}` : `${t.name}: Menge wie vorher`; }) });
     feld.focus();
   };
   /** Wächst das Blatt, lässt das iPhone den Schreibstrich dort stehen, wo das Feld vorher war. Ein kurz gesetztes Zeichen holt ihn nach. */
@@ -976,7 +995,7 @@ function zeigeEingabe(fuer = null) {
     const neu = liste.some((a) => a.id === L.artikelId(stand, text)) ? [] : [{ name: text, text: `„${text}“ eintragen`, neu: true }];
     if (!/\p{L}/u.test(text)) neu.length = 0;
     if (teile.length > 1) neu.unshift({ alle: true, name: '+', symbol: '🛒', text: `Alle ${teile.length} eintragen` });
-    clearTimeout(zahlUhr); zahlUhr = setTimeout(() => sage(liste.length ? `${liste.length} Vorschläge über dem Feld` : 'Kein Vorschlag'), 900);
+    clearTimeout(zahlUhr); zahlUhr = setTimeout(() => sage(liste.length > 1 ? `${liste.length} Vorschläge über dem Feld` : liste.length ? 'Ein Vorschlag über dem Feld' : 'Kein Vorschlag'), 900);
     treffer.replaceChildren(h('ul', {}, [...neu, ...liste].map((a) => zeile(a.alle ? a : { ...a, menge }, da.get(a.id)))));
   }
   feld.addEventListener('input', () => { dazu.textContent = ''; ohneDetails(); male(); treffer.scrollTop = 0; });
@@ -994,6 +1013,14 @@ function zeigeEingabe(fuer = null) {
 }
 
 /* ---------- Artikelblatt ---------- */
+/** Vor dem Löschen einmal nachfragen: Beim ersten Tippen steht die Frage auf dem Knopf, erst das zweite gilt. Ein schneller Doppeltipp zählt als einer. */
+const nachfrage = () => {
+  let ab = 0;
+  return (knopf, text) => {
+    if (!ab) { ab = Date.now() + 800; knopf.textContent = text; knopf.classList.add('gleich-frei'); return false; }
+    return Date.now() >= ab;
+  };
+};
 /** Einen Platz nach vorn, ohne zu ziehen. null: steht schon vorn. */
 const einsVor = (reihe, id) => { const i = reihe.indexOf(id); if (i < 1) return null; const r = [...reihe]; [r[i - 1], r[i]] = [r[i], r[i - 1]]; return r; };
 function ruecke(k) {
@@ -1003,6 +1030,15 @@ function ruecke(k) {
   speicher.schreibe(L.verschiebe(sicht(), k.id, { reihe, liste: listeId, jetzt: Date.now(), ...(ort === 'alle' ? {} : zuhause() ? { laden: ort } : { kategorie: ort }) }).ops); sage(`${k.name}: Platz ${reihe.indexOf(k.id) + 1} von ${reihe.length}`);
 }
 /** Getipptes sichern und das Blatt für den nächsten Inhalt frei machen. */
+/** Wer den Laden in den Details ändert, sieht nach dem Schließen, was jetzt gilt, und kann es zurücknehmen. Bei mehreren Wechseln zählt der letzte. */
+function meldeLaden() {
+  const w = ladenWechsel; ladenWechsel = null;
+  if (!w || blattId !== w.id || !zuhause()) return;
+  const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === w.id), a = L.artikelVon(sicht(), w.id), jetzt = k ? k.nurDiesmal || k.stammladen : a.stammladen;
+  if ((w.drauf && !k) || (jetzt === w.laden && !!k?.nurDiesmal === w.diesmal)) return;
+  melde(`${a.name}: ${k?.nurDiesmal ? 'diesmal' : 'künftig'} ${beiLaden(jetzt)}`, { was: 'laden', laden: jetzt, knopf: 'Rückgängig', tat: () => speicher.schreibe(L.ladenWieVorher(w.vorher, speicher.stand(), w.id)) });
+}
+let ladenWechsel = null;
 function verlasseBlatt() { blattSichere?.(); blattSichere = null; blattId = null; benennt = false; }
 function zeigeBlatt(id) {
   verlasseBlatt();
@@ -1072,6 +1108,7 @@ function zeichneBlatt() {
   /** Eine getippte Notiz geht nie verloren, egal welcher Knopf als Nächstes kommt. */
   const schreibe = (aendere) => { sichere(); gleitet?.(); const vorher = blattHoehe(); speicher.schreibe(aendere(sicht())); zeichneBlatt(); if (vorher !== null && $('blatt').open) gleiteBlatt(vorher); };
   $('blatt').dataset.laden = zuhause() ? k.laden : 'liste';
+  const merkeWechsel = () => { if (ladenWechsel?.id !== id) ladenWechsel = { id, vorher: speicher.stand(), laden: k.nurDiesmal || k.stammladen, diesmal: !!k.nurDiesmal, drauf: !!drauf }; };
   // Beim Planen zu Hause stört der große Knopf. Er kommt, sobald man im Laden ist.
   const nichts = drauf && (laden !== 'alle' || L.standort(stand, ich, jetzt) === k.laden) && L.gibtsNicht(stand, id, { ansicht: laden, jetzt });
   const hier = laden === 'alle' ? k.laden : laden;
@@ -1116,12 +1153,12 @@ function zeichneBlatt() {
       (k.merk || eigen(k)) && h('label', { class: 'schalter' }, 'Erinnerung, kein Einkauf', h('input', { type: 'checkbox', 'data-f': 'merk', checked: k.merk, onchange: () => schreibe((s) => L.setzeMerk(s, id, !k.merk)) }))),
     zuhause() && h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Laden'),
       nichts && h('button', { class: 'fehlt', 'data-laden': hier, 'data-f': 'fehlt', onclick: () => {
-        sichere(); speicher.schreibe(nichts.ops); schliesseBlatt(); buch.notiere('laden', { artikel: k.name, von: hier, nach: nichts.ziel, wie: 'gibts-nicht' });
+        ladenWechsel = null; sichere(); speicher.schreibe(nichts.ops); schliesseBlatt(); buch.notiere('laden', { artikel: k.name, von: hier, nach: nichts.ziel, wie: 'gibts-nicht' });
         melde(nichts.ziel === k.laden ? `${k.name}: weiter ${beiLaden(nichts.ziel)}` : `${k.name}: jetzt ${beiLaden(nichts.ziel)}`, { was: 'gibts-nicht', knopf: 'Rückgängig', tat: () => speicher.schreibe(nichts.zurueck), laden: nichts.ziel });
       } }, `Gibt’s ${laden === 'alle' ? beiLaden(hier) : 'hier'} nicht`, h('span', {}, nichts.ziel === k.laden ? `Bleibt ${beiLaden(nichts.ziel)} auf der Liste` : `Dann weiter ${beiLaden(nichts.ziel)}`)),
-      h('div', { class: 'wahl', role: 'group', 'aria-label': 'Laden' }, L.laeden(stand).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => { if (l !== gewaehlt) buch.notiere('laden', { artikel: k.name, von: gewaehlt, nach: l, wie: nurDiesmal ? 'nur-diesmal' : 'details' }); schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())); } }, ladenName(l)))),
+      h('div', { class: 'wahl', role: 'group', 'aria-label': 'Laden' }, L.laeden(stand).map((l) => h('button', { class: 'chip', 'data-laden': l, 'data-f': `wahl-${l}`, 'aria-pressed': String(l === gewaehlt), onclick: () => { if (l !== gewaehlt) buch.notiere('laden', { artikel: k.name, von: gewaehlt, nach: l, wie: nurDiesmal ? 'nur-diesmal' : 'details' }); merkeWechsel(); schreibe((s) => L.setzeLaden(s, id, l, nurDiesmal, Date.now())); } }, ladenName(l)))),
       drauf && h('label', { class: 'schalter' }, 'Nur für diesen Einkauf', h('input', { type: 'checkbox', 'data-f': 'nurdiesmal', checked: nurDiesmal, onchange: (e) => {
-        nurDiesmal = e.currentTarget.checked;
+        nurDiesmal = e.currentTarget.checked; merkeWechsel();
         schreibe((s) => L.schalteNurDiesmal(s, id, nurDiesmal, blattVorher, Date.now()));
       } })),
       k.laden !== gewaehlt && h('p', { class: 'klein' }, `Steht gerade ${beiLaden(k.laden)}, weil es ${beiLaden(gewaehlt)} nicht da war.`)),
@@ -1134,7 +1171,7 @@ function zeichneBlatt() {
 function zeigeBenennen() {
   benennt = true;
   const id = blattId, a = L.artikelVon(speicher.stand(), id);
-  let symbol = a.symbol, loeschenSicher = false;
+  let symbol = a.symbol; const loeschenSicher = nachfrage();
   const kategorie = h('select', { id: 'kategorie', 'data-f': 'kategorie' }, KATEGORIEN.map((c) => h('option', { value: c, selected: c === a.kategorie }, c)));
   const name = h('input', { class: 'text', type: 'text', value: a.name, 'aria-label': 'Name', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
   const eigenes = h('input', { class: 'text', type: 'text', placeholder: 'Anderes Emoji', 'aria-label': 'Anderes Emoji eintippen', autocomplete: 'off', enterkeyhint: 'done' });
@@ -1175,7 +1212,7 @@ function zeigeBenennen() {
     h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster,
     h('div', { class: 'feld' }, h('label', { class: 'ueber', for: 'kategorie' }, 'Kategorie'), kategorie),
     speicher.stand().artikel[id] && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
-      if (!loeschenSicher) { loeschenSicher = true; e.currentTarget.textContent = 'Wirklich löschen? Name, Symbol und Laden gehen verloren'; return; }
+      if (!loeschenSicher(e.currentTarget, 'Wirklich löschen? Name, Bild und Laden gehen verloren')) return;
       if (frage?.id === id) frage = null;
       benennt = false; blattOhne = false; blattSichere = null;
       speicher.schreibe(L.loescheArtikel(speicher.stand(), id)); schliesseBlatt();
@@ -1246,7 +1283,7 @@ function listenKarten(details) {
   const ordne = ({ reihe }) => { speicher.schreibe(L.ordneListen(speicher.stand(), reihe.map((x) => x.slice(2)))); };
   return h('ul', { class: 'listen' }, L.listen(speicher.stand()).map((l) => h('li', { class: 'listenplatz', 'data-kachel': `l-${l.id}` },
       h('button', { class: 'karte', 'data-laden': 'liste', 'data-f': `liste-${l.id}`, style: `--ton:${tonVon(l)}`, 'aria-current': l.id === listeId ? 'true' : null, ...tippbar(`l-${l.id}`, () => waehleListe(l.id), () => details(l.id), ordne) },
-        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) })), detailsKnopf(l.id, l.name, () => details(l.id)))));
+        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) })), l.id === listeId ? h('button', { type: 'button', class: 'stift', 'data-f': `mehr-${l.id}`, 'aria-label': `${l.name} bearbeiten`, onclick: () => details(l.id) }, zeichen('stift')) : detailsKnopf(l.id, l.name, () => details(l.id)))));
 }
 function listenFeld(platzhalter = 'Neue Liste, z. B. Geburtstag') {
   const neu = h('input', { class: 'text', type: 'text', placeholder: platzhalter, 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30, value: neueListe, oninput: (e) => { neueListe = e.currentTarget.value; } });
@@ -1265,10 +1302,10 @@ function zeichneListen() {
     listenKarten((id) => wandle(() => zeigeListe(id))), listenFeld());
 }
 /** Details einer Liste: Name, Farbe, Symbol, löschen. */
-function zeigeListe(id) {
+function zeigeListe(id, vonBreit = false) {
   const liste = () => L.listen(speicher.stand()).find((l) => l.id === id), l = liste();
   if (!l) return zeichneListen();
-  let sicher = false, { symbol } = l;
+  let { symbol } = l; const sicher = nachfrage();
   const eigenes = h('input', { class: 'text', type: 'text', placeholder: 'Anderes Emoji', 'aria-label': 'Anderes Emoji eintippen', autocomplete: 'off', enterkeyhint: 'done' });
   const name = h('input', { class: 'text', type: 'text', value: l.name, 'aria-label': 'Name der Liste', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 30 });
   const hinweis = h('p', { class: 'fehler', role: 'alert' }), vorschau = h('div', { class: 'vorschau', 'data-laden': 'liste', style: `--ton:${tonVon(l)}` });
@@ -1280,24 +1317,26 @@ function zeigeListe(id) {
   const sichere = () => { const ops = liste() && L.benenneListe(speicher.stand(), id, name.value); if (ops?.length) speicher.schreibe(ops); };
   name.addEventListener('input', () => { male(); hinweis.textContent = name.value.trim() && !L.benenneListe(speicher.stand(), id, name.value) ? 'Diesen Namen hat schon eine andere Liste.' : ''; });
   name.addEventListener('change', sichere);
-  const zurueck = (e) => { e?.preventDefault(); sichere(); wandle(zeichneListen); $('blatt').querySelector('h2').focus(); };
+  const zurueck = (e) => { e?.preventDefault(); sichere(); if (vonBreit) return schliesseBlatt(); wandle(zeichneListen); $('blatt').querySelector('h2').focus(); };
   const farben = h('div', { class: 'farben', role: 'group', 'aria-label': 'Farbe' }, TOENE.map((ton, i) => h('button', { type: 'button', style: `--ton:${ton}`, 'data-f': `farbe-${i}`, 'aria-label': FARBNAMEN[i], 'aria-pressed': String(i === l.farbe % TOENE.length), onclick: () => {
     speicher.schreibe(L.aendereListe(speicher.stand(), id, { farbe: i }));
     [...farben.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
     vorschau.style.setProperty('--ton', ton);
   } })));
   fuelleBlatt(h('form', { onsubmit: zurueck },
-    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Bearbeiten'), h('button', { type: 'button', class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'blattkopf' }, vonBreit ? null : pfeilZurueck(zurueck), h('h2', { tabindex: -1 }, 'Bearbeiten'), h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld benennen' }, vorschau, name), hinweis,
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Farbe'), farben),
     h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster,
     h('div', { class: 'unten' }, h('button', { type: 'button', 'data-f': 'liste-hoch', onclick: () => { const r = einsVor(L.listen(speicher.stand()).map((x) => x.id), id); if (r) speicher.schreibe(L.ordneListen(speicher.stand(), r)); sage(r ? `${l.name}: Platz ${r.indexOf(id) + 1} von ${r.length}` : `${l.name} steht schon ganz oben`); } }, 'Weiter nach oben'), id !== L.ZUHAUSE && h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
-      if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? „${liste()?.name || l.name}“ verschwindet${jeNach(` für ${euchAlle()}`, '')}`; return; }
-      const ops = L.loescheListe(speicher.stand(), id), offen = id === listeId;
+      const heisst = liste()?.name || l.name;
+      if (!sicher(e.currentTarget, `Wirklich löschen? „${heisst}“ und alles darauf ${jeNach(`sind dann weg, für ${euchAlle()}`, 'sind dann weg')}`)) return;
+      const vorher = speicher.stand(), ops = L.loescheListe(vorher, id), offen = id === listeId;
       blattSichere = null;
       if (offen) waehleListe(L.ZUHAUSE);
       speicher.schreibe(ops);
-      if (offen) melde(`„${l.name}“ gelöscht`); else zurueck();
+      schliesseBlatt();
+      melde(`„${heisst}“ gelöscht`, { was: 'liste-loeschen', knopf: 'Rückgängig', tat: () => { speicher.schreibe(L.holeListe(vorher, id)); if (offen) waehleListe(id); } });
     } }, 'Liste löschen'))));
   male(); blattSichere = sichere; $('blatt').querySelector('form h2').focus();
 }
@@ -1334,19 +1373,22 @@ function zeigeEinstellungen(gleich) {
   if (seiten[gleich]) seiten[gleich](heim); else male();
   oeffneBlatt();
 }
+const pfeilZurueck = (tue) => h('button', { type: 'button', class: 'rund', 'data-f': 'zurueck-seite', 'aria-label': 'Zurück', onclick: tue }, zeichen('links'));
 const unterseite = (titel, zurueck, ...teile) => {
-  fuelleBlatt(h('div', {}, h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, titel), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')), ...teile));
+  fuelleBlatt(h('div', {}, h('div', { class: 'blattkopf' }, pfeilZurueck(zurueck), h('h2', { tabindex: -1 }, titel), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')), ...teile));
   $('blatt').querySelector('h2').focus({ preventScroll: true });
 };
 function zeigeKarten(zurueck) {
-  unterseite('Kundenkarten', zurueck, h('p', { class: 'klein' }, `Für diese Apps gibt es oben im Laden einen Knopf.${giltFuer()}`),
+  unterseite('Kundenkarten', zurueck, h('p', { class: 'klein' }, `${jeNach('Eure', 'Deine')} Karten bleiben in den Apps der Läden. Im Laden öffnet ein Knopf oben die passende App.${giltFuer()}`),
     h('div', { class: 'schalterreihe' }, L.alleKarten(speicher.stand()).map((l) => h('label', { class: 'schalter' }, APPS[l].name, h('input', { type: 'checkbox', 'data-f': `karte-${l}`, checked: L.karten(speicher.stand()).includes(l), onchange: (e) => { speicher.schreibe(L.setzeKarte(speicher.stand(), l, e.currentTarget.checked)); zeichne(); } })))));
 }
 function zeigeAuswertung(zurueck) {
-  unterseite('Mithelfen', zurueck, h('label', { class: 'schalter' }, 'Beim Verbessern helfen', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
-    h('p', { class: 'klein' }, `Kauyo merkt sich, welche Funktionen ${jeNach('ihr nutzt, was ihr ändert', 'du nutzt, was du änderst')} und wo etwas hakt. Das macht die App besser und einen Jahresrückblick möglich. Alles bleibt ${jeNach('in eurem Haushalt', 'bei dir')}, nach 90 Tagen sind nur noch Monatszahlen übrig. Der Schalter gilt für dieses Gerät.`),
+  // Das Protokoll liegt im eigenen Haushalt und nützt dort erst mit dem Jahresrückblick etwas. Bis dahin gibt es den Schalter nur im ersten Haushalt.
+  const hier = !zugang || haushalt === ERSTER;
+  unterseite('Mithelfen', zurueck, hier && h('label', { class: 'schalter' }, 'Beim Verbessern helfen', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+    hier && h('p', { class: 'klein' }, `Kauyo merkt sich, welche Funktionen ${jeNach('ihr nutzt, was ihr ändert', 'du nutzt, was du änderst')} und wo etwas hakt. Das macht die App besser und einen Jahresrückblick möglich. Alles bleibt ${jeNach('in eurem Haushalt', 'bei dir')}, nach 90 Tagen sind nur noch Monatszahlen übrig. Der Schalter gilt für dieses Gerät.`),
     h('label', { class: 'schalter' }, 'Neue Bilder wünschen', h('input', { type: 'checkbox', 'data-f': 'woerter', checked: fehlbuch.an(), onchange: (e) => fehlbuch.schalte(e.currentTarget.checked) })),
-    h('p', { class: 'klein' }, 'Hat ein Artikel noch kein Bild, geht sein Name an Kauyo und wird dort gezählt, damit das Bild nachkommen kann. Von wem der Wunsch ist, steht nicht dabei. Was persönlich klingt, etwa „Geschenk für Oma“, bleibt bei dir.'));
+    h('p', { class: 'klein' }, 'Hat ein Artikel noch kein Bild, geht sein Name an Kauyo und wird dort gezählt, damit das Bild nachkommen kann. Von wem der Wunsch ist, steht nicht dabei. Manches Persönliche, etwa „Geschenk für Oma“, hält Kauyo zurück, aber nicht alles.'));
 }
 function zeigeNeues(zurueck) {
   const gesehen = Number(merke.lies('neues')) || 0;
@@ -1358,13 +1400,13 @@ function zeigeNeues(zurueck) {
 /* ---------- Konto und Haushalt ---------- */
 /** Ein Knopf, der etwas am Server ändert. Mit `frage` erst beim zweiten Tippen. Fehler stehen darunter. */
 function tatknopf({ text, frage, waehrend = 'Einen Moment …', tue, klasse, f }) {
-  let sicher = !frage;
+  let sicher = nachfrage();
   const fehler = h('p', { class: 'fehler', role: 'alert' });
   const knopf = h('button', { type: 'button', class: klasse, 'data-f': f, onclick: async () => {
-    if (!sicher) { sicher = true; knopf.textContent = frage; return; }
+    if (frage && !sicher(knopf, frage)) return;
     fehler.textContent = ''; knopf.disabled = true; knopf.textContent = waehrend;
     try { await tue(knopf); } catch (e) { fehler.textContent = fehlerText(e); }
-    knopf.disabled = false; knopf.textContent = text; sicher = !frage;
+    knopf.disabled = false; knopf.textContent = text; sicher = nachfrage();
   } }, text);
   return [knopf, fehler];
 }
@@ -1480,10 +1522,10 @@ function zeigeFehlende(zurueck) {
 
 const giltFuer = () => jeNach(` Gilt für ${euchAlle()}.`, '');
 const tipps = () => [
+  ['➕', 'Eintragen', `Tippe unten auf „${jeNach('Wir brauchen', 'Ich brauche')}“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.`],
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ (oranges Ausrufezeichen) rückt nach vorn, „Wenn’s passt“ (blasse Kachel) ans Ende. Das grüne Prozent heißt Angebot.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
-  ['➕', 'Eintragen', `Tippe unten auf „${jeNach('Wir brauchen', 'Ich brauche')}“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.`],
   ['↕️', 'Verschieben', 'Halte eine Kachel gedrückt und zieh sie, sobald sie sich anhebt: an eine andere Stelle, in einen anderen Laden oder unten auf dessen Namen. Die App merkt sich beides.'],
   ['🔔', 'Nicht vergessen', `Trag ein, was ${jeNach('ihr nur erledigen müsst', 'du nur erledigen musst')}: „Pfand wegbringen“ oder „Altbatterien abgeben“. Es steht ganz oben als Zeile, bis ${jeNach('ihr es abhakt', 'du es abhakst')}. Erkennt die App es nicht, tippe nach dem Eintragen auf „Als Erinnerung“.`],
   ['🏷️', 'Angebot ab einem Tag', 'Tippe in den Details auf „Angebot“ und wähle, ab wann. Bis dahin wartet der Artikel klein unter seinem Laden, dann rückt er nach vorn.'],
@@ -1532,7 +1574,7 @@ function zeigeLaeden(zurueck, zeige) {
 /** Eigener Laden. `id` null: Er entsteht erst mit „Anlegen“. */
 function zeigeLaden(id, zurueck) {
   const neu = !id, alt = neu ? { name: '', ton: TOENE[L.alleLaeden(speicher.stand()).length % TOENE.length], art: null } : ladenVon(id), d = { ton: alt.ton, art: alt.art || null };
-  id ||= neueId(); let sicher = false;
+  id ||= neueId(); const sicher = nachfrage();
   const name = h('input', { class: 'text', type: 'text', value: alt.name, placeholder: 'z. B. Hofladen', 'aria-label': 'Name des Ladens', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', maxlength: 24 }), hinweis = h('p', { class: 'fehler', role: 'alert' });
   const ops = () => L.setzeEigenenLaden(speicher.stand(), id, { name: name.value, ...d });
   const pruefe = () => { const o = ops(); hinweis.textContent = o || !name.value.trim() ? '' : 'Diesen Laden gibt es schon.'; return o; };
@@ -1544,12 +1586,12 @@ function zeigeLaden(id, zurueck) {
   const heim = () => { blattSichere = null; zurueck(id); };
   name.addEventListener('input', pruefe); name.addEventListener('change', sichere);
   fuelleBlatt(h('form', { onsubmit: (e) => { e.preventDefault(); const o = pruefe(); if (!o) { if (!name.value.trim()) hinweis.textContent = 'Gib dem Laden einen Namen.'; name.focus(); return; } if (neu) { speicher.schreibe(o); zeichne(); } else sichere(); heim(); } },
-    h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, neu ? 'Eigener Laden' : 'Bearbeiten'), h('button', { type: 'button', class: 'chip', onclick: () => { sichere(); heim(); } }, 'Zurück'), neu ? h('button', { class: 'fertig', 'data-f': 'anlegen' }, 'Anlegen') : h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+    h('div', { class: 'blattkopf' }, pfeilZurueck(() => { sichere(); heim(); }), h('h2', { tabindex: -1 }, neu ? 'Eigener Laden' : 'Bearbeiten'), neu ? h('button', { class: 'fertig', 'data-f': 'anlegen' }, 'Anlegen') : h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('div', { class: 'feld' }, name), hinweis,
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Farbe'), farben),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Was gibt es dort vor allem?'), arten),
     !neu && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
-      if (!sicher) { sicher = true; e.currentTarget.textContent = `Wirklich löschen? Seine Artikel wandern in den nächsten passenden Laden`; return; }
+      if (!sicher(e.currentTarget, 'Wirklich löschen? Seine Artikel wandern in den nächsten passenden Laden')) return;
       speicher.schreibe(L.loescheLaden(speicher.stand(), id)); zeichne(); heim();
     } }, 'Laden löschen'))));
   blattSichere = neu ? null : sichere; $('blatt').querySelector('h2').focus();
@@ -1557,7 +1599,7 @@ function zeigeLaden(id, zurueck) {
 
 function zeigeTipps(zurueck) {
   buch.notiere('tipps');
-  $('blatt').replaceChildren(h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1 }, 'Tipps'), h('button', { class: 'chip', onclick: zurueck }, 'Zurück'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
+  $('blatt').replaceChildren(h('div', { class: 'blattkopf' }, pfeilZurueck(zurueck), h('h2', { tabindex: -1 }, 'Tipps'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('ul', { class: 'tipps' }, tipps().map(([symbol, titel, text]) => h('li', {}, bild({ symbol }), h('div', {}, h('h3', {}, titel), h('p', {}, text))))));
   $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus();
 }
@@ -1783,7 +1825,7 @@ for (const [id, darf] of [
   });
 }
 // Das Ereignis kommt verspätet. Ist dann schon das nächste Blatt offen, hat verlasseBlatt() bereits aufgeräumt.
-$('blatt').addEventListener('close', () => { if (!$('blatt').open) verlasseBlatt(); });
+$('blatt').addEventListener('close', () => { if (!$('blatt').open) { meldeLaden(); verlasseBlatt(); } });
 for (const id of ['blatt', 'eingabe']) $(id).addEventListener('close', () => {
   suchBlick();
   const a = document.activeElement; // Der alte Auslöser ist weg: Dann bleibt der Fokus im geschlossenen Blatt hängen

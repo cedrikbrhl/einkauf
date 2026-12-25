@@ -446,6 +446,7 @@ export const BILDERLISTE = {
   'reiniger': 'df87f97f',
   'reiseadapter': '35713aa3',
   'reiseapotheke': '38c8af80',
+  'reisepass': '721951fb',
   'reisessig': '776c9bdd',
   'reisnudeln': 'fa80d2c2',
   'reispapier': '3b2da752',

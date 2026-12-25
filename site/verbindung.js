@@ -110,6 +110,8 @@ export function starteFirebase(config, emulator) {
       return h;
     },
     async ladeEin(h) {
+      // Ein abgebrochenes „Haushalt löschen“ kann ihn zugesperrt zurücklassen: Dann nähme er niemanden mehr auf.
+      if ((await lies('haushalte', h))?.zu) await tue((t) => { t.update(doc(db, 'haushalte', h), { zu: false }); });
       const code = neuerCode(), bis = Date.now() + EINLADUNG_TAGE * 864e5;
       await tue((t) => { t.set(doc(db, 'einladungen', code), { haushalt: h, von: uid(), bis: new Date(bis) }); });
       return { code, bis };
@@ -123,8 +125,8 @@ export function starteFirebase(config, emulator) {
       const da = await lies('haushalte', h), ich = uid(), erbe = nachfolge(da, ich), hier = doc(db, 'haushalte', h);
       if (allein !== !erbe) throw { code: erbe ? 'inzwischen-zusammen' : 'inzwischen-allein', daten: da };
       if (erbe) return tue((t) => { t.update(hier, { [`mitglieder.${ich}`]: deleteField(), ...(da.gruender === ich && { gruender: erbe }) }); t.delete(doc(db, 'nutzer', ich)); });
-      await tue((t) => { t.update(hier, { zu: true }); });
       try {
+        await tue((t) => { t.update(hier, { zu: true }); });
         for (const s of SAMMLUNGEN) {
           const { docs } = await mitFrist(getDocsFromServer(collection(db, wurzel(h) + s)));
           for (let i = 0; i < docs.length; i += STAPEL) await tue((t) => { for (const d of docs.slice(i, i + STAPEL)) t.delete(d.ref); });

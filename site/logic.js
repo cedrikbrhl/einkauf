@@ -108,7 +108,7 @@ export function ladenwahl(stand) {
   gemerkt.set(z, w);
   return w;
 }
-/** Wohin es der Reihe nach geht, ohne „Anderer Markt“. Mit gewähltem Hauptladen zuerst dorthin, dann in eure übrigen Läden derselben Art. */
+/** Wohin es der Reihe nach geht, ohne „Anderer Laden“. Mit gewähltem Hauptladen zuerst dorthin, dann in eure übrigen Läden derselben Art. */
 function kette(w, art) {
   const gleiche = w.reihe.filter((l) => w.alle[l].art === (art === 'asia' ? 'lebensmittel' : art)), start = w.start[art === 'asia' ? 'lebensmittel' : art];
   const fest = start ? [] : KETTEN[art].filter((l) => w.an.has(l));
@@ -161,7 +161,7 @@ export function setzeEigenenLaden(stand, id, { name: eingabe, ton, art }) {
   const an = alle[id] ? null : [...[...ladenwahl(stand).an].filter((l) => l !== 'andere' && l !== 'egal'), id];
   return aendereListe(stand, ZUHAUSE, { [`eigeneLaeden.${id}`]: { name, ton, art: art || null, weg: false }, ...(an && { ladenAn: an }) });
 }
-/** Der Name bleibt für alte Käufe gespeichert. Was dort geplant war, wandert zu „Anderer Markt“ oder in den nächsten passenden Laden. */
+/** Der Name bleibt für alte Käufe gespeichert. Was dort geplant war, wandert zu „Anderer Laden“ oder in den nächsten passenden Laden. */
 export function loescheLaden(stand, id) {
   const { name, ton, art } = ladenwahl(stand).alle[id];
   return [...schalteLaden(stand, id, false), ...aendereListe(stand, ZUHAUSE, { [`eigeneLaeden.${id}`]: { name, ton, art, weg: true } })];
@@ -188,6 +188,8 @@ export function loescheListe(stand, id) {
   const weg = (sammlung) => Object.entries(stand[sammlung]).filter(([, x]) => gehoert(x) === id).map(([k]) => ({ typ: 'delete', sammlung, id: k }));
   return [...weg('liste'), ...weg('kaeufe'), { typ: 'delete', sammlung: 'listen', id }];
 }
+/** Macht `loescheListe` rückgängig: alles unter denselben Kennungen, die Liste zuerst, damit kein Artikel ohne Liste dasteht. `stand` ist der von vorher. */
+export const holeListe = (stand, id) => loescheListe(stand, id).reverse().map(({ sammlung, id: k }) => ({ typ: 'set', sammlung, id: k, daten: stand[sammlung][k] }));
 
 /** Welcher Artikel ist gemeint? „Gurken“ führt zu „Gurke“, „Karotten“ zu „Möhren“, sonst entsteht ein eigener. */
 export function artikelId(stand, name) {
@@ -234,7 +236,7 @@ export function reihenfolge(stand, artikel, eintrag) {
   const weiter = artikel.stammladen === 'andere' ? [] : kette(w, artDes(w, artikel.kategorie, artikel.stammladen));
   const wege = [eintrag.nurDiesmal, artikel.stammladen, ...weiter, 'andere'].filter((l) => w.an.has(l) && l !== 'egal');
   const ohneEnde = [...new Set(wege)].filter((l) => l !== 'andere');
-  // „Anderer Markt“ ist das Ende, außer er ist für diesmal ausdrücklich gewählt.
+  // „Anderer Laden“ ist das Ende, außer er ist für diesmal ausdrücklich gewählt.
   return eintrag.nurDiesmal === 'andere' ? ['andere'] : [...ohneEnde, 'andere'];
 }
 
@@ -345,7 +347,7 @@ export function zaehler(stand, jetzt) {
   return z;
 }
 
-const EINHEITEN = 'gramm|gr|g|kilo|kg|ml|cl|liter|l|packungen|packung|pack|pck|pkg|dosen|dose|flaschen|flasche|stück|stk|bund|gläser|glas|beutel|kästen|kasten|kisten|kiste|tüten|tüte|becher|tafeln|tafel|rollen|rolle|scheiben|netze|netz|tuben|tube|säcke|sack';
+const EINHEITEN = 'gramm|gr|g|kilo|kg|ml|cl|liter|l|packungen|packung|pack|pck|pkg|dosen|dose|flaschen|flasche|stück|stk|bund|gläser|glas|beutel|kästen|kasten|kisten|kiste|tüten|tüte|becher|tafeln|tafel|rollen|rolle|scheiben|netze|netz|tuben|tube|säcke|sack|pfund|pfd|laibe|laib';
 const ZAHLWORT = { ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12 };
 const VORN = new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})\\.?|x|×|mal)?\\s+(.*\\p{L}.*)$`, 'iu');
 const HINTEN = new RegExp(`^(.*\\p{L}.*?)\\s+(\\d+(?:[.,]\\d+)?)\\s*(?:(${EINHEITEN})|x|×)?$`, 'iu');
@@ -396,8 +398,11 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, fuer = null, ans
   const da = eintraegeVon(stand, id);
   if (da.length) {
     const alt = zusammen(da).notiz, neu = neueNotiz(alt, notiz);
-    if (neu === alt) return { ops: [], zurueck: [], id, schonDa: true };
-    return { ops: bearbeite(stand, id, { notiz: neu }), zurueck: da.map(([k, e]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { notiz: e.notiz ?? '' } })), id, schonDa: true };
+    // Mit dem Plus an einem Laden eingetragen, steht aber woanders: Dann kommt er für diesen Einkauf hierher.
+    const hierher = !!fuer && geplanterLaden(stand, artikelVon(stand, id), zusammen(da), jetzt) !== fuer;
+    const ops = [...(hierher ? setzeLaden(stand, id, fuer, true, jetzt) : []), ...(neu === alt ? [] : bearbeite(stand, id, { notiz: neu }))];
+    const vorher = (e) => ({ ...(hierher && { nurDiesmal: e.nurDiesmal ?? null, [`fehlt.${fuer}`]: e.fehlt?.[fuer] || 0 }), ...(neu !== alt && { notiz: e.notiz ?? '' }) });
+    return { ops, zurueck: ops.length ? da.map(([k, e]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: vorher(e) })) : [], id, schonDa: true, hierher };
   }
   const ops = [];
   if (!stand.artikel[id]) {
@@ -449,6 +454,13 @@ export function setzeLaden(stand, id, laden, nurDiesmal, jetzt) {
   return ops;
 }
 
+/** Stellt den Laden eines Artikels wieder so her, wie er in `vorher` stand. */
+export function ladenWieVorher(vorher, stand, id) {
+  const a = vorher.artikel[id] || {};
+  return [merkeArtikel(stand, id, { stammladen: a.stammladen ?? null, lernenAb: a.lernenAb ?? 0 }),
+    ...eintraegeVon(stand, id).filter(([k]) => vorher.liste[k]).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { nurDiesmal: vorher.liste[k].nurDiesmal ?? null, fehlt: vorher.liste[k].fehlt || {} } }))];
+}
+
 /** Schalter „Nur diesmal“ nach der Wahl umgelegt: Der gewählte Laden bleibt, seine Geltung ändert sich. `vorher` ist der Stammladen beim Öffnen. */
 export function schalteNurDiesmal(stand, id, an, vorher, jetzt) {
   const { stammladen } = artikelVon(stand, id);
@@ -492,8 +504,10 @@ export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE
 export function bearbeite(stand, id, daten) {
   if (daten.angebot === false) daten = { ...daten, angebotAb: null };
   if (daten.angebotAb) daten = { ...daten, platziert: false };
-  // Neu dringend: wieder nach vorn. Neu „Wenn’s passt“: ans Ende, außer es ist dringend.
-  if (daten.dringend || (daten.wennspasst && !zusammen(eintraegeVon(stand, id)).dringend)) daten = { ...daten, platziert: false };
+  // Beides zugleich widerspricht sich: Das Neue gilt.
+  if (daten.dringend) daten = { ...daten, wennspasst: false }; else if (daten.wennspasst) daten = { ...daten, dringend: false };
+  // Neu dringend: wieder nach vorn. Neu „Wenn’s passt“: ans Ende.
+  if (daten.dringend || daten.wennspasst) daten = { ...daten, platziert: false };
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
 }
 

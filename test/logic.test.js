@@ -81,7 +81,7 @@ test('ein von Hand gewählter Laden gilt auch, wenn der Artikel dort als fehlend
   assert.equal(planer(s, 'hummus'), 'lidl');
 });
 
-test('Stammladen „Anderer Markt“ und „Egal wo“', () => {
+test('Stammladen „Anderer Laden“ und „Egal wo“', () => {
   let s = mit('Hummus', 'Udon');
   s = L.anwenden(s, L.setzeLaden(s, 'hummus', 'andere', false, T0));
   s = L.anwenden(s, L.setzeLaden(s, 'udon', 'egal', false, T0));
@@ -415,9 +415,11 @@ test('„Wenn’s passt“ steht am Ende, „Dringend“ vorn', () => {
   setze(erste, { wennspasst: true });
   assert.deepEqual(lidl(), [zweite, letzte, erste]);
   assert.equal(L.ohneGruppen(s, T0).at(-1).id, erste);
-  setze(erste, { dringend: true }); // beides: Dringend gewinnt
+  setze(erste, { dringend: true }); // Beides zugleich widerspricht sich: Das Neue gilt
   assert.deepEqual(lidl(), vorher);
-  setze(erste, { dringend: false });
+  assert.equal(kachel(s, erste).wennspasst, false);
+  setze(erste, { wennspasst: true });
+  assert.equal(kachel(s, erste).dringend, false);
   assert.deepEqual(lidl(), [zweite, letzte, erste]);
   setze(erste, { wennspasst: false });
   assert.deepEqual(lidl(), vorher);
@@ -783,9 +785,14 @@ test('Plus an einem Abschnitt: Der Artikel landet dort, gemerkt wird das nur bei
   const neu = mit(leer(), 'Zauberbalsam');
   assert.equal(L.artikelVon(neu, 'zauberbalsam').stammladen, 'dm');
   assert.equal(k(neu, 'zauberbalsam').nurDiesmal, null);
-  // Steht er schon woanders, bleibt er dort.
+  // Steht er schon woanders, kommt er für diesen Einkauf hierher, und Rückgängig stellt ihn zurück.
   const da = L.anwenden(leer(), L.eintragen(leer(), 'Bananen', { ...opt, fuer: undefined }).ops);
-  assert.deepEqual(L.eintragen(da, 'Bananen', opt).ops, []);
+  const um = L.eintragen(da, 'Bananen', opt), dort = L.anwenden(da, um.ops);
+  assert.equal(um.hierher, true);
+  assert.equal(k(dort, 'bananen').laden, 'dm');
+  assert.equal(L.artikelVon(dort, 'bananen').stammladen, 'lidl');
+  assert.equal(k(L.anwenden(dort, um.zurueck), 'bananen').laden, 'lidl');
+  assert.deepEqual(L.eintragen(dort, 'Bananen', opt).ops, []);
   // Rückgängig räumt alles weg.
   const r = L.eintragen(leer(), 'Bananen', opt);
   assert.deepEqual(L.anwenden(L.anwenden(leer(), r.ops), r.zurueck), leer());
@@ -882,4 +889,29 @@ test('Suche: vertippt, nach Gehör, umgedreht und umschrieben', () => {
     ['Saft Orange', 'Orangensaft'], ['Öl Olive', 'Olivenöl'], ['Platten für Lasagne', 'Lasagneplatten'], ['laktosefreie Milch', 'Laktosefreie Milch'], ['griechischer Joghurt 10%', 'Griechischer Joghurt'], ['bring mir eine Tafel Schokolade mit', 'Schokolade']]) assert.ok([erste(ein), L.suche(leer(), ein)[1]?.name].includes(aus), `${ein}: ${erste(ein)}`);
   assert.equal(erste('mil'), 'Milch'); // halb Getipptes bleibt, wie es war
   assert.deepEqual(L.suche(leer(), 'Xyzqwv'), []);
+});
+
+test('Gelöschte Liste kommt mit Rückgängig vollständig zurück, die Liste selbst zuerst', () => {
+  let s = leer(); const neu = L.neueListe(s, 'Urlaub', { jetzt: T0, neueId }); s = L.anwenden(s, neu.ops);
+  for (const n of ['Reisepass', 'Buch']) s = L.anwenden(s, L.eintragen(L.nurListe(s, neu.id), n, { jetzt: T0, ich: 'laura', neueId, liste: neu.id }).ops);
+  s = L.anwenden(s, L.abhaken(L.nurListe(s, neu.id), 'buch', { ansicht: 'alle', jetzt: T0, ich: 'laura' }).ops);
+  const weg = L.anwenden(s, L.loescheListe(s, neu.id)), zurueck = L.holeListe(s, neu.id);
+  assert.equal(weg.listen[neu.id], undefined);
+  assert.equal(zurueck[0].sammlung, 'listen');
+  assert.deepEqual(L.anwenden(weg, zurueck), s);
+});
+
+test('Laden in den Details geändert: lässt sich ganz zurücknehmen', () => {
+  let s = leer(); s = L.anwenden(s, L.eintragen(s, 'Bananen', { jetzt: T0, ich: 'laura', neueId }).ops);
+  const laden = (x) => L.kacheln(x, T0)[0].laden, war = laden(s);
+  for (const diesmal of [false, true]) {
+    const neu = L.anwenden(s, L.setzeLaden(s, 'bananen', 'rewe', diesmal, T0));
+    assert.equal(laden(neu), 'rewe');
+    const alt = L.anwenden(neu, L.ladenWieVorher(s, neu, 'bananen'));
+    assert.equal(laden(alt), war); assert.equal(L.kacheln(alt, T0)[0].nurDiesmal, null); assert.equal(L.artikelVon(alt, 'bananen').stammladen, 'lidl');
+  }
+});
+
+test('„2 Pfund Mehl“ und „1 Laib Brot“ sind Mengen', () => {
+  assert.deepEqual(L.zerlege(leer(), '2 Pfund Mehl, 1 Laib Brot').map((t) => [t.name, t.notiz]), [['Mehl', '2 Pfund'], ['Brot', '1 Laib']]);
 });

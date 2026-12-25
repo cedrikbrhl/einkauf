@@ -27,8 +27,8 @@ export const LAEDEN = {
   metzger: { name: 'Metzger', bei: 'beim Metzger' },
   wochenmarkt: { name: 'Wochenmarkt', bei: 'auf dem Wochenmarkt' },
   apotheke: { name: 'Apotheke', bei: 'in der Apotheke' },
-  andere: { name: 'Anderer Markt', bei: 'bei „Anderer Markt“' },
-  egal: { name: 'Egal wo', bei: 'bei „Egal wo“' },
+  andere: { name: 'Anderer Laden', bei: 'in einem anderen Laden' },
+  egal: { name: 'Egal wo', bei: 'egal wo' },
 };
 
 export const LADEN_IDS = Object.keys(LAEDEN);
@@ -45,7 +45,7 @@ export const APPS = {
 /** Ohne eigene Wahl aus: Diese Karte habt ihr nicht. Umschalten geht in den Einstellungen. */
 export const OHNE_KARTE = ['rewe'];
 
-/** Wohin ein Artikel wandert, wenn es ihn in seinem Laden nicht gibt. Gilt, solange niemand einen Hauptladen gewählt hat; am Ende steht immer „Anderer Markt“. */
+/** Wohin ein Artikel wandert, wenn es ihn in seinem Laden nicht gibt. Gilt, solange niemand einen Hauptladen gewählt hat; am Ende steht immer „Anderer Laden“. */
 export const KETTEN = {
   lebensmittel: ['lidl', 'rewe'],
   asia: ['rewe', 'lidl'], // für Artikel, deren Laden der Asia Markt ist

@@ -207,7 +207,7 @@ const LISTE = {
     bild:steckdosenleiste Mehrfachsteckdose|Steckdosenleiste|Steckerleiste|Dreifachstecker; bild:hdmi HDMI-Kabel; 🎧 Kopfhörer, Headset; bild:patronen Druckerpatronen|Druckertinte|Tinte, Toner; 🖨️ Drucker;
     📄 Druckerpapier|Kopierpapier|A4-Papier|Papier; bild:usbstick USB-Stick; bild:sdkarte Speicherkarte|SD-Karte|Micro-SD|Micro-SD-Karte; 🖱️ Computermaus|Maus; ⌨️ Tastatur; 💻 Laptop|Notebook; 🔋 Akkus;
     bild:powerbank Powerbank; 📱 Handy|Smartphone; ⏰ Wecker; bild:handyhuelle Handyhülle|Schutzhülle|Hülle; bild:displayschutz Displayschutz|Displayfolie|Schutzfolie|Panzerglas`,
-  Reise: `🛂 Reisepass|Pass; 🪪 Personalausweis|Ausweis|Perso, Führerschein, Krankenkarte|Gesundheitskarte; 💶 Bargeld; 💳 Kreditkarte, EC-Karte|Bankkarte|Girokarte; 🔑 Schlüssel|Hausschlüssel;
+  Reise: `bild:reisepass Reisepass|Pass; 🪪 Personalausweis|Ausweis|Perso, Führerschein, Krankenkarte|Gesundheitskarte; 💶 Bargeld; 💳 Kreditkarte, EC-Karte|Bankkarte|Girokarte; 🔑 Schlüssel|Hausschlüssel;
     🎫 Tickets|Fahrkarten|Eintrittskarten; 👙 Badesachen|Schwimmsachen, Bikini; 🩱 Badeanzug; 🩴 Flipflops, Badelatschen|Badeschuhe; 🥽 Schwimmbrille; 🤿 Taucherbrille, Schnorchel; bild:luftmatratze Luftmatratze;
     bild:strandtuch Strandtuch|Strandhandtuch|Badehandtuch; 🕶️ Sonnenbrille; 👒 Sonnenhut; ⛱️ Sonnenschirm@lidl; bild:kuehltasche Kühltasche; bild:kuehlakku Kühlakku|Kühlpack; ⛺ Zelt; bild:netzteil Ladegerät;
     bild:reiseadapter Reiseadapter; 🧳 Koffer; 🎒 Rucksack, Turnbeutel; 👕 T-Shirts|Shirts; 👔 Hemd; 👗 Kleid; 🧦 Socken, Strümpfe; bild:strumpfhose Strumpfhose|Feinstrumpfhose@dm; 🩲 Unterwäsche,
@@ -272,7 +272,7 @@ const DETAILS = Object.entries({
   'Windeln': 'Größe 3, Größe 4, Größe 5, Pants',
   'Hundefutter, Katzenfutter': 'nass, trocken, Rind, Huhn',
   'Obst und Gemüse': 'Bio, reif, 500 g, 1 kg', Kühlregal: 'Bio, klein, groß', 'Fleisch und Fisch': 'Bio, frisch, tiefgekühlt, 500 g', 'Baby und Tier': 'klein, groß, Großpackung', Vorrat: 'Bio, klein, groß, Vorratspackung', Tiefkühl: 'vegan, klein, groß', Getränke: 'Flasche, Dose, Kasten',
-  Drogerie: 'ohne Duft, Nachfüllpack, Großpackung', Haushalt: 'Nachfüllpack, Großpackung', Reise: 'Cedrik, Laura', '': 'klein, groß, Packung',
+  Drogerie: 'ohne Duft, Nachfüllpack, Großpackung', Haushalt: 'Nachfüllpack, Großpackung', Reise: 'Handgepäck', '': 'klein, groß, Packung',
 });
 
 /** Kennung eines Artikels: Schreibweisen wie „Müsli“ und „Muesli “ fallen zusammen. */
