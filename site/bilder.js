@@ -701,11 +701,21 @@ return s; }),
     const ri = mal(5, (i) => { const x = +(-8.6 + i * 4.2).toFixed(1), h = +(8.6 - Math.abs(i - 2) * 1.1).toFixed(1), a = +(x + 1.4).toFixed(1); return `<path d="M${x} ${-h}Q${(x + 4.2).toFixed(1)} 0 ${x} ${h}Q${(x + 1.6).toFixed(1)} 0 ${x} ${-h}z" fill="#BD8430" fill-opacity=".75"/><path d="M${a} ${-h}Q${(a + 4.2).toFixed(1)} 0 ${a} ${h}Q${(a + 2.8).toFixed(1)} 0 ${a} ${-h}z" fill="#FFFBE8" fill-opacity=".85"/>`; });
     return [[24, 17, -22], [45, 24, 34], [15, 34, 12], [37, 39, -16], [22, 51, 10]].map(([x, y, w], i) => g(x, y, 1.04, (i ? sch(d, .42, 0, 1.8) : '') + p(d, v('#FFF3C4', '#F0CB7C', 'rund'), '#AD6C18', { w, o: .55, b: 5, innen: ri }), w)).join('');
   }),
-  tortellini: teig(({ v, p, sch }) => {
-    const T1 = v('#FFF0AE', '#F2C456'), T2 = v('#FFE894', '#E9B142');
-    const hut = 'M-14-1C-14-10-7-17 0-21 1.500-21.500 2.500-21 3.500-20 9-15 15-9 14.500 0 8-5-7-6-14-1z', leib = 'M-16.500 5C-19-6-9-11.500 0-11.500 10-11.500 19-5 16.500 5 15 13 7 17.500-2 17-6.500 16.500-7 11-3 9.500 2 8.500 5.200 7 5 4.500 4.500 1.500-4.500 1.500-5 4.500-5.200 7-2 8.500 1 9L-5 16C-11 15-15.500 11-16.500 5z', arm = 'M-16.700 3C-15.500 12-6 18.800 5 18.500 10.500 18 10.500 11 5.500 9.800 0 9-4.700 7.500-5 4-7-1-16-3-16.700 3z';
-    const eins = (x, y, s, w) => { const o = { w, b: 5, o: .62 }; return g(x, y, s, sch(leib, .4, 0, 2) + e(0, 5, 8, 6, '#8E500C') + p(hut, T1, '#B8741C', { ...o, b: 4 }) + l('M-9-7C-6-12-3-15 1-18', '#FFFBE6', 1.6, .8) + sch('M-13-7C-6-12 8-12 14-6L12-3H-12z', .3, 0, -.6) + p(leib, T2, '#AD660C', { ...o, innen: l('M-10-5C-4-9 5-9 10-5', '#FFF6D2', 3, .5) }) + sch(arm, .4, 1, .4) + p(arm, T1, '#AD660C', o), w); };
-    return eins(42, 23, 1, 32) + eins(23, 39, 1.12, -16);
+  tortellini: teig(({ v, p, sch, wz }) => {
+    const T1 = v('#FFF1B2', '#F4C85C'), T2 = v('#FFEA9A', '#EAB445'), T3 = v('#FFEFAA', '#EEBC4E');
+    const hut = 'M-15.500 1C-16-8-9.500-16-2.500-22.500-.500-24.300 2.300-24.300 4-22.500 11-16 16.500-8 15.500 1 8-3.500-8-3.500-15.500 1z', leib = 'M-18 3C-19.500-5-10.500-9 0-9 10.500-9 19.500-5 18 3 16.800 11.500 9 17 0 17-9 17-16.800 11.500-18 3z';
+    const arm = 'M-18 2C-18.500 10.500-10 18.600 2.500 18.600 8 18.800 11.500 16.500 11.300 12.800 11 9.500 7.500 8.300 3.500 8.300-.500 8.200-3 7-4 4.600-6-.500-15.500-4.500-18 2z';
+    const eins = (x, y, s, w) => {
+      const o = { w, b: 5.2, o: .62 };
+      return g(x, y, s, sch(leib, .45, 0, 2.2)
+        + p(hut, T1, '#B56E14', { ...o, b: 3.6, innen: wz(l('M-10.500 0C-10-7-5-13 .700-18.500 6-13 10.500-7 10.500 0', '#A8620E', 2.2, .6)) + l('M-9.800 1C-9.300-6.500-4.300-12 .800-17 5.500-12 9.800-6.500 9.800 1', '#FFFBE2', 1.2, .4) })
+        + sch('M-14-6C-6-11 7-11 14-6L12-2H-12z', .4, 0, -.8)
+        + p(leib, T2, '#A9620A', { ...o, innen: wz(l('M-11-3.500C-5-7 5-7 11-3.500', '#FFF9DA', 3, .75) + l('M4.500 4.500C8 3.500 12 4 15 6M4 2.500C7 .500 10-.500 13-.500', '#A9620A', 1.4, .5)) })
+        + wz(e(.6, 5.8, 5.2, 2.9, 'rgba(120,62,4,.7)')) + e(.6, 6.2, 3.6, 1.7, '#85460A')
+        + sch(arm, .5, 1.3, .3)
+        + p(arm, T3, '#A9620A', { ...o, b: 4.6, innen: wz(l('M-13 3C-11 9-5 12.500 2 12.300', '#FFFCE6', 3, .7) + l('M5.800 8C4.200 11 4.300 15 6 18.500', '#A05A08', 1.8, .75)) + l('M7 8.500C5.600 11.500 5.700 15 7.200 18', '#FFFAE0', 1.1, .75) }), w);
+    };
+    return eins(43, 24, .98, 24) + eins(22, 40, 1.1, -14);
   }),
   frischepasta: teig(({ v, wz, zu, kurve, band, lage }) => {
     const F = [v('#FFF0B0', '#F2C75C'), v('#FFE795', '#E8B644')];
@@ -739,10 +749,20 @@ return s; }),
   guacamole: (v) => f('M5 31h54c0 15-11 26-27 26S5 46 5 31z', v('#8A8F98', '#474C55')) + e(32, 31, 27, 12, '#B8BDC5') + e(32, 31, 23.5, 9.5, v('#C9E375', '#7DAA36', 'rund')) + [[22, 29], [40, 27], [32, 35]].map(([x, y]) => k(x, y, 2.4, '#E2402F')).join('') + [[28, 27], [38, 34], [46, 31], [18, 33]].map(([x, y]) => l(`M${x} ${y}l3 1`, '#3B7A2C', 2.2)).join('') + g(44, 19, 1, f('M-6 9L0-11 9 7z', '#F2BE4A') + l('M-2 4l1 1M2-2l1 1M4 4l1 1', '#C98B1E', 1.8)),
   aufstrich: glas('#F6D3A0', '#D9864A', '#4F9A50', schild(M.blatt)),
   // Vorrat
-  nudeln: teig(({ v, p, sch }) => {
-    const q = 'M-8 8.400C-8.200 3-2.400-1.500-1.400-8.600C-.600-11.300 4.600-11.500 6.200-9C7.200-2.800 1.600 2.500 .400 8.800C-1 11.500-7 11.300-8 8.400z', F = v('#FFF2AC', '#F3BF48');
-    const fu = (x, y, w) => g(x, y, 1, sch('M-19-7H18V7H-19z', .4, 0, 2) + r(-17, -6, 34, 12, 4, '#A45C0C') + mal(5, (i) => g(-15 + i * 7.7, 0, 1, sch(q, .6, 1.4, .8) + p(q, F, '#A85808', { w, b: 3.6, o: .75, innen: l('M-5.300 8C-5 3.500 .300-1.500 1.500-9', '#FFFCE2', 1.7, .8) }))), w);
-    return fu(24, 15, -14) + fu(42, 33, 34) + fu(22, 48, 6);
+  nudeln: teig(({ u, wz, kurve }) => {
+    // Drei Flügel, um die Längsachse verdreht und räumlich berechnet: helle Kanten laufen als Wendel herum, dazwischen liegen tiefe Rillen.
+    const R = 9.6, dr = .215, fu = (x, y, w, L, ph, id) => {
+      const c = Math.cos(w / 57.3), s = Math.sin(w / 57.3), lx = -.5 * c - .62 * s, ly = -.62 * c + .5 * s, n = Math.round(L * .56), A = [], X = (i) => -L + 2 * L * i / n, q = (z) => +z.toFixed(1), th = (o, b) => o * dr + ph + b * 2.0944;
+      for (let b = 0; b < 3; b++) for (let i = 0; i < n; i++) for (const [r0, r1] of [[0, 5], [5, R + .5]]) {
+        const m = th(X(i + .5), b), rm = (r0 + r1) / 2, tz = rm * Math.sin(m); if (tz < -4.5) continue;
+        const nx = -rm * dr, ny = -Math.sin(m), nz = Math.cos(m), li = Math.max(0, (nx * lx + ny * ly + nz * .6) * (nz < 0 ? -1 : 1) / Math.hypot(nx, ny, nz)), h = Math.max(0, Math.min(1, -.14 + .66 * li + .5 * (rm / R) ** 1.4 + .1 * tz / R)), P = (j, r) => `${q(X(j))} ${q(r * Math.cos(th(X(j), b)))}`;
+        A.push([tz, f(`M${P(i, r0)}L${P(i, r1)} ${P(i + 1.2, r1)} ${P(i + 1.2, r0)}z`, h < .5 ? misch('#9A5208', '#EFB544', h * 2) : misch('#EFB544', '#FFF0AC', h * 2 - 1))]);
+      }
+      const rand = (z) => Array.from({ length: Math.round((L - 1.8) * 2.5) + 1 }, (_, i) => { const o = -L + 1.8 + i / 1.25; return [o, z * (R - .4) * Math.max(...[0, 1, 2].map((b) => z * Math.cos(th(o, b))))]; }), um = 'M' + rand(-1).concat(rand(1).reverse()).map((Q) => Q.map(q).join(' ')).join('L') + 'z';
+      const kante = (b) => { let o = ''; for (let k2 = -3; k2 < 4; k2++) { const Q = []; for (let a = -.3; a <= 3.45; a += .37) { const x2 = (a + 6.2832 * k2 - ph - b * 2.0944) / dr; if (x2 > -L && x2 < L) Q.push([x2, (R - .6) * Math.cos(a)]); } if (Q.length > 3) { const n2 = `${id}${b}${k2 + 3}`, st = (c1, br, x2, y2, op = 1) => u(n2, `stroke="${c1}" stroke-width="${br}" stroke-opacity="${op}" transform="translate(${x2} ${y2})"`); o += `<defs><path id="${n2}" d="${kurve(Q)}"/></defs>` + wz(st('#6E3202', 3.4, 1.9, 1, .6)) + st('#CB861E', 3.7, 0, 0) + st('#FFDF88', 2.8, -.35, -.35) + st('#FFFADC', 1, -.7, -.6, .85); } } return `<g ${S}>${o}</g>`; };
+      return g(x, y, 1, `<clipPath id="${id}"><path id="${id}p" d="${um}"/></clipPath>` + wz(u(id + 'p', 'transform="translate(0 2.200)" fill="#4A1F08" fill-opacity=".5"')) + u(id + 'p', 'fill="#C98420"') + `<g clip-path="url(#${id})"><g filter="url(#G)">${A.sort((a, b) => a[0] - b[0]).map((a) => a[1]).join('')}</g></g>` + mal(3, kante), w);
+    };
+    return '<filter id="G"><feGaussianBlur stdDeviation=".6"/></filter>' + fu(35, 17, -30, 25, .4, 'n1') + fu(31, 40, -8, 27, 1.6, 'n2');
   }),
   spaghetti: (v) => [-9, -6, -3, 0, 3, 6, 9].map((q, i) => `<path d="M32 60V4" stroke="${['#F2C65A', '#E0A93A', '#FFDD85'][i % 3]}" stroke-width="3.4" ${S} transform="rotate(${q * 1.8} 32 36) translate(${q * .6} 0)"/>`).join('') + f('M21 31h22v11H21z', v('#5BA3DD', '#2C6CB0')) + glanz('M25 34v5', .6, 2),
   penne: teig(({ v, p, sch }) => {
@@ -859,13 +879,22 @@ return s; }),
   }),
   gummibaerchen: (v) => [[20, 22, '#F2453A', '#B31616'], [45, 26, '#FFC928', '#DD8F0A'], [30, 45, '#58B947', '#227A2A']].map(([x, y, a, b]) => g(x, y, .98, (() => { const c = v(a, b); return k(-5, -13, 3.2, c) + k(5, -13, 3.2, c) + k(0, -9, 7, c) + e(0, 4, 8, 9, c) + k(-8, 0, 3.4, c) + k(8, 0, 3.4, c) + k(-6, 12, 4, c) + k(6, 12, 4, c) + k(-2.500, -10, 1, '#fff') + k(2.500, -10, 1, '#fff') + l('M-3 1c0-1 1-2 2-2', '#fff', 1.8, .7); })())).join(''),
   kaugummi: (v) => [[-14, 0], [2, 3], [18, 6]].map(([w, y]) => `<g transform="rotate(${w} 32 60) translate(0 ${y})">${r(23, 6, 18, 48, 2.5, '#fff')}${r(23, 6, 18, 48, 2.5, v('#EAF8F2', '#B5DCCB'))}${r(23, 20, 18, 34, 2, v('#43C59E', '#147A5E'))}${g(32, 36, .6, M.blatt.replaceAll('#5DAE49', '#fff').replaceAll('#2F7D35', '#147A5E'))}</g>`).join(''),
-  chips: teig(({ v, p, sch, wz, kurve }) => {
-    const ch = (x, y, R, w, ph, kn) => {
-      const q1 = (n) => +n.toFixed(1), um = (kk, dy, h) => kurve(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 6.283, q = R * (1 + .04 * Math.sin(2 * a + ph) + .025 * Math.sin(5 * a + ph)), X = q * Math.cos(a); return [X, q * h * Math.sin(a) + kk * X * X / R + dy]; }), 1), d = um(kn, 0, .6), un = um(kn * .72, 1.3, .61);
-      const rippe = (c, b, o, dx) => l(mal(7, (i) => { const X = -R * .8 + i * R * .27 + dx, Y = kn * X * X / R, s = R * .75; return `M${q1(X + 1.5)} ${q1(Y - s)}Q${q1(X - 1.5)} ${q1(Y)} ${q1(X + 1)} ${q1(Y + s)}`; }), c, b, o);
-      return g(x, y, 1, sch(un, .55, .3, 1.8) + p(un, v('#F2BC4A', '#D08A24'), '#8E4A08', { w, b: 2, licht: 0 }) + sch(d, .35, 0, .6) + p(d, v('#FFEC9E', '#FACB52'), '#C0640A', { w, b: 2.6, o: .9, licht: .3, innen: wz(l(`M${q1(-R * .7)} ${q1(kn * R * .5 + R * .12)}Q0 ${q1(R * .1 - kn * R * .4)} ${q1(R * .7)} ${q1(kn * R * .5 + R * .12)}`, '#E09A22', R * .28, .5)) + rippe('#D08A18', 1.3, .42, 0) + rippe('#FFFCE0', 1.2, .6, 1.3) }) + `<path d="${d}" fill="none" stroke="#B4600C" stroke-width=".7" stroke-opacity=".7"/>`, w);
+  chips: teig(({ v, sch, wz, u, zu, kurve }) => {
+    const F = [v('#FFE994', '#F9CB55'), v('#FFE588', '#F5C048')];
+    let nr = 0;
+    const ch = (x, y, R, w, ph, a1, dir) => {
+      const q1 = (n) => +n.toFixed(1), c = Math.cos(w / 57.3), s = Math.sin(w / 57.3), lx = -.5 * c - .62 * s, ly = -.62 * c + .5 * s, id = 'c' + nr++;
+      // Dünne Scheibe als Höhenfeld: Die Wellen formen Umriss und Licht zugleich.
+      const H = (X, Y) => a1 * X * X / R + 1.9 * Math.sin((X * Math.cos(dir) + Y * Math.sin(dir)) * .46 + ph) + 1.1 * Math.sin((Y * Math.cos(dir) - X * Math.sin(dir)) * .33 + ph * 2);
+      const d = kurve(Array.from({ length: 30 }, (_, i) => { const a = i / 30 * 6.283, q = R * (1 + .035 * Math.sin(2 * a + ph) + .025 * Math.sin(5 * a + ph)), X = q * Math.cos(a), Y = q * .8 * Math.sin(a); return [X, Y - .55 * H(X, Y)]; }), 1);
+      const st = ['', '', '', '', ''], n = Math.ceil(R / 3) + 1;
+      for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) { const X = (i + .5) * 3, Y = (j + .5) * 3; if (Math.hypot(X, Y) > R + 2) continue; const nx = H(X - .5, Y) - H(X + .5, Y), ny = H(X, Y - .5) - H(X, Y + .5), li = (nx * lx + ny * ly + .6) / Math.hypot(nx, ny, 1); st[Math.max(0, Math.min(4, Math.round((li - .12) * 4.6)))] += `M${i * 3} ${j * 3}h3v3h-3z`; }
+      const licht = `<g filter="url(#G)">${[['#C06E0E', .5], ['#DA931E', .38], 0, ['#FFF8C8', .5], ['#FFFDE8', .85]].map((q, i) => q && st[i] ? `<path d="${st[i]}" fill="${q[0]}" fill-opacity="${q[1]}"/>` : '').join('')}</g>`;
+      const rost = wz(mal(3, (i) => { const a = ph * 2 + i * 2.1 + zu(-.4, .4); return e(q1(Math.cos(a) * R), q1(Math.sin(a) * R * .8), q1(zu(2.5, 4.5)), q1(zu(1.4, 2.4)), 'rgba(150,70,8,.7)', Math.round(a * 57 + 90)); }));
+      let o = ''; for (let i = 0; i < 9; i++) { const [a, b] = streu(i + Math.round(ph * 3), -R * .7, R * 1.4, -R * .5, R); o += `M${a} ${b}h.1`; }
+      return g(x, y, 1, sch(d, .7, .6, 2.2) + `<clipPath id="${id}"><path id="${id}p" d="${d}"/></clipPath>` + u(id + 'p', `fill="${F[nr % 2]}"`) + `<g clip-path="url(#${id})">${licht}${rost}${g(.25, .3, 1, l(o, '#B0660A', 1.5, .4))}${l(o, '#FFF0AE', 1, .9)}<g filter="url(#G)">${u(id + 'p', 'fill="none" stroke="#B2600A" stroke-width="2.6" stroke-opacity=".85"')}</g></g>` + u(id + 'p', 'fill="none" stroke="#C67C1C" stroke-width=".6"'), w);
     };
-    return ch(22, 19, 20, -22, 1, -.3) + ch(43, 27, 20, 30, 3, -.26) + ch(20, 42, 19, 12, 5, -.3) + ch(41, 51, 20, -14, 2, -.32);
+    return '<filter id="G"><feGaussianBlur stdDeviation=".8"/></filter>' + ch(42, 15, 16.5, 20, 2.2, .3, -.4) + ch(20, 20, 17, -22, 1, -.3, .5) + ch(47, 36, 16.5, -34, 4.3, .3, .2) + ch(15, 43, 15.5, 24, 3.4, -.28, .9) + ch(33, 47, 17, -8, 5.4, -.32, .6);
   }),
   nachos: (v) => [[20, 24, -12], [44, 25, 24], [31, 45, 4]].map(([x, y, w]) => g(x, y, 1.05, f('M0-15c2 0 3 1 4 3l10 18c2 3 0 6-3 6h-22c-3 0-5-3-3-6l10-18c1-2 2-3 4-3z', v('#FFD66B', '#E39A1E')) + [[-3, 4], [4, 6], [0, -4], [6, 1], [-7, 8]].map(([a, b]) => k(a, b, 1.3, '#B9670B')).join(''), w)).join(''),
   salzstangen: teig(({ v, p, sch, wz, zu }) => {
@@ -1405,9 +1434,9 @@ const PASSEND = {
   koriander: [0.72, 8.25, 8.37], schnittlauch: [0.87, 0.69, 4.15], minze: [0.9, 3.3, 1.06], rosmarin: [0.9, 0.9, 3.9], thymian: [0.95, 1.27, -0.15], dill: [0.73, 8.87, 8.87], knaeckebrot: [1.02, -0.2, -1.91], pumpernickel: [1.14, -7.65, -2.5],
   sojamilch: [1.09, -2.86, -3.58], hafermilch: [1.09, -2.86, -3.58], mandelmilch: [1.09, -2.86, -3.58], pflanzendrink: [1.09, -2.86, -3.58], sahne: [1.22, -7.04, -10.7], sojasahne: [1.09, -2.86, -3.58], hafersahne: [1.09, -2.86, -3.58], sojajoghurt: [1.22, -7.04, -10.09],
   frischkaese: [1.16, -5.06, -9.7], feta: [1.08, -2.83, -4.82], mozzarella: [0.94, 1.28, -0.43], parmesan: [1.12, -3.71, -5.94], tempeh: [0.98, 0.52, -0.29], kimchi: [1.1, -3.07, -3.61], wuerstchenvegan: [1.15, -5.41, -3.1], aufschnittvegan: [0.97, 1.07, -0.22],
-  wuerstchen: [1.15, -5.41, -3.1], patty: [1.08, -2.45, -8.37], hackfleisch: [1.01, -0.18, -7.38], hack: [1.01, -0.18, -7.38], seitan: [0.95, 2.37, -0.96], schnitzel: [1.22, -7.04, -9.68], gnocchi: [1.01, 2.33, -2.03], tortellini: [1.13, -3.21, -4.15],
+  wuerstchen: [1.15, -5.41, -3.1], patty: [1.08, -2.45, -8.37], hackfleisch: [1.01, -0.18, -7.38], hack: [1.01, -0.18, -7.38], seitan: [0.95, 2.37, -0.96], schnitzel: [1.22, -7.04, -9.68], gnocchi: [1.01, 2.33, -2.03], tortellini: [1, 1, 0.67],
   frischepasta: [0.82, 6.02, -0.3], mienudeln: [1.05, -0.94, -4.6], reisnudeln: [0.81, 6.25, 5.57], glasnudeln: [1.14, -6.08, -6.08], blaetterteig: [1.08, -2.45, -7.29], pizzateig: [1.05, -1.66, -3.23], margarine: [1.2, -6.53, -13.15], guacamole: [1.12, -3.71, -4.27],
-  aufstrich: [1.1, -3.07, -3.61], nudeln: [0.86, 4.71, 6.29], spaghetti: [1.02, -0.53, -0.87], penne: [1.07, 1.5, -0.82], lasagneplatten: [1.05, -1.66, -8.32], linsen: [1.02, -0.53, -5.11], rotelinsen: [1.02, -0.53, -5.28], kichererbsen: [0.88, 0.8, 1.83],
+  aufstrich: [1.1, -3.07, -3.61], nudeln: [0.98, 1.69, 7.26], spaghetti: [1.02, -0.53, -0.87], penne: [1.07, 1.5, -0.82], lasagneplatten: [1.05, -1.66, -8.32], linsen: [1.02, -0.53, -5.11], rotelinsen: [1.02, -0.53, -5.28], kichererbsen: [0.88, 0.8, 1.83],
   schwarzebohnen: [0.98, 0.05, 1.69], weissebohnen: [0.94, 2.37, 2.37], mungbohnen: [0.91, 2.7, 3.76], sojaschnetzel: [0.91, 1.79, 4.82], couscous: [1.08, -2.65, -3.19], bulgur: [1.1, -3.28, -4.38], quinoa: [1.08, -2.45, -2.81], hirse: [1.09, -2.86, -3.58],
   griess: [1.08, -2.63, -3.16], polenta: [1.08, -2.65, -3.19], haferflocken: [1.02, -0.53, -4.94], muesli: [1.02, -0.53, -5.45], granola: [0.97, 1.07, 0.58], cornflakes: [1.1, -6.54, -7.63], reispapier: [0.99, 0.53, 0.36], tomatenmark: [1.04, -1.27, -1.27],
   kokosmilch: [1.12, -3.71, -4.45], dosenmais: [1.12, -3.71, -4.45], kokosoel: [1.1, -3.07, -3.61], kokosraspeln: [1.02, -0.53, -5.45], pesto: [1.1, -3.07, -3.61], ajvar: [1.1, -3.07, -3.61], misopaste: [1.1, -3.07, -3.61], marmelade: [1.1, -3.07, -3.61],
@@ -1419,7 +1448,7 @@ const PASSEND = {
   panko: [1.1, -3.07, -3.61], puderzucker: [1.12, -3.71, -4.82], vanillezucker: [1.17, -5.54, -5.54], backpulver: [1.17, -5.54, -5.54], hefe: [1.17, -5.54, -5.54], natron: [1.17, -5.54, -5.54], erdnussmus: [1.1, -3.07, -3.61], mandelmus: [1.1, -3.07, -3.61],
   tahini: [1.1, -3.07, -3.61], nougatcreme: [1.1, -3.07, -3.61], nuesse: [0.92, 1.77, 2.69], cashews: [0.94, 0.81, 5.51], mandeln: [1.1, -3.25, -3.98], pistazien: [0.98, -1.56, -0.58], walnuesse: [1.08, -2.45, -4.6], haselnuesse: [0.99, 0.36, 0.03],
   rosinen: [0.98, -0.93, 3], trockenfruechte: [1.17, -5.11, -7.63], datteln: [1.06, -1.34, -2.22], kakao: [1.12, -3.71, -4.45], muesliriegel: [1.01, 0.83, -1.52], zwieback: [0.92, -0.07, 0.85], gummibaerchen: [1.1, -3.64, -4.75], kaugummi: [1.06, -2.93, -4.17],
-  chips: [0.89, 3, 1.96], nachos: [1.2, -5.12, -8.13], salzstangen: [0.92, -2.37, 2.39], reiswaffeln: [1.11, -3.68, -4.05], cracker: [1.01, -0.02, 0.65], roestzwiebeln: [1.03, -1.08, 0.12], nori: [1, -0.67, 0.67], mangoeis: [1.06, -2.38, -1.32],
+  chips: [0.91, 4.21, 3.76], nachos: [1.2, -5.12, -8.13], salzstangen: [0.92, -2.37, 2.39], reiswaffeln: [1.11, -3.68, -4.05], cracker: [1.01, -0.02, 0.65], roestzwiebeln: [1.03, -1.08, 0.12], nori: [1, -0.67, 0.67], mangoeis: [1.06, -2.38, -1.32],
   tkerbsen: [1.22, -7.04, -8.26], tkgemuese: [1.22, -7.04, -8.26], tkspinat: [1.22, -7.04, -8.26], tkbeeren: [1.22, -7.04, -8.26], fruehlingsrollen: [0.94, 1.12, 2.06], kaffeepads: [1.1, -3.61, -3.61], kaffeebohnen: [1.08, -1.75, 0.06], kaffeepackung: [1.12, -3.71, -4.82],
   espresso: [1.12, -3.71, -4.82], teebeutel: [1.08, -7.29, -2.45], kraeutertee: [1.08, -7.29, -2.45], wasser: [1.03, -1.08, -1.6], orangensaft: [0.99, 0.35, 0.51], apfelsaft: [1.01, -0.18, -0.18], apfelschorle: [1.03, -1.08, -1.6], cola: [1.03, -1.08, -1.6],
   limonade: [1.01, -0.18, -0.85], eistee: [1.02, -0.53, -1.21], spezi: [1.03, -1.08, -1.6], smoothie: [1.01, -0.18, -0.51], bierflasche: [1.02, -0.53, -0.53], radler: [1.01, -0.18, -0.51], rum: [1.01, -0.18, -0.85], gin: [1.01, -0.35, -0.86],
