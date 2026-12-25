@@ -4,7 +4,7 @@
 const VORSATZ = 'einkauf-';
 const BILDER = `${VORSATZ}bilder`; // bleibt über Fassungen hinweg, damit nur geänderte Bilder neu geladen werden
 const CACHE = `${VORSATZ}__FASSUNG__`; // setzt die Veröffentlichung ein
-const DATEIEN = ['./', 'index.html', 'check.html', 'app.css', 'app.js', 'logic.js', 'katalog.js', 'finden.js', 'bilder.js', 'bilderliste.js', 'laeden.js', 'haushalt.js', 'speicher.js', 'beispiel.js', 'abgleich.js', 'gleiten.js', 'antrieb.js', 'fassung.js', 'ziehen.js', 'wischen.js', 'protokoll.js', 'woerter.js', 'neues.js', 'rollen.js', 'verbindung.js', 'leitung.js', 'zugang.js', 'logo.js', 'passwort.html', 'passwort.js', 'firebase/firebase-app.js', 'firebase/firebase-auth.js', 'firebase/firebase-firestore.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'favicon.png'];
+const DATEIEN = ['./', 'index.html', 'check.html', 'app.css', 'app.js', 'logic.js', 'katalog.js', 'finden.js', 'bilder.js', 'bilderliste.js', 'laeden.js', 'haushalt.js', 'speicher.js', 'beispiel.js', 'abgleich.js', 'gleiten.js', 'antrieb.js', 'fassung.js', 'ziehen.js', 'wischen.js', 'protokoll.js', 'woerter.js', 'neues.js', 'rollen.js', 'verbindung.js', 'leitung.js', 'zugang.js', 'logo.js', 'passwort.html', 'passwort.js', 'firebase/firebase-app.js', 'firebase/firebase-auth.js', 'firebase/firebase-firestore.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'favicon.png', 'favicon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));
