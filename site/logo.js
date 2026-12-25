@@ -1,4 +1,4 @@
-// Kauyo: das Logo, gezeichnet wie in tools/make_icon.py. Die vierte Kachel wechselt mit Hell und Dunkel, sonst verschwände sie im Dunkeln.
+// Kauyo: Logo und Name, gezeichnet wie in tools/make_icon.py. Die vierte Kachel wechselt mit Hell und Dunkel, sonst verschwände sie im Dunkeln.
 /** Ein Quadrat mit weich auslaufenden Ecken, dieselbe Kurve wie bei den Kacheln (`superellipse(1.5)` in app.css). Ausgerechnet, damit es jeder Browser gleich zeichnet. */
 export function squircle(x, y, a, r, k = 2 ** 1.5) {
   const ecke = Array.from({ length: 17 }, (_, i) => { const w = (i / 16) * Math.PI / 2; return [r - r * Math.sin(w) ** (2 / k), r - r * Math.cos(w) ** (2 / k)]; }); // von oben (r, 0) nach links (0, r)
@@ -11,5 +11,6 @@ export function logo() {
   const teil = (art, eig) => { const e = document.createElementNS(svg.namespaceURI, art); for (const [k, v] of Object.entries(eig)) e.setAttribute(k, v); svg.append(e); };
   for (const [x, y] of [[0, 0], [396, 0], [0, 396], [396, 396]]) teil('path', { class: 'kachel', d: squircle(x, y, 362, 140) });
   teil('path', { class: 'haken', d: 'M488 582l66 64 110-132' });
-  return svg;
+  const marke = document.createElement('p'), name = document.createElement('span'); marke.className = 'marke'; name.textContent = 'Kauyo'; marke.append(svg, name);
+  return marke;
 }

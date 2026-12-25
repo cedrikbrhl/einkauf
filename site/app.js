@@ -296,7 +296,7 @@ function zeichneAnmeldung(neu) {
 function zeichneEingang(art = 'wahl', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Kauyo', text: 'Eine Einkaufsliste für alle zu Hause.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode') });
+  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Gemeinsam aufschreiben, gemeinsam einkaufen. Alle sehen sofort, was noch fehlt.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode') });
   const einladung = einladungsFeld();
   if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Den Einladungscode bekommst du von der Person, die dich eingeladen hat.', felder: [einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
     los: async () => {
@@ -308,7 +308,7 @@ function zeichneEingang(art = 'wahl', bisher = '') {
   if (art === 'vergessen') return zeichneSeite('nein', { titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
     los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ art: 'anmelden', mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
-  zeichneSeite('nein', { titel: 'Kauyo', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
+  zeichneSeite('nein', { titel: 'Schön, dass du da bist', text: 'Melde dich einmal an. Danach bleibt dieses Gerät angemeldet.', felder: [mail, wort], knopf: 'Anmelden', waehrend: 'Anmelden …',
     los: () => firebase.anmelden(mail.value.trim(), wort.value),
     neben: [zu('vergessen', 'Passwort vergessen?'), zu('neu', 'Ich habe einen Einladungscode')] });
 }

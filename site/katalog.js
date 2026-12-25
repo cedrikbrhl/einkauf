@@ -352,13 +352,15 @@ function amEnde(wort) {
   return nachId.get(KURZ.find(([muster]) => muster.test(wort))?.[1]);
 }
 const erstes = (liste, suche) => { for (const x of liste) { const a = suche(x); if (a !== undefined) return a; } };
+/** „Zeug gegen Kalk“ bekommt das Bild vom Entkalker, nicht das vom ersten bekannten Wort. */
+const UMSCHRIEBEN = /^(?:(?:so|ein|eine|das|die|der)-)*(?:et|irgend|irgendet)?(?:was|zeugs?|sachen?|dings?|dinger|mittel)-/;
 function suchen(name) {
   const id = normalisiere(name), w = id.split('-'), haupt = /^(.+?)\s+(?:für|fürs|mit|ohne|zum|zur|aus|im|in|von|vom)\s/iu.exec(name); // „Öl zum Braten“ ist Öl, „Eis mit Sahne“ ist Eis
   if (!id) return;
   const stellen = w.flatMap((_, i) => w.slice(i).map((_, n) => w.slice(i, i + n + 1).join('-'))).sort((a, b) => b.length - a.length);
   // Mit Bindestrich zählt das letzte Glied: Rote-Bete-Saft ist ein Saft, eine SIM-Karte keine Grußkarte.
   const glied = /\p{L}-\p{L}+\s*$/u.test(name) && (sonst(id) !== undefined ? sonst(id) : nachId.get(w.at(-1)));
-  return katalogArtikel(id) || (haupt && suchen(haupt[1])) || ausStamm(id) || fastSo(id, 8) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde) || (sonst(id) === null ? null : fastSo(id, 4)));
+  return katalogArtikel(id) || (UMSCHRIEBEN.test(id) && katalogArtikel(zweck(id)[0] || '')) || (w.length === 2 && zusammensetzungen(w).map((v) => nachId.get(v) || nachZusammen.get(v)).find(Boolean)) || (haupt && suchen(haupt[1])) || ausStamm(id) || fastSo(id, 8) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde) || (sonst(id) === null ? null : fastSo(id, 4)));
 }
 /** Alle Namen mit ihren Artikeln, für Tippfehler und nach Gehör Geschriebenes. Erst gebaut, wenn es gebraucht wird. */
 let aehnliche;
