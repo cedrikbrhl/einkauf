@@ -104,7 +104,7 @@ try {
   const t1 = await b.bis(b.kachel('hafermilch')); pruefe('Eintrag erscheint beim anderen', t1 !== null, `${t1} ms`);
   const laden = (l) => `document.querySelector('.dock [data-ziel=${l}]')`, reihe = `[...document.querySelectorAll('.dock [data-ziel]')].slice(0,3).map(k=>k.dataset.ziel).join()`;
   await a.halteUndZiehe(laden('dm'), laden('lidl'));
-  const tl = await b.bis(`${reihe}==='dm,lidl,rewe'`, 20000); pruefe('Läden sortiert: gilt auch beim anderen', tl !== null && await a.js(reihe) === 'dm,lidl,rewe', `${tl} ms, ${await b.js(reihe)}`);
+  const tl = await b.bis(`${reihe}==='lidl,dm,rewe'`, 20000); pruefe('Läden sortiert, volle zuerst: gilt auch beim anderen', tl !== null && await a.js(reihe) === 'lidl,dm,rewe', `${tl} ms, ${await b.js(reihe)}`);
   await a.js(`window.zurueck=0;window.weg=false;new MutationObserver(()=>{const da=!!${a.kachel('hafermilch')};if(!da)window.weg=true;else if(window.weg)window.zurueck++}).observe(document.querySelector('main'),{childList:true,subtree:true})`);
   await b.js(`document.title`); await a.abhaken('hafermilch');
   const t2 = await b.bis(`!${b.kachel('hafermilch')}`); pruefe('Abhaken wirkt beim anderen', t2 !== null, `${t2} ms`);
