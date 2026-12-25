@@ -327,6 +327,13 @@ export function artikelIn(stand, kategorie) {
     .filter((a) => a.kategorie === kategorie);
 }
 
+/** Beim Stöbern steht jedes Bild erst einmal nur einmal da, dazu Häufiges und alles, was der Haushalt kennt. Der Rest kommt auf Wunsch. */
+export function zumStoebern(stand, kategorie, alles = false) {
+  const alle = artikelIn(stand, kategorie), bilder = new Set();
+  const artikel = alle.filter((a) => { const neu = !bilder.has(a.symbol); bilder.add(a.symbol); return alles || neu || stand.artikel[a.id] || (SUCHTAFEL.get(a.id)?.rang ?? 999) < 999; });
+  return { artikel, weitere: alle.length - artikel.length };
+}
+
 export function zaehler(stand, jetzt) {
   const z = Object.fromEntries(['alle', ...laeden(stand)].map((l) => [l, 0]));
   for (const k of kacheln(stand, jetzt)) if (!k.wartet) { z.alle++; z[k.laden]++; }

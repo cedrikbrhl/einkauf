@@ -847,3 +847,12 @@ test('Kundenkarten: REWE ist anfangs aus, die Wahl gilt für beide und folgt der
   assert.deepEqual(L.karten(t), ['dm', 'rewe', 'lidl', 'rossmann', 'payback']);
   assert.deepEqual(L.setzeKarte(t, 'payback', false)[0].daten, { ohneKarte: ['payback'] }); assert.deepEqual(L.setzeKarte(t, 'dm', true), []);
 });
+
+test('Stöbern: erst jedes Bild einmal, Häufiges und Bekanntes, auf Wunsch alles', () => {
+  const s = mit('Schwarze Bohnen', 'Tortiglioni'), kurz = L.zumStoebern(s, 'Vorrat'), ganz = L.zumStoebern(s, 'Vorrat', true), hat = (n) => kurz.artikel.some((a) => a.name === n);
+  assert.equal(kurz.artikel.length + kurz.weitere, ganz.artikel.length);
+  assert.equal(ganz.weitere, 0);
+  assert.ok(kurz.weitere > 50, String(kurz.weitere));
+  assert.ok(hat('Spaghetti') && hat('Tortiglioni') && !hat('Makkaroni'));
+  assert.deepEqual(new Set(kurz.artikel.map((a) => a.symbol)), new Set(ganz.artikel.map((a) => a.symbol)));
+});

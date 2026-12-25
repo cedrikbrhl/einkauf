@@ -612,15 +612,16 @@ function vorratKachel(a, schluessel, tippen, drauf = false, art = '') {
 }
 
 /** Offene Kategorien beim Stöbern. Auf Urlaubs- und Baumarktlisten steht das Besondere oben. */
-const offen = new Set(), BESONDERES = ['Reise', 'Baumarkt', 'Elektronik'];
+const offen = new Set(), ganz = new Set(), BESONDERES = ['Reise', 'Baumarkt', 'Elektronik'];
 function stoebern(stand) {
   const drauf = new Set(Object.values(stand.liste).map((e) => e.artikel)), laeden = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k.laden]));
-  const inhalt = (kategorie) => h('ul', { class: 'kacheln vorrat', lang: 'de' }, L.artikelIn(stand, kategorie).map((a) =>
-    vorratKachel({ ...a, laden: laeden.get(a.id), wo: zuhause() && ladenName(laeden.get(a.id) || a.stammladen) }, `k-${a.id}`, () => (drauf.has(a.id) ? nimmHerunter(a.id, a.name) : trageEin(a.name)), drauf.has(a.id))));
+  const inhalt = (kategorie) => { const { artikel, weitere } = L.zumStoebern(stand, kategorie, ganz.has(kategorie)); return h('ul', { class: 'kacheln vorrat', lang: 'de' }, artikel.map((a) =>
+    vorratKachel({ ...a, laden: laeden.get(a.id), wo: zuhause() && ladenName(laeden.get(a.id) || a.stammladen) }, `k-${a.id}`, () => (drauf.has(a.id) ? nimmHerunter(a.id, a.name) : trageEin(a.name)), drauf.has(a.id))),
+  weitere > 0 && h('li', {}, h('button', { class: 'weitere', 'data-f': `weitere-${kategorie}`, onclick: () => { ganz.add(kategorie); zeichne(); } }, h('span', { class: 'bild' }, zeichen('runter')), `${weitere} weitere`))); };
   return h('section', { class: 'stoebern' }, h('h2', {}, 'Alle Artikel'),
     (zuhause() ? KATEGORIEN.filter((c) => c !== 'Reise') : [...BESONDERES, ...KATEGORIEN.filter((c) => !BESONDERES.includes(c))]).map((c) => {
       const el = h('details', { class: 'falte', 'data-anker': `kat-${c}`, open: offen.has(c), ontoggle: () => {
-        if (el.open) { offen.add(c); if (!el.querySelector('ul')) el.append(inhalt(c)); } else offen.delete(c);
+        if (el.open) { offen.add(c); if (!el.querySelector('ul')) el.append(inhalt(c)); } else { offen.delete(c); ganz.delete(c); }
       } }, h('summary', { 'data-f': `kat-${c}` }, bild({ symbol: KATEGORIEZEICHEN[c] || '🛒' }), c, zeichen('pfeil')), offen.has(c) && inhalt(c));
       return el;
     }));
