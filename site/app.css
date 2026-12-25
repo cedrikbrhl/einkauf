@@ -338,7 +338,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 @media (min-width: 1700px) { .kacheln { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; } }
 @media (min-width: 2200px) {
   .kacheln { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; } .kachel > .haupt { gap: 5px; }
-  .kachel .platz { max-height: 70px; } .kachel .bild { width: min(70px, 100cqh); height: min(70px, 100cqh); font-size: min(60px, 85cqh); } .kachel .name { font-size: 17px; hyphenate-limit-chars: auto 3 4; -webkit-hyphenate-limit-after: 4; } .kachel .notiz { font-size: 15px; }
+  .kachel .platz { max-height: 70px; } .kachel .bild { width: min(70px, 100cqh); height: min(70px, 100cqh); font-size: min(60px, 85cqh); } .kachel .name { font-size: 17px; hyphenate-limit-chars: auto 3 4; -webkit-hyphenate-limit-before: 3; -webkit-hyphenate-limit-after: 4; } .kachel .notiz { font-size: 15px; }
 }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   .kachel > .haupt:hover, #links .karte:not([aria-current]):hover { box-shadow: 0 2px 4px rgb(20 22 40 / .06), 0 8px 22px rgb(20 22 40 / .12); } .kurz .haupt:hover .bild { transform: scale(1.07); }
