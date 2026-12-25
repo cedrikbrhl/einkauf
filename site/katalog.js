@@ -4,6 +4,7 @@
 // „Tempeh@rewe“: Startladen, wo er von dem der Kategorie abweicht. Lidl ist der Grundbedarf, REWE das Besondere.
 // Das Zeichen soll den Artikel zeigen, nicht einen anderen: Fehlt ein passendes Emoji, steht „bild:…“ für ein eigenes aus zeichnungen/bilder.js.
 import { verzeichnis, ohneFloskeln, kernwoerter, zusammensetzungen } from './finden.js';
+import { zweck } from './zweck.js';
 
 const LISTE = {
   'Obst und Gemüse': `🍎 Äpfel|Apfel; 🍐 Birnen; 🍌 Bananen; bild:orangenhalb Orangen; bild:mandarine Mandarinen; bild:clementine Clementinen; 🍋 Zitronen; 🍋‍🟩 Limetten; 🍇 Trauben|Weintrauben; 🍓 Erdbeeren;
@@ -376,6 +377,7 @@ export function gemeinteArtikel(name) {
   const id = normalisiere(name), blank = ohneFloskeln(id), kern = kernwoerter(id), aus = new Set(), dazu = (a) => { if (a) aus.add(a); };
   if (!id) return [];
   if (blank && blank !== id) dazu(katalogArtikel(blank.replaceAll('-', ' ')));
+  if (!aus.size) for (const n of zweck(id)) dazu(katalogArtikel(n));
   for (const v of zusammensetzungen(kern)) dazu(nachId.get(v) || nachZusammen.get(v));
   dazu(treffer(name)); if (blank) dazu(treffer(blank.replaceAll('-', ' ')));
   for (const w of kern) dazu(katalogArtikel(w));
