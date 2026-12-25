@@ -2,7 +2,8 @@
 // `nr` zählt hoch. Solange jemand die neueste Nummer nicht gesehen hat, sitzt am Einstellungsknopf ein kleiner Punkt.
 export const NEUES = [
   { nr: 2, am: '2026-12-25', punkte: [
-    ['bild:windeln', 'Viel mehr Bilder', 'Fleisch, Fisch, Baby, Haustier, Gewürze und Weihnachtsgebäck: Rund 130 Artikel haben jetzt ein eigenes Bild. Auch das, was schon auf deiner Liste steht.'],
+    ['🥐', 'Alle Bilder neu', 'Rund 650 Bilder sind neu gezeichnet, viel echter als vorher. Auch die auf deiner Liste.'],
+    ['bild:suppengruen', 'Kennt viel mehr', 'Kauyo kennt jetzt rund 1.500 Artikel, von Suppengrün bis Adventskalender. Tippe einfach los.'],
     ['bild:geschenkpapier', 'Fehlt noch ein Bild?', 'Dann fragt Kauyo einmal, ob es das Wort melden darf. So kann das Bild nachkommen.'],
   ] },
   { nr: 1, am: '2026-12-24', punkte: [

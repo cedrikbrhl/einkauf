@@ -31,7 +31,7 @@ const LISTE = {
     Rosinenschnecken; 🥪 Sandwich`,
   Kühlregal: `bild:sojamilch Sojamilch|Sojadrink; bild:hafermilch Hafermilch|Haferdrink, Barista Hafer|Barista; bild:mandelmilch Mandelmilch|Mandeldrink; 🥛 Milch; bild:pflanzendrink Pflanzendrink|Pflanzenmilch,
     Reisdrink|Reismilch@dm, Kokosdrink@dm, Cashewdrink|Cashewmilch@dm, Erbsendrink|Erbsenmilch@dm, Dinkeldrink|Dinkelmilch@dm; bild:hummus Hummus; bild:sojajoghurt Sojajoghurt; bild:joghurt Joghurt|Jogurt|Yoghurt;
-    bild:skyr Skyr; bild:quark Quark|Speisequark|Topfen, Magerquark; bild:schmand Schmand; bild:sauresahne Saure Sahne|Sauerrahm|Sour Cream|Smetana; bild:cremefraiche Crème fraîche; bild:kefir Kefir, Buttermilch;
+    bild:skyr Skyr; bild:quark Quark|Speisequark|Topfen, Magerquark; bild:schmand Schmand; bild:sauresahne Saure Sahne|Sauerrahm|Sour Cream|Smetana; bild:cremefraiche Crème fraîche; bild:kefir Kefir; bild:buttermilch Buttermilch;
     bild:trinkjoghurt Trinkjoghurt|Joghurtdrink, Actimel; bild:ayran Ayran; bild:proteinshake Proteinshake|Eiweißshake|Proteindrink; bild:milchreis Milchreis, Grießbrei|Grießpudding; bild:frischkaese Frischkäse,
     Philadelphia, Labneh@rewe; bild:aufstrich Aufstrich; 🍮 Pudding; bild:guacamole Guacamole; bild:zaziki Zaziki|Tzatziki|Tsatsiki|Zatziki; bild:kartoffelsalat Kartoffelsalat; bild:fleischsalat Fleischsalat,
     Eiersalat, Geflügelsalat, Heringssalat, Feinkostsalat; bild:krautsalat Krautsalat|Weißkrautsalat, Coleslaw; bild:nudeln Nudelsalat; bild:weinblaetter Weinblätter|Gefüllte Weinblätter|Dolma|Dolmades@rewe;
@@ -74,14 +74,14 @@ const LISTE = {
     bild:weissebohnen Weiße Bohnen@rewe, Dicke Bohnen|Ackerbohnen|Saubohnen@rewe, Riesenbohnen|Gigantes@rewe, Limabohnen@rewe; bild:mungbohnen Mungbohnen@rewe; bild:sojaschnetzel Sojaschnetzel@rewe;
     bild:passata Passierte Tomaten|Passata|Tomaten passiert; bild:gehacktetomaten Gehackte Tomaten|Dosentomaten|Stückige Tomaten|Tomaten stückig|Tomaten Dose, Pizzatomaten,
     Ganze Tomaten|Geschälte Tomaten|Schältomaten; bild:tomatenmark Tomatenmark; bild:tomatensosse Tomatensoße|Pastasoße|Nudelsoße, Bolognese|Bolognesesoße, Arrabbiata, Pizzasoße, Napoli;
-    bild:bratensosse Bratensoße|Dunkle Soße, Soße, Rahmsoße, Jägersoße, Pfeffersoße, Soßenbinder, Soßenpulver; bild:hollandaise Sauce Hollandaise|Hollandaise|Spargelsoße, Käsesoße|Käsedip;
+    bild:bratensosse Bratensoße|Dunkle Soße, Soße, Rahmsoße, Jägersoße, Pfeffersoße, Soßenbinder, Soßenpulver; bild:hollandaise Sauce Hollandaise|Hollandaise|Spargelsoße; bild:kaesesosse Käsesoße|Käsedip;
     bild:kokosmilch Kokosmilch; bild:kokosoel Kokosöl, Kokosfett, Palmin; bild:kokosraspeln Kokosraspeln|Kokosflocken, Kokoschips@dm; bild:dosenmais Dosenmais;
     bild:erbsenmoehren Erbsen und Möhren|Erbsen und Karotten|Möhren und Erbsen|Erbsen Möhren, Leipziger Allerlei; bild:pesto Pesto; bild:ajvar Ajvar, Paprikamark|Biber Salcasi@rewe;
     bild:trockentomaten Getrocknete Tomaten; bild:ketchup Ketchup|Ketschup; bild:bbq Barbecuesoße|BBQ-Soße|BBQ, Grillsoße; bild:salsa Salsa|Salsa Dip|Tacosoße, Dip; bild:mangochutney Mango-Chutney|Chutney@rewe;
     bild:sweetchili Sweet-Chili-Soße|Sweet Chili|Süße Chilisoße, Süß-Sauer-Soße|Süßsaure Soße; 🫒 Oliven; bild:olivenoel Olivenöl; bild:kapern Kapern@rewe; bild:jalapenos Jalapeños;
     bild:artischocke Artischockenherzen@rewe; bild:sonnenblumenoel Sonnenblumenöl; bild:sonnenblumenkerne Sonnenblumenkerne; bild:rapsoel Rapsöl; bild:oel Öl|Speiseöl|Pflanzenöl, Bratöl, Frittieröl, Leinöl,
     Kürbiskernöl@rewe, Walnussöl@rewe, Erdnussöl@rewe; bild:butterschmalz Butterschmalz, Schmalz|Schweineschmalz|Griebenschmalz, Ghee@rewe, Bratfett; bild:sesamoel Sesamöl@rewe; bild:kuerbiskerne Kürbiskerne;
-    bild:essig Essig; bild:balsamico Balsamico|Balsamicoessig|Aceto Balsamico, Balsamicocreme|Crema di Balsamico; bild:sojasosse Sojasoße, Tamari@rewe; bild:ketjap Ketjap Manis@rewe, Teriyakisoße|Teriyaki@rewe,
+    bild:essig Essig; bild:balsamico Balsamico|Balsamicoessig|Aceto Balsamico, Balsamicocreme|Crema di Balsamico; bild:sojasosse Sojasoße, Tamari@rewe; bild:ketjap Ketjap Manis@rewe; bild:wuerzsosse Teriyakisoße|Teriyaki@rewe,
     Hoisinsoße|Hoisin@asia, Worcestersoße@rewe, Speisewürze, Maggi; bild:fischsauce Fischsauce|Fischsoße@rewe; bild:austernsauce Austernsauce|Austernsoße@rewe; bild:reisessig Reisessig@rewe; bild:mirin Mirin@rewe,
     Reiswein|Kochwein|Shaoxing@asia, Sake@rewe; bild:misopaste Misopaste|Miso@rewe; bild:scharf Sriracha@rewe, Chilisoße|Hot Sauce|Scharfe Soße, Tabasco; bild:sambal Sambal Oelek@rewe, Harissa@rewe;
     bild:gochujang Gochujang@rewe; bild:chiliflocken Chiliflocken, Pul Biber@rewe, Gochugaru@asia; bild:chilioel Chiliöl|Chili Oil@asia, Chili Crisp@asia;
@@ -91,12 +91,11 @@ const LISTE = {
     Cayennepfeffer, Sumach@rewe; bild:kreuzkuemmel Kreuzkümmel|Cumin@rewe, Kümmel, Fenchelsamen, Koriandersamen@rewe, Anis@rewe; bild:kurkuma Kurkuma@rewe; bild:zimt Zimt; bild:kalanamak Kala Namak@rewe;
     bild:hefeflocken Hefeflocken@dm; bild:oregano Oregano, Italienische Kräuter, Kräuter der Provence, Bohnenkraut, Estragon, Zatar|Zaatar@rewe; bild:majoran Majoran; bild:muskat Muskat|Muskatnuss;
     bild:lorbeer Lorbeerblätter; bild:nelken Nelken; bild:currypulver Curry|Currypulver; bild:currypaste Currypaste@rewe; bild:gemuesebruehe Gemüsebrühe|Gemüsebrühpulver,
-    Brühe|Brühwürfel|Brühpulver|Bouillon|Suppenwürfel, Gemüsefond|Fond@rewe; bild:fixtuete Fix-Tüte|Fixprodukt, Maggi Fix, Knorr Fix, Fix für Bolognese, Tütensoße; bild:mehl Mehl;
+    Brühe|Brühwürfel|Brühpulver|Bouillon|Suppenwürfel, Gemüsefond|Fond@rewe; bild:fixtuete Fix-Tüte|Fixprodukt, Maggi Fix, Knorr Fix, Fix für Bolognese, Tütensoße; bild:mehl Mehl, Brotbackmischung;
     bild:staerke Speisestärke|Maisstärke|Stärke, Mondamin, Kartoffelstärke|Kartoffelmehl; bild:paniermehl Paniermehl|Semmelbrösel|Brösel|Weckmehl; bild:panko Panko@rewe; bild:zucker Zucker, Erythrit@dm,
     Xylit|Birkenzucker@dm; bild:braunerzucker Brauner Zucker, Rohrzucker|Rohrohrzucker, Kandis|Kandiszucker, Kokosblütenzucker@dm; bild:gelierzucker Gelierzucker|Einmachzucker; bild:suessstoff Süßstoff, Stevia@dm;
-    bild:puderzucker Puderzucker; bild:vanillezucker Vanillezucker|Vanillinzucker, Vanilleschote, Vanillearoma|Vanilleextrakt; bild:puddingpulver Puddingpulver, Vanillesoßenpulver; bild:backmischung Backmischung,
-    Brotbackmischung; bild:backpulver Backpulver; bild:hefe Hefe; bild:natron Natron; bild:kuvertuere Kuvertüre, Kuchenglasur|Schokoglasur, Backschokolade|Blockschokolade; bild:streusel Schokostreusel|Streusel,
-    Schokotropfen|Schokodrops; bild:lebensmittelfarbe Lebensmittelfarbe, Eierfarben|Ostereierfarbe; bild:gelatine Gelatine|Blattgelatine; bild:agaragar Agar-Agar; bild:tortenguss Tortenguss;
+    bild:puderzucker Puderzucker; bild:vanillezucker Vanillezucker|Vanillinzucker, Vanilleschote, Vanillearoma|Vanilleextrakt; bild:puddingpulver Puddingpulver; bild:vanillesosse Vanillesoßenpulver; bild:backmischung Backmischung; bild:backpulver Backpulver; bild:hefe Hefe; bild:natron Natron; bild:kuvertuere Kuvertüre, Kuchenglasur|Schokoglasur, Backschokolade|Blockschokolade; bild:schokostreusel Schokostreusel|Streusel,
+    Schokotropfen|Schokodrops; bild:streusel Bunte Streusel|Zuckerstreusel|Regenbogenstreusel; bild:lebensmittelfarbe Lebensmittelfarbe, Eierfarben|Ostereierfarbe; bild:gelatine Gelatine|Blattgelatine; bild:agaragar Agar-Agar; bild:tortenguss Tortenguss;
     bild:tortenboden Tortenboden|Biskuitboden|Obstboden|Wiener Boden; bild:loeffelbiskuits Löffelbiskuits; bild:marzipan Marzipan; bild:agavendicksaft Agavendicksaft@rewe; 🍯 Honig; bild:ahornsirup Ahornsirup;
     bild:marmelade Marmelade|Konfitüre, Pflaumenmus; bild:apfelmus Apfelmus; bild:senf Senf; bild:mayo Mayo|Mayonnaise|Majo, Aioli, Knoblauchsoße; bild:salatdressing Salatdressing|Dressing|Salatsoße,
     Caesar Dressing, Joghurtdressing, Burgersoße, Cocktailsoße; bild:remoulade Remoulade; bild:erdnussmus Erdnussmus|Erdnussbutter, Erdnusssoße|Satésoße@asia; bild:mandelmus Mandelmus@rewe, Cashewmus@dm,
