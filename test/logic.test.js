@@ -791,7 +791,7 @@ test('Erinnerungen: am Namen erkannt, stehen für sich und gelten überall, bis 
   for (const n of ['Pfand wegbringen', 'Altbatterien zurückgeben', 'Altbatterien', 'Pfand', 'neue CO2 Kartusche für den Sodastream', 'CO₂-Zylinder tauschen', 'Leergut', 'Paket abholen', 'Retoure']) assert.equal(L.istMerk(n), true, n);
   for (const n of ['Pfannkuchen', 'Pfanne', 'Batterien', 'Brot', 'Altbier', 'Gebäck', 'Holzkohle', 'Kakao', 'Nudeln', 'Papier', 'Milch']) assert.equal(L.istMerk(n), false, n);
   let s = mit('Hummus', 'Pfand wegbringen');
-  assert.equal(planer(s, 'pfand-wegbringen'), 'egal'); assert.equal(L.artikelVon(s, 'pfand-wegbringen').symbol, '🔔');
+  assert.equal(planer(s, 'pfand-wegbringen'), 'egal'); assert.equal(L.artikelVon(s, 'pfand-wegbringen').symbol, 'bild:pfandflaschen');
   assert.deepEqual(L.merkzettel(s, 'alle', T0).map((k) => k.id), ['pfand-wegbringen']);
   assert.equal(L.merkzettel(s, 'dm', T0).length, 1);
   assert.deepEqual(L.ansicht(s, 'alle', T0).gruppen.map((g) => g.laden), ['lidl']);

@@ -5,90 +5,225 @@
 // Das Zeichen soll den Artikel zeigen, nicht einen anderen: Fehlt ein passendes Emoji, steht „bild:…“ für ein eigenes aus zeichnungen/bilder.js.
 const LISTE = {
   'Obst und Gemüse': `🍎 Äpfel|Apfel; 🍐 Birnen; 🍌 Bananen; bild:orangenhalb Orangen; bild:mandarine Mandarinen; bild:clementine Clementinen; 🍋 Zitronen; 🍋‍🟩 Limetten; 🍇 Trauben|Weintrauben; 🍓 Erdbeeren;
-    🫐 Heidelbeeren|Blaubeeren; bild:himbeere Himbeeren; bild:brombeere Brombeeren; 🍒 Kirschen; 🍑 Pfirsiche; bild:nektarine Nektarinen; bild:aprikose Aprikosen; bild:pflaume Pflaumen, Zwetschgen|Zwetschken; bild:johannisbeere Johannisbeeren; bild:stachelbeere Stachelbeeren@rewe; 🥝 Kiwi;
-    🥭 Mango; 🍍 Ananas; bild:granatapfel Granatapfel|Granatäpfel; bild:kaki Kaki; bild:feige Feigen@rewe; bild:papaya Papaya@rewe; bild:maracuja Maracuja|Passionsfrucht@rewe; bild:litschi Litschis@rewe; 🥥 Kokosnuss@rewe;
-    bild:grapefruit Grapefruit; bild:pomelo Pomelo; bild:quitte Quitten@rewe; bild:rhabarber Rhabarber; 🍈 Melone; 🍉 Wassermelone; 🥑 Avocado; 🍅 Tomaten; bild:cherrytomaten Cherrytomaten; 🥒 Gurke|Gurken|Salatgurke; bild:zucchini Zucchini; 🫑 Paprika; 🌶️ Chili;
-    bild:peperoni Peperoni; 🥕 Möhren|Karotten|Mohrrüben; 🥔 Kartoffeln; 🍠 Süßkartoffeln; bild:rotebete Rote Bete|Rote Beete; bild:radieschen Radieschen; bild:rettich Rettich; bild:meerrettich Meerrettich; bild:pastinake Pastinaken@rewe; bild:petersilienwurzel Petersilienwurzel@rewe;
-    bild:steckruebe Steckrüben@rewe; bild:topinambur Topinambur@rewe; bild:schwarzwurzel Schwarzwurzeln@rewe; 🥦 Brokkoli;
-    bild:blumenkohl Blumenkohl; 🥬 Salat, Kopfsalat; bild:eisbergsalat Eisbergsalat; bild:feldsalat Feldsalat; bild:rucola Rucola; bild:chicoree Chicorée; bild:radicchio Radicchio@rewe; bild:endivie Endiviensalat|Endivie; bild:spinat Spinat; bild:mangold Mangold@rewe;
-    bild:gruenkohl Grünkohl; bild:weisskohl Weißkohl; bild:rotkohl Rotkohl; bild:spitzkohl Spitzkohl@rewe; bild:wirsing Wirsing@rewe; bild:chinakohl Chinakohl@rewe; bild:pakchoi Pak Choi@rewe;
-    bild:rosenkohl Rosenkohl@rewe; bild:kohlrabi Kohlrabi; bild:lauch Lauch|Porree; bild:stangensellerie Stangensellerie|Staudensellerie@rewe; bild:sellerie Sellerie|Knollensellerie; bild:fenchel Fenchel@rewe; bild:artischocke Artischocken@rewe;
-    bild:spargel Spargel; 🧅 Zwiebeln; bild:rotezwiebel Rote Zwiebeln; bild:schalotte Schalotten@rewe; bild:fruehlingszwiebel Frühlingszwiebeln|Lauchzwiebeln; 🧄 Knoblauch; 🫚 Ingwer;
-    🍆 Aubergine; bild:kuerbis Kürbis; bild:hokkaido Hokkaido@rewe; bild:butternut Butternut|Butternusskürbis@rewe; bild:champignon Champignons; bild:pilze Pilze; bild:pfifferling Pfifferlinge@rewe; bild:kraeuterseitling Kräuterseitlinge@rewe; bild:shiitake Shiitake@rewe;
-    🌽 Mais|Maiskolben; 🫛 Erbsen; bild:zuckerschoten Zuckerschoten@rewe; bild:edamame Edamame@rewe; bild:bohnen Grüne Bohnen; bild:basilikum Basilikum; bild:petersilie Petersilie;
-    bild:schnittlauch Schnittlauch; bild:koriander Koriander@rewe; bild:minze Minze@rewe; bild:rosmarin Rosmarin@rewe; bild:thymian Thymian@rewe; bild:salbei Salbei@rewe; bild:dill Dill@rewe;
-    bild:zitronengras Zitronengras@rewe; bild:sprossen Sprossen@rewe; 🌱 Kresse@rewe`,
-  Brot: `bild:brotlaib Brot; 🍞 Toast|Toastbrot; bild:knaeckebrot Knäckebrot; bild:pumpernickel Pumpernickel@rewe; 🥖 Baguette; bild:ciabatta Ciabatta; bild:broetchen Brötchen|Semmeln; 🥯 Bagels@rewe;
-    bild:buns Burger Buns|Burgerbrötchen|Hamburgerbrötchen@rewe; 🥨 Laugengebäck|Laugenstangen, Brezeln|Laugenbrezeln; bild:wraps Wraps, Tortillas; bild:fladenbrot Fladenbrot@rewe; bild:naan Naan@rewe;
-    bild:pita Pita@rewe; 🥐 Croissants; 🍰 Kuchen; bild:hefezopf Hefezopf; 🍩 Donuts; bild:berliner Berliner|Krapfen; 🧁 Muffins; 🧇 Waffeln`,
-  Kühlregal: `bild:sojamilch Sojamilch|Sojadrink; bild:hafermilch Hafermilch|Haferdrink; bild:mandelmilch Mandelmilch|Mandeldrink; 🥛 Milch; bild:pflanzendrink Pflanzendrink|Pflanzenmilch;
-    bild:hummus Hummus; bild:sojajoghurt Sojajoghurt; bild:joghurt Joghurt; bild:skyr Skyr; bild:quark Quark|Speisequark, Magerquark; bild:schmand Schmand; bild:cremefraiche Crème fraîche; bild:kefir Kefir, Buttermilch; bild:trinkjoghurt Trinkjoghurt, Actimel;
-    bild:milchreis Milchreis; bild:frischkaese Frischkäse; bild:aufstrich Aufstrich; 🍮 Pudding; bild:guacamole Guacamole; 🧆 Falafel;
-    bild:margarine Margarine; 🧈 Butter; bild:kaesevegan Veganer Käse; 🧀 Käse, Emmentaler; bild:gouda Gouda, Edamer; bild:camembert Camembert, Brie; bild:halloumi Halloumi|Grillkäse; bild:ricotta Ricotta; bild:mascarpone Mascarpone;
-    bild:huettenkaese Hüttenkäse|Körniger Frischkäse; bild:feta Feta; bild:mozzarella Mozzarella; bild:parmesan Parmesan; bild:raeuchertofu Räuchertofu; bild:tofu Tofu;
-    bild:tempeh Tempeh@rewe; bild:seidentofu Seidentofu@rewe; bild:kimchi Kimchi@rewe; bild:wuerstchenvegan Vegane Würstchen; bild:aufschnittvegan Veganer Aufschnitt, Vegane Wurst;
-    bild:patty Burger Patties|Veggie Burger; bild:hack Veganes Hack; bild:seitan Seitan@rewe; bild:schnitzel Schnitzel; bild:maultaschen Maultaschen;
-    bild:gnocchi Gnocchi; bild:frischepasta Frische Pasta; bild:tortellini Tortellini; bild:blaetterteig Blätterteig; bild:pizzateig Pizzateig; bild:flammkuchenteig Flammkuchenteig@rewe;
-    bild:sojasahne Sojasahne; bild:hafersahne Hafersahne; bild:kochcreme Kochcreme@rewe; bild:sahne Sahne; 🥚 Eier|Ei`,
-  'Fleisch und Fisch': `bild:hackfleisch Hackfleisch|Gehacktes, Rinderhack; bild:haehnchenbrust Hähnchenbrust, Putenbrust; 🍗 Hähnchen|Hühnchen, Hähnchenschenkel; 🥩 Steak, Filet, Rindfleisch; bild:gulasch Gulasch;
-    bild:rouladen Rouladen; bild:braten Braten; bild:gans Gans, Ente; 🍖 Rippchen|Spareribs; bild:frikadellen Frikadellen|Buletten; bild:leberkaese Leberkäse|Fleischkäse; bild:bratwurst Bratwurst|Bratwürste;
-    bild:wuerstchen Würstchen; bild:aufschnitt Aufschnitt, Wurst, Fleischwurst; bild:salami Salami; bild:mortadella Mortadella; bild:schinken Schinken, Kochschinken; 🥓 Speck, Bacon;
-    bild:leberwurst Leberwurst, Mettwurst|Teewurst; 🐟 Fisch, Forelle; bild:fischfilet Fischfilet, Kabeljau, Seelachs; bild:lachs Lachs; bild:raeucherlachs Räucherlachs; bild:thunfisch Thunfisch;
-    bild:sardinen Sardinen; bild:hering Hering|Heringe, Matjes; 🦐 Garnelen|Shrimps; bild:muscheln Muscheln; 🦑 Tintenfisch; bild:surimi Surimi`,
-  Vorrat: `bild:nudeln Nudeln, Fusilli; bild:spaetzle Spätzle; bild:spaghetti Spaghetti; bild:penne Penne; bild:lasagneplatten Lasagneplatten; bild:udon Udon@rewe; 🍜 Ramen@rewe; bild:reisnudeln Reisnudeln@rewe; bild:mienudeln Mie-Nudeln@rewe;
-    bild:glasnudeln Glasnudeln@rewe; 🍚 Reis; bild:basmati Basmatireis; bild:risottoreis Risottoreis@rewe; bild:couscous Couscous; bild:bulgur Bulgur; bild:quinoa Quinoa; bild:hirse Hirse@rewe;
-    bild:polenta Polenta@rewe; bild:reispapier Reispapier@rewe; bild:haferflocken Haferflocken; bild:muesli Müsli; bild:granola Granola; bild:cornflakes Cornflakes; bild:griess Grieß;
-    bild:kichererbsen Kichererbsen; bild:linsen Linsen; bild:rotelinsen Rote Linsen; 🫘 Kidneybohnen; bild:schwarzebohnen Schwarze Bohnen@rewe; bild:weissebohnen Weiße Bohnen@rewe;
-    bild:mungbohnen Mungbohnen@rewe; bild:sojaschnetzel Sojaschnetzel@rewe; bild:passata Passierte Tomaten|Passata; bild:gehacktetomaten Gehackte Tomaten|Dosentomaten|Stückige Tomaten;
-    bild:tomatenmark Tomatenmark; bild:tomatensosse Tomatensoße; bild:kokosmilch Kokosmilch; bild:kokosoel Kokosöl; bild:kokosraspeln Kokosraspeln|Kokosflocken; bild:dosenmais Dosenmais;
-    bild:pesto Pesto; bild:ajvar Ajvar; bild:trockentomaten Getrocknete Tomaten; bild:ketchup Ketchup; bild:bbq Barbecuesoße; 🫒 Oliven; bild:olivenoel Olivenöl; bild:kapern Kapern@rewe;
-    bild:sonnenblumenoel Sonnenblumenöl; bild:sonnenblumenkerne Sonnenblumenkerne; bild:rapsoel Rapsöl; bild:oel Öl; bild:sesamoel Sesamöl@rewe; bild:kuerbiskerne Kürbiskerne; bild:essig Essig;
-    bild:balsamico Balsamico; bild:sojasosse Sojasoße; bild:ketjap Ketjap Manis@rewe; bild:fischsauce Fischsauce|Fischsoße@rewe; bild:austernsauce Austernsauce|Austernsoße@rewe; bild:reisessig Reisessig@rewe; bild:mirin Mirin@rewe; bild:misopaste Misopaste|Miso@rewe;
-    bild:scharf Sriracha@rewe; bild:sambal Sambal Oelek@rewe; bild:gochujang Gochujang@rewe; bild:chiliflocken Chiliflocken; bild:gewuerzgurken Gewürzgurken|Essiggurken|Saure Gurken;
-    bild:sauerkraut Sauerkraut; 🧂 Salz; bild:pfeffer Pfeffer; bild:gewuerze Gewürze; bild:paprikapulver Paprikapulver; bild:kreuzkuemmel Kreuzkümmel|Cumin@rewe; bild:kurkuma Kurkuma@rewe;
-    bild:zimt Zimt; bild:kalanamak Kala Namak@rewe; bild:hefeflocken Hefeflocken@dm; bild:oregano Oregano; bild:majoran Majoran; bild:muskat Muskat|Muskatnuss; bild:lorbeer Lorbeerblätter; bild:nelken Nelken; bild:currypulver Curry; bild:currypaste Currypaste@rewe;
-    bild:gemuesebruehe Gemüsebrühe, Brühe|Brühwürfel; bild:mehl Mehl; bild:staerke Speisestärke|Maisstärke; bild:paniermehl Paniermehl|Semmelbrösel; bild:panko Panko@rewe; bild:zucker Zucker;
-    bild:puderzucker Puderzucker; bild:vanillezucker Vanillezucker; bild:backpulver Backpulver; bild:hefe Hefe; bild:natron Natron; bild:kuvertuere Kuvertüre; bild:streusel Schokostreusel|Streusel; bild:lebensmittelfarbe Lebensmittelfarbe; bild:gelatine Gelatine; bild:agaragar Agar-Agar;
-    bild:tortenguss Tortenguss; bild:marzipan Marzipan; bild:agavendicksaft Agavendicksaft@rewe; 🍯 Honig;
-    bild:ahornsirup Ahornsirup; bild:marmelade Marmelade; bild:apfelmus Apfelmus; bild:senf Senf; bild:mayo Mayo|Mayonnaise; bild:remoulade Remoulade; bild:erdnussmus Erdnussmus|Erdnussbutter;
-    bild:mandelmus Mandelmus@rewe; bild:tahini Tahini|Tahin@rewe; bild:nuesse Nüsse; bild:cashews Cashews; bild:mandeln Mandeln; bild:pistazien Pistazien; 🥜 Erdnüsse; bild:walnuesse Walnüsse;
-    bild:haselnuesse Haselnüsse; bild:pinienkerne Pinienkerne@rewe; bild:studentenfutter Studentenfutter; bild:rosinen Rosinen; bild:cranberrys Cranberrys; bild:trockenfruechte Trockenfrüchte; bild:datteln Datteln@dm; bild:chiasamen Chiasamen; bild:leinsamen Leinsamen; bild:sesam Sesam;
-    🍫 Schokolade; bild:nougatcreme Nussnougatcreme|Schokocreme|Nutella; bild:kakao Kakao; bild:muesliriegel Müsliriegel; bild:schokoriegel Schokoriegel; bild:proteinriegel Proteinriegel@dm; 🍪 Kekse; bild:zwieback Zwieback; bild:gummibaerchen Gummibärchen;
-    🍬 Bonbons; bild:lakritz Lakritz; bild:kaugummi Kaugummi; bild:chips Chips|Kartoffelchips; bild:flips Flips|Erdnussflips; bild:nachos Nachos|Tortillachips; bild:salzstangen Salzstangen; 🍿 Popcorn; bild:reiswaffeln Reiswaffeln, Maiswaffeln;
-    bild:cracker Cracker; bild:roestzwiebeln Röstzwiebeln@rewe; bild:nori Nori@rewe; bild:sushireis Sushireis@rewe; 🍲 Suppe|Tütensuppe|Dosensuppe; bild:ravioli Ravioli; bild:kartoffelpueree Kartoffelpüree|Kartoffelbrei;
-    bild:knoedel Knödel|Klöße; bild:croutons Croutons; bild:lebkuchen Lebkuchen; bild:spekulatius Spekulatius; bild:dominosteine Dominosteine; bild:stollen Stollen|Christstollen`,
-  Tiefkühl: `🍨 Eis|Eiscreme|Speiseeis; bild:mangoeis Mangoeis; 🍕 Pizza|Tiefkühlpizza; 🍟 Pommes; bild:kroketten Kroketten; bild:fischstaebchen Fischstäbchen; bild:tkerbsen TK-Erbsen|Tiefkühlerbsen; bild:tkgemuese TK-Gemüse|Tiefkühlgemüse;
-    bild:tkspinat TK-Spinat|Tiefkühlspinat; bild:tkbeeren TK-Beeren|Tiefkühlbeeren; 🧊 Eiswürfel; 🥟 Gyoza@rewe; bild:fruehlingsrollen Frühlingsrollen@rewe`,
-  Getränke: `bild:kaffeepackung Kaffee; bild:kaffeepads Kaffeepads; bild:espresso Espresso; bild:kaffeebohnen Kaffeebohnen; bild:teebeutel Tee, Schwarztee; bild:kraeutertee Kräutertee, Pfefferminztee; 🍵 Grüntee;
-    bild:wasser Wasser|Mineralwasser|Sprudel; 🧃 Saft; bild:orangensaft Orangensaft; bild:apfelsaft Apfelsaft; bild:apfelschorle Apfelschorle; bild:cola Cola; bild:limonade Limonade|Limo; bild:fanta Fanta;
-    bild:eistee Eistee; bild:spezi Spezi; bild:energydrink Energydrink|Energy Drink; bild:tonic Tonic Water|Tonic; bild:sirup Sirup; bild:smoothie Smoothie; 🧉 Mate|Club Mate; 🍺 Bier; bild:bierflasche Alkoholfreies Bier; bild:radler Radler; bild:wein Wein; bild:rotwein Rotwein; bild:weisswein Weißwein;
-    bild:wein00 Alkoholfreier Wein@rewe; 🍾 Sekt, Prosecco; bild:gluehwein Glühwein; bild:aperol Aperol; bild:rum Rum@rewe; bild:gin Gin@rewe; bild:wodka Wodka@rewe; bild:whisky Whisky|Whiskey@rewe`,
-  Drogerie: `bild:zahnpasta Zahnpasta; 🪥 Zahnbürsten; bild:zahnseide Zahnseide; bild:mundspuelung Mundspülung; bild:zahngel Elmex Gelee; bild:interdental Interdentalbürsten; bild:shampoo Shampoo;
-    bild:duschgel Duschgel; bild:spuelung Spülung; 🧴 Bodylotion; bild:handcreme Handcreme; bild:gesichtscreme Gesichtscreme; bild:sonnencreme Sonnencreme; bild:cremedose Creme;
-    bild:haargel Haargel; bild:haarcreme Haarcreme; bild:haarspray Haarspray; bild:haarkur Haarkur; bild:deo Deo; bild:linsenmittel Kontaktlinsenmittel|Kontaktlinsenflüssigkeit; bild:haarfarbe Haarfarbe; bild:haargummi Haargummis; 🧼 Seife|Handseife; bild:parfum Parfüm;
-    bild:rasierklingen Rasierklingen; 🪒 Rasierer; bild:rasierschaum Rasierschaum|Rasiergel; bild:taschentuecher Taschentücher; bild:wattepads Wattepads; bild:wattestaebchen Wattestäbchen;
-    bild:feuchttuecher Abschminktücher, Feuchttücher; bild:tampon Tampons; bild:binde Binden; bild:slipeinlage Slipeinlagen; 🩹 Pflaster; bild:b12 Vitamin B12; bild:vitamind Vitamin D; bild:vitamine Vitamine;
-    bild:tabletten Kopfschmerztabletten, Ibuprofen, Paracetamol, Aspirin; bild:nasenspray Nasenspray; bild:hustensaft Hustensaft; bild:halsbonbons Halsbonbons|Hustenbonbons;
-    bild:taschenwaermer Taschenwärmer; bild:waermflasche Wärmflasche; bild:magnesium Magnesium; bild:kondom Kondome; bild:puder Make-up; bild:mascara Mascara; 💄 Lippenstift; bild:lippenpflege Lippenpflege; 💅 Nagellack;
-    bild:nagellackentferner Nagellackentferner; bild:nagelschere Nagelschere`,
-  'Baby und Tier': `bild:windeln Windeln; bild:babybrei Babybrei|Babynahrung; bild:milchpulver Milchpulver; bild:schnuller Schnuller; bild:hundefutter Hundefutter; bild:katzenfutter Katzenfutter;
-    bild:katzenstreu Katzenstreu; bild:leckerlis Leckerlis; bild:vogelfutter Vogelfutter`,
-  Haushalt: `🧻 Toilettenpapier|Klopapier|WC-Papier; bild:kuechenrolle Küchenrolle|Küchenpapier; bild:servietten Servietten; bild:muellbeutel Müllbeutel|Mülltüten; bild:biobeutel Biobeutel; 🧽 Schwämme;
-    bild:putzlappen Putzlappen; bild:spueltuecher Spültücher; bild:spuelmittel Spülmittel; bild:allzweck Allzweckreiniger; bild:reiniger Reiniger; bild:entkalker Entkalker;
-    bild:badreiniger Badreiniger; bild:glasreiniger Glasreiniger; bild:wcreiniger WC-Reiniger; bild:scheuermilch Scheuermilch; bild:essigessenz Essigessenz; 🧹 Besen; bild:waescheklammern Wäscheklammern; bild:zitronensaeure Zitronensäure; 🧤 Gummihandschuhe|Putzhandschuhe; bild:waschmittel Waschmittel;
-    bild:pods Ariel Pods; bild:weichspueler Weichspüler; bild:fleckenentferner Fleckenentferner; bild:spueltabs Spülmaschinentabs|Geschirrspültabs; bild:klarspueler Klarspüler;
-    bild:spuelsalz Spülmaschinensalz; bild:backpapier Backpapier; bild:folie Alufolie; bild:frischhaltefolie Frischhaltefolie; bild:gefrierbeutel Gefrierbeutel; bild:butterbrotpapier Butterbrotpapier; bild:strohhalme Strohhalme|Trinkhalme; bild:zahnstocher Zahnstocher; 🕯️ Kerzen;
-    bild:teelichter Teelichter; 🔋 Batterien; bild:kaffeefilter Kaffeefilter; bild:wasserfilter Brita Filter; bild:staubbeutel Staubsaugerbeutel; bild:streichhoelzer Streichhölzer; bild:feuerzeug Feuerzeug; bild:grillkohle Grillkohle; bild:grillanzuender Grillanzünder`,
-  Baumarkt: `🔩 Schrauben; bild:duebel Dübel; bild:naegel Nägel; 🪝 Haken; bild:wandfarbe Wandfarbe|Farbe; bild:holzlack Holzlack; 🖌️ Pinsel; bild:farbrolle Farbrolle; bild:abdeckfolie Abdeckfolie;
-    bild:klebeband Malerkrepp; 🪛 Schraubendreher; bild:bohrer Bohrer; 🔨 Hammer; bild:fliesenkleber Fliesenkleber; bild:silikon Silikon; bild:spachtel Spachtelmasse; bild:leiste Holzleiste;
-    bild:holzplatte Holzplatte; 💡 Glühbirnen|LED-Lampe|Glühlampen; bild:blumenerde Blumenerde; bild:blumentopf Blumentopf; bild:duenger Dünger; bild:zollstock Zollstock; 🔒 Vorhängeschloss;
-    bild:klebeband2 Klebeband|Tesafilm; bild:kabelbinder Kabelbinder; bild:sekundenkleber Sekundenkleber`,
-  Elektronik: `bild:ladekabel Ladekabel; bild:netzteil Netzteil; bild:verlaengerung Verlängerungskabel; bild:steckdosenleiste Mehrfachsteckdose; bild:hdmi HDMI-Kabel; 🎧 Kopfhörer;
-    bild:patronen Druckerpatronen; 📄 Druckerpapier; bild:usbstick USB-Stick; bild:sdkarte Speicherkarte; 🖱️ Computermaus; ⌨️ Tastatur; 🔋 Akkus; bild:powerbank Powerbank;
-    bild:handyhuelle Handyhülle; bild:displayschutz Displayschutz`,
-  Reise: `🛂 Reisepass; 🪪 Personalausweis; 🎫 Tickets; 👙 Badesachen; bild:strandtuch Strandtuch; 🕶️ Sonnenbrille; 👒 Sonnenhut; bild:netzteil Ladegerät; bild:reiseadapter Reiseadapter; 🧳 Koffer;
-    🎒 Rucksack; 👕 T-Shirts; 🧦 Socken; 🩲 Unterwäsche; 🩳 Kurze Hosen; bild:regenjacke Regenjacke; 🥾 Wanderschuhe; 🧤 Handschuhe; ☂️ Regenschirm; 👝 Kulturbeutel; bild:reiseapotheke Reiseapotheke; 📖 Buch; 📷 Kamera`,
-  Sonstiges: `💐 Blumen; 📁 Ordner@andere; ✏️ Stifte@andere; 📓 Schreibblock@andere; bild:geschenkpapier Geschenkpapier@dm; 💌 Karte@dm; 📰 Zeitung@rewe; bild:briefmarken Briefmarken@andere; ✉️ Briefumschläge@andere; bild:pfandbon Pfandbon; 🚬 Zigaretten@rewe`,
+    🫐 Heidelbeeren|Blaubeeren, Beeren; bild:himbeere Himbeeren; bild:brombeere Brombeeren; 🍒 Kirschen; 🍑 Pfirsiche; bild:nektarine Nektarinen; bild:aprikose Aprikosen|Marillen; bild:pflaume Pflaumen,
+    Zwetschgen|Zwetschken; bild:johannisbeere Johannisbeeren|Ribisel|Träuble; bild:stachelbeere Stachelbeeren@rewe; 🥝 Kiwi; 🥭 Mango; 🍍 Ananas; bild:granatapfel Granatapfel|Granatäpfel; bild:kaki Kaki;
+    bild:feige Feigen@rewe; bild:papaya Papaya@rewe; bild:maracuja Maracuja|Passionsfrucht@rewe; bild:litschi Litschis@rewe; 🥥 Kokosnuss@rewe; bild:maronen Maronen|Esskastanien|Maroni@rewe;
+    bild:grapefruit Grapefruit; bild:pomelo Pomelo; bild:quitte Quitten@rewe; bild:rhabarber Rhabarber; 🍈 Melone; 🍉 Wassermelone; 🥑 Avocado|Avokado; 🍅 Tomaten|Paradeiser; bild:cherrytomaten Cherrytomaten;
+    🥒 Gurke|Gurken|Salatgurke; bild:zucchini Zucchini|Zuchini|Zuccini; 🫑 Paprika, Paprikamix, Spitzpaprika; 🌶️ Chili|Chilischoten; bild:peperoni Peperoni, Pimientos|Bratpaprika|Pimientos de Padrón@rewe;
+    🥕 Möhren|Karotten|Mohrrüben|Gelbe Rüben|Rüebli; 🥔 Kartoffeln|Erdäpfel|Grumbeeren, Drillinge; 🍠 Süßkartoffeln; bild:rotebete Rote Bete|Rote Beete; bild:radieschen Radieschen; bild:rettich Rettich|Daikon;
+    bild:meerrettich Meerrettich|Kren; bild:pastinake Pastinaken@rewe; bild:petersilienwurzel Petersilienwurzel@rewe; bild:steckruebe Steckrüben@rewe; bild:topinambur Topinambur@rewe;
+    bild:schwarzwurzel Schwarzwurzeln@rewe; 🥦 Brokkoli|Broccoli, Brokkolini|Bimi@rewe; bild:blumenkohl Blumenkohl|Karfiol; 🥬 Salat, Kopfsalat, Romanasalat|Romana|Salatherzen, Salatmischung|Salatmix, Lollo Rosso;
+    bild:eisbergsalat Eisbergsalat; bild:feldsalat Feldsalat|Ackersalat|Rapunzelsalat|Vogerlsalat; bild:rucola Rucola|Ruccola|Rukola; bild:chicoree Chicorée; bild:radicchio Radicchio@rewe;
+    bild:endivie Endiviensalat|Endivie; bild:spinat Spinat, Bärlauch@rewe; bild:mangold Mangold@rewe; bild:gruenkohl Grünkohl; bild:weisskohl Weißkohl|Weißkraut, Kohl; bild:rotkohl Rotkohl|Rotkraut|Blaukraut;
+    bild:spitzkohl Spitzkohl@rewe; bild:wirsing Wirsing@rewe; bild:chinakohl Chinakohl@rewe; bild:pakchoi Pak Choi@rewe; bild:rosenkohl Rosenkohl@rewe; bild:kohlrabi Kohlrabi; bild:lauch Lauch|Porree;
+    bild:stangensellerie Stangensellerie|Staudensellerie@rewe; bild:sellerie Sellerie|Knollensellerie; bild:fenchel Fenchel@rewe; bild:artischocke Artischocken@rewe; bild:spargel Spargel; 🧅 Zwiebeln,
+    Gemüsezwiebeln; bild:rotezwiebel Rote Zwiebeln; bild:schalotte Schalotten@rewe; bild:fruehlingszwiebel Frühlingszwiebeln|Lauchzwiebeln; 🧄 Knoblauch|Knobi|Knoblauchzehen; 🫚 Ingwer; 🍆 Aubergine;
+    bild:kuerbis Kürbis; bild:hokkaido Hokkaido@rewe; bild:butternut Butternut|Butternusskürbis@rewe; bild:champignon Champignons; bild:pilze Pilze|Schwammerl; bild:pfifferling Pfifferlinge|Eierschwammerl@rewe;
+    bild:kraeuterseitling Kräuterseitlinge@rewe; bild:shiitake Shiitake@rewe; 🌽 Mais|Maiskolben|Kukuruz; 🫛 Erbsen; bild:zuckerschoten Zuckerschoten|Zuckererbsen@rewe; bild:edamame Edamame@rewe;
+    bild:bohnen Grüne Bohnen|Fisolen|Buschbohnen|Stangenbohnen, Bohnen, Prinzessbohnen, Wachsbohnen, Brechbohnen; bild:basilikum Basilikum; bild:petersilie Petersilie, Kräuter; bild:schnittlauch Schnittlauch;
+    bild:koriander Koriander@rewe; bild:minze Minze@rewe; bild:rosmarin Rosmarin@rewe; bild:thymian Thymian@rewe; bild:salbei Salbei@rewe; bild:dill Dill@rewe; bild:zitronengras Zitronengras@rewe;
+    bild:sprossen Sprossen@rewe; 🌱 Kresse@rewe; bild:obstmix Obst|Früchte, Obstsalat; bild:gemuesemix Gemüse, Ofengemüse|Grillgemüse; bild:suppengruen Suppengrün|Suppengemüse|Suppenbund|Wurzelgemüse|Wurzelwerk`,
+  Brot: `bild:brotlaib Brot; 🍞 Toast|Toastbrot; bild:knaeckebrot Knäckebrot; bild:pumpernickel Pumpernickel@rewe; 🥖 Baguette|Baguett; bild:ciabatta Ciabatta;
+    bild:broetchen Brötchen|Semmeln|Schrippen|Wecken|Weckle|Weckerl|Rundstücke; bild:milchbroetchen Milchbrötchen|Milchwecken, Rosinenbrötchen, Schokobrötchen; 🥯 Bagels@rewe;
+    bild:buns Burger Buns|Burgerbrötchen|Hamburgerbrötchen@rewe; bild:hotdogbun Hot-Dog-Brötchen|Hot-Dog-Buns, Hot Dogs|Hot Dog; 🥨 Laugengebäck|Laugenstangen, Brezeln|Laugenbrezeln|Brezen|Brezn; bild:wraps Wraps,
+    Tortillas, Dürüm, Lavash@rewe, Chapati|Roti@rewe; bild:fladenbrot Fladenbrot@rewe, Pide; bild:naan Naan@rewe; bild:pita Pita@rewe; 🥐 Croissants; 🍰 Kuchen, Torte; 🎂 Geburtstagstorte|Geburtstagskuchen;
+    bild:hefezopf Hefezopf|Osterzopf|Zopf, Brioche, Rosinenstuten|Stuten; 🍩 Donuts; bild:berliner Berliner|Krapfen|Kreppel|Fastnachtsküchle; 🧁 Muffins; 🧇 Waffeln; bild:zimtschnecke Zimtschnecken, Franzbrötchen,
+    Rosinenschnecken; 🥪 Sandwich`,
+  Kühlregal: `bild:sojamilch Sojamilch|Sojadrink; bild:hafermilch Hafermilch|Haferdrink, Barista Hafer|Barista; bild:mandelmilch Mandelmilch|Mandeldrink; 🥛 Milch; bild:pflanzendrink Pflanzendrink|Pflanzenmilch,
+    Reisdrink|Reismilch@dm, Kokosdrink@dm, Cashewdrink|Cashewmilch@dm, Erbsendrink|Erbsenmilch@dm, Dinkeldrink|Dinkelmilch@dm; bild:hummus Hummus; bild:sojajoghurt Sojajoghurt; bild:joghurt Joghurt|Jogurt|Yoghurt;
+    bild:skyr Skyr; bild:quark Quark|Speisequark|Topfen, Magerquark; bild:schmand Schmand; bild:sauresahne Saure Sahne|Sauerrahm|Sour Cream|Smetana; bild:cremefraiche Crème fraîche; bild:kefir Kefir, Buttermilch;
+    bild:trinkjoghurt Trinkjoghurt|Joghurtdrink, Actimel; bild:ayran Ayran; bild:proteinshake Proteinshake|Eiweißshake|Proteindrink; bild:milchreis Milchreis, Grießbrei|Grießpudding; bild:frischkaese Frischkäse,
+    Philadelphia, Labneh@rewe; bild:aufstrich Aufstrich; 🍮 Pudding; bild:guacamole Guacamole; bild:zaziki Zaziki|Tzatziki|Tsatsiki|Zatziki; bild:kartoffelsalat Kartoffelsalat; bild:fleischsalat Fleischsalat,
+    Eiersalat, Geflügelsalat, Heringssalat, Feinkostsalat; bild:krautsalat Krautsalat|Weißkrautsalat, Coleslaw; bild:nudeln Nudelsalat; bild:weinblaetter Weinblätter|Gefüllte Weinblätter|Dolma|Dolmades@rewe;
+    🧆 Falafel; bild:margarine Margarine, Vegane Butter, Rama; 🧈 Butter; bild:kraeuterbutter Kräuterbutter, Knoblauchbutter; bild:kaesevegan Veganer Käse, Veganer Reibekäse,
+    Vegane Käsescheiben|Veganer Scheibenkäse; 🧀 Käse, Emmentaler, Bergkäse, Tilsiter, Leerdammer, Maasdamer, Appenzeller@rewe, Gruyère@rewe, Harzer Käse|Harzer;
+    bild:reibekaese Reibekäse|Geriebener Käse|Käse gerieben|Streukäse, Pizzakäse, Gratinkäse; bild:kaesescheiben Käsescheiben|Scheibenkäse, Toastkäse, Raclettekäse|Raclette, Cheddar;
+    bild:schmelzkaese Schmelzkäse|Käseecken, Streichkäse; bild:gouda Gouda, Edamer, Butterkäse, Schnittkäse; bild:camembert Camembert, Brie; bild:blauschimmel Blauschimmelkäse|Blauschimmel, Gorgonzola,
+    Roquefort@rewe; bild:ziegenkaese Ziegenkäse|Ziegenrolle, Ziegenfrischkäse; bild:halloumi Halloumi|Grillkäse; bild:ricotta Ricotta; bild:mascarpone Mascarpone;
+    bild:huettenkaese Hüttenkäse|Körniger Frischkäse|Cottage Cheese; bild:feta Feta|Fetakäse, Hirtenkäse|Salzlakenkäse, Schafskäse|Beyaz Peynir; bild:mozzarella Mozzarella|Mozarella, Burrata@rewe;
+    bild:parmesan Parmesan, Grana Padano, Pecorino@rewe, Manchego@rewe; bild:raeuchertofu Räuchertofu; bild:tofu Tofu, Paneer@rewe; bild:tempeh Tempeh@rewe; bild:seidentofu Seidentofu@rewe; bild:kimchi Kimchi@rewe;
+    bild:wuerstchenvegan Vegane Würstchen|Veggie Würstchen|Vegetarische Würstchen, Vegane Bratwurst; bild:aufschnittvegan Veganer Aufschnitt, Vegane Wurst, Vegane Salami, Veganer Schinken;
+    bild:patty Burger Patties|Veggie Burger|Burger Pattys, Burger|Hamburger, Gemüsebratlinge|Bratlinge|Gemüsepuffer; bild:hack Veganes Hack|Veganes Hackfleisch|Veggie Hack|Vegetarisches Hack|Sojahack;
+    bild:veganhaehnchen Veganes Hähnchen|Veganes Geschnetzeltes|Vegane Hähnchenstreifen|Veggie Chicken|Veganes Chicken; bild:seitan Seitan@rewe; bild:schnitzel Schnitzel, Cordon Bleu; bild:maultaschen Maultaschen;
+    bild:gnocchi Gnocchi|Gnochi; bild:schupfnudeln Schupfnudeln|Fingernudeln; bild:frischepasta Frische Pasta; bild:tortellini Tortellini; bild:blaetterteig Blätterteig, Yufkateig|Yufka|Filoteig@rewe, Strudelteig,
+    Mürbeteig, Quicheteig|Tarteteig; bild:pizzateig Pizzateig, Hefeteig, Kloßteig|Knödelteig; bild:flammkuchenteig Flammkuchenteig@rewe; bild:pfannkuchen Pfannkuchen|Eierkuchen|Palatschinken, Pancakes, Crêpes;
+    bild:boerek Börek|Burek; bild:sojasahne Sojasahne|Soja Cuisine; bild:hafersahne Hafersahne|Hafer Cuisine; bild:kochcreme Kochcreme@rewe; bild:sahne Sahne|Rahm|Schlagrahm|Schlagobers|Obers;
+    bild:spruehsahne Sprühsahne; bild:vanillesosse Vanillesoße; 🥚 Eier|Ei`,
+  'Fleisch und Fisch': `bild:hackfleisch Hackfleisch|Gehacktes|Hack|Gemischtes Hack|Faschiertes, Rinderhack, Mett|Hackepeter|Schweinemett, Tatar@rewe, Lammhack@rewe, Putenhack|Geflügelhack;
+    bild:haehnchenbrust Hähnchenbrust|Hähnchenbrustfilet|Hähnchenfilet|Hühnerbrust|Hühnerbrustfilet|Hühnchenbrust, Putenbrust|Putenbrustfilet|Putenfilet, Putenfleisch|Pute, Putenschnitzel;
+    🍗 Hähnchen|Hühnchen|Huhn|Hühnerfleisch|Hähnchenfleisch, Hähnchenschenkel|Hähnchenkeulen|Hähnchenunterschenkel|Hühnerbeine; bild:chickenwings Chicken Wings|Wings|Hähnchenflügel;
+    bild:geschnetzeltes Geschnetzeltes, Hähnchengeschnetzeltes, Putengeschnetzeltes, Hähnchenstreifen; 🥩 Steak, Filet, Rindfleisch, Fleisch, Suppenfleisch, Grillfleisch, Entrecôte, Tafelspitz,
+    Schweinebauch|Bauchfleisch, Kalbfleisch; bild:kotelett Kotelett|Schweinekotelett|Stielkotelett, Schweinefleisch|Schwein, Nackensteaks; bild:kassler Kassler|Kasseler|Kasslerbraten;
+    bild:lamm Lammfleisch|Lamm@rewe, Lammkoteletts@rewe, Lammkeule@rewe; bild:gulasch Gulasch; bild:rouladen Rouladen; bild:braten Braten; bild:gans Gans, Ente, Brathähnchen|Grillhähnchen|Broiler|Hendl, Suppenhuhn;
+    🍖 Rippchen|Spareribs, Eisbein|Schweinshaxe|Haxe@rewe; bild:grillspiess Grillspieße|Fleischspieße, Schaschlik; bild:doener Döner|Dönerfleisch|Kebab|Kebap, Gyros|Gyrosfleisch, Shawarma@rewe, Pulled Pork;
+    bild:frikadellen Frikadellen|Buletten|Bouletten|Fleischpflanzerl|Fleischküchle|Klopse, Köfte, Cevapcici, Hackbällchen, Köttbullar; bild:leberkaese Leberkäse|Fleischkäse;
+    bild:bratwurst Bratwurst|Bratwürste|Grillwurst|Rostbratwurst|Rostbratwürstchen, Krakauer, Nürnberger, Thüringer, Käsekrainer, Merguez@rewe, Salsiccia@rewe; bild:wuerstchen Würstchen,
+    Wiener|Wienerle|Saitenwürstle, Bockwurst|Knackwurst, Frankfurter; bild:weisswurst Weißwurst|Münchner Weißwurst; bild:aufschnitt Aufschnitt, Wurst, Fleischwurst|Lyoner, Jagdwurst, Bierschinken, Gelbwurst,
+    Kinderwurst; bild:salami Salami; bild:sucuk Sucuk|Knoblauchwurst, Chorizo; bild:kabanossi Kabanossi|Cabanossi|Kabanos, Landjäger, Minisalami, Bifi; bild:mortadella Mortadella; bild:schinken Schinken,
+    Kochschinken; bild:rohschinken Rohschinken, Parmaschinken|Prosciutto@rewe, Serranoschinken|Serrano@rewe, Schwarzwälder Schinken; 🥓 Speck, Bacon; bild:schinkenwuerfel Schinkenwürfel, Speckwürfel, Pancetta@rewe;
+    bild:leberwurst Leberwurst, Mettwurst|Teewurst, Blutwurst; 🐟 Fisch, Forelle, Makrele|Räuchermakrele, Dorade@rewe, Karpfen@rewe; bild:fischfilet Fischfilet, Kabeljau|Kabeljaufilet|Dorsch,
+    Seelachs|Seelachsfilet, Rotbarsch, Pangasius, Zander@rewe, Scholle@rewe, Schlemmerfilet; bild:lachs Lachs|Lachsfilet; bild:raeucherlachs Räucherlachs|Graved Lachs|Gravad Lax; bild:thunfisch Thunfisch;
+    bild:sardinen Sardinen, Sardellen|Anchovis@rewe; bild:hering Hering|Heringe, Matjes, Rollmops|Rollmöpse, Bismarckhering, Heringsfilets; 🦐 Garnelen|Shrimps|Scampi|Gambas, Krabben|Nordseekrabben@rewe;
+    bild:muscheln Muscheln, Meeresfrüchte; 🦑 Tintenfisch|Calamari|Calamares, Oktopus|Pulpo@rewe; bild:surimi Surimi`,
+  Vorrat: `bild:nudeln Nudeln|Pasta, Fusilli, Rote-Linsen-Nudeln|Linsennudeln; bild:frischepasta Tagliatelle, Bandnudeln, Linguine, Pappardelle@rewe; bild:spaetzle Spätzle; bild:spaghetti Spaghetti|Spagetti;
+    bild:penne Penne, Rigatoni, Makkaroni|Maccaroni, Tortiglioni, Cannelloni@rewe; bild:lasagneplatten Lasagneplatten|Lasagneblätter; bild:udon Udon@rewe; 🍜 Ramen|Ramen Nudeln@rewe;
+    bild:reisnudeln Reisnudeln|Reisbandnudeln@rewe; bild:mienudeln Mie-Nudeln@rewe, Instantnudeln|Instant Ramen|Yum Yum Nudeln; bild:glasnudeln Glasnudeln@rewe; 🍚 Reis, Klebreis|Klebereis@rewe, Gemüsereis;
+    bild:basmati Basmatireis; bild:risottoreis Risottoreis@rewe; bild:couscous Couscous; bild:bulgur Bulgur; bild:quinoa Quinoa; bild:hirse Hirse@rewe; bild:polenta Polenta@rewe; bild:reispapier Reispapier@rewe,
+    Backoblaten|Oblaten; bild:haferflocken Haferflocken, Porridge, Overnight Oats, Haferkleie@dm, Dinkelflocken@dm; bild:muesli Müsli; bild:granola Granola; bild:cornflakes Cornflakes; bild:griess Grieß;
+    bild:kichererbsen Kichererbsen; bild:linsen Linsen; bild:rotelinsen Rote Linsen, Gelbe Linsen, Dal|Dhal@rewe; 🫘 Kidneybohnen, Baked Beans; bild:schwarzebohnen Schwarze Bohnen@rewe;
+    bild:weissebohnen Weiße Bohnen@rewe, Dicke Bohnen|Ackerbohnen|Saubohnen@rewe, Riesenbohnen|Gigantes@rewe, Limabohnen@rewe; bild:mungbohnen Mungbohnen@rewe; bild:sojaschnetzel Sojaschnetzel@rewe;
+    bild:passata Passierte Tomaten|Passata|Tomaten passiert; bild:gehacktetomaten Gehackte Tomaten|Dosentomaten|Stückige Tomaten|Tomaten stückig|Tomaten Dose, Pizzatomaten,
+    Ganze Tomaten|Geschälte Tomaten|Schältomaten; bild:tomatenmark Tomatenmark; bild:tomatensosse Tomatensoße|Pastasoße|Nudelsoße, Bolognese|Bolognesesoße, Arrabbiata, Pizzasoße, Napoli;
+    bild:bratensosse Bratensoße|Dunkle Soße, Soße, Rahmsoße, Jägersoße, Pfeffersoße, Soßenbinder, Soßenpulver; bild:hollandaise Sauce Hollandaise|Hollandaise|Spargelsoße, Käsesoße|Käsedip;
+    bild:kokosmilch Kokosmilch; bild:kokosoel Kokosöl, Kokosfett, Palmin; bild:kokosraspeln Kokosraspeln|Kokosflocken, Kokoschips@dm; bild:dosenmais Dosenmais;
+    bild:erbsenmoehren Erbsen und Möhren|Erbsen und Karotten|Möhren und Erbsen|Erbsen Möhren, Leipziger Allerlei; bild:pesto Pesto; bild:ajvar Ajvar, Paprikamark|Biber Salcasi@rewe;
+    bild:trockentomaten Getrocknete Tomaten; bild:ketchup Ketchup|Ketschup; bild:bbq Barbecuesoße|BBQ-Soße|BBQ, Grillsoße; bild:salsa Salsa|Salsa Dip|Tacosoße, Dip; bild:mangochutney Mango-Chutney|Chutney@rewe;
+    bild:sweetchili Sweet-Chili-Soße|Sweet Chili|Süße Chilisoße, Süß-Sauer-Soße|Süßsaure Soße; 🫒 Oliven; bild:olivenoel Olivenöl; bild:kapern Kapern@rewe; bild:jalapenos Jalapeños;
+    bild:artischocke Artischockenherzen@rewe; bild:sonnenblumenoel Sonnenblumenöl; bild:sonnenblumenkerne Sonnenblumenkerne; bild:rapsoel Rapsöl; bild:oel Öl|Speiseöl|Pflanzenöl, Bratöl, Frittieröl, Leinöl,
+    Kürbiskernöl@rewe, Walnussöl@rewe, Erdnussöl@rewe; bild:butterschmalz Butterschmalz, Schmalz|Schweineschmalz|Griebenschmalz, Ghee@rewe, Bratfett; bild:sesamoel Sesamöl@rewe; bild:kuerbiskerne Kürbiskerne;
+    bild:essig Essig; bild:balsamico Balsamico|Balsamicoessig|Aceto Balsamico, Balsamicocreme|Crema di Balsamico; bild:sojasosse Sojasoße, Tamari@rewe; bild:ketjap Ketjap Manis@rewe, Teriyakisoße|Teriyaki@rewe,
+    Hoisinsoße|Hoisin@asia, Worcestersoße@rewe, Speisewürze, Maggi; bild:fischsauce Fischsauce|Fischsoße@rewe; bild:austernsauce Austernsauce|Austernsoße@rewe; bild:reisessig Reisessig@rewe; bild:mirin Mirin@rewe,
+    Reiswein|Kochwein|Shaoxing@asia, Sake@rewe; bild:misopaste Misopaste|Miso@rewe; bild:scharf Sriracha@rewe, Chilisoße|Hot Sauce|Scharfe Soße, Tabasco; bild:sambal Sambal Oelek@rewe, Harissa@rewe;
+    bild:gochujang Gochujang@rewe; bild:chiliflocken Chiliflocken, Pul Biber@rewe, Gochugaru@asia; bild:chilioel Chiliöl|Chili Oil@asia, Chili Crisp@asia;
+    bild:gewuerzgurken Gewürzgurken|Essiggurken|Saure Gurken|Eingelegte Gurken, Cornichons, Salzgurken, Senfgurken; bild:sauerkraut Sauerkraut; 🍒 Sauerkirschen|Schattenmorellen; 🍑 Dosenpfirsiche|Pfirsiche Dose;
+    🍍 Dosenananas|Ananas Dose; bild:sushiingwer Eingelegter Ingwer|Sushi-Ingwer|Gari@rewe; 🧂 Salz; bild:pfeffer Pfeffer|Pfefferkörner, Piment, Wacholderbeeren; bild:gewuerze Gewürze|Gewürz, Gewürzmischung,
+    Garam Masala@rewe, Zwiebelpulver|Zwiebelgranulat, Ingwerpulver, Kardamom@rewe, Sternanis@rewe, Safran@rewe; bild:knoblauchpulver Knoblauchpulver|Knoblauchgranulat; bild:paprikapulver Paprikapulver, Chilipulver,
+    Cayennepfeffer, Sumach@rewe; bild:kreuzkuemmel Kreuzkümmel|Cumin@rewe, Kümmel, Fenchelsamen, Koriandersamen@rewe, Anis@rewe; bild:kurkuma Kurkuma@rewe; bild:zimt Zimt; bild:kalanamak Kala Namak@rewe;
+    bild:hefeflocken Hefeflocken@dm; bild:oregano Oregano, Italienische Kräuter, Kräuter der Provence, Bohnenkraut, Estragon, Zatar|Zaatar@rewe; bild:majoran Majoran; bild:muskat Muskat|Muskatnuss;
+    bild:lorbeer Lorbeerblätter; bild:nelken Nelken; bild:currypulver Curry|Currypulver; bild:currypaste Currypaste@rewe; bild:gemuesebruehe Gemüsebrühe|Gemüsebrühpulver,
+    Brühe|Brühwürfel|Brühpulver|Bouillon|Suppenwürfel, Gemüsefond|Fond@rewe; bild:fixtuete Fix-Tüte|Fixprodukt, Maggi Fix, Knorr Fix, Fix für Bolognese, Tütensoße; bild:mehl Mehl;
+    bild:staerke Speisestärke|Maisstärke|Stärke, Mondamin, Kartoffelstärke|Kartoffelmehl; bild:paniermehl Paniermehl|Semmelbrösel|Brösel|Weckmehl; bild:panko Panko@rewe; bild:zucker Zucker, Erythrit@dm,
+    Xylit|Birkenzucker@dm; bild:braunerzucker Brauner Zucker, Rohrzucker|Rohrohrzucker, Kandis|Kandiszucker, Kokosblütenzucker@dm; bild:gelierzucker Gelierzucker|Einmachzucker; bild:suessstoff Süßstoff, Stevia@dm;
+    bild:puderzucker Puderzucker; bild:vanillezucker Vanillezucker|Vanillinzucker, Vanilleschote, Vanillearoma|Vanilleextrakt; bild:puddingpulver Puddingpulver, Vanillesoßenpulver; bild:backmischung Backmischung,
+    Brotbackmischung; bild:backpulver Backpulver; bild:hefe Hefe; bild:natron Natron; bild:kuvertuere Kuvertüre, Kuchenglasur|Schokoglasur, Backschokolade|Blockschokolade; bild:streusel Schokostreusel|Streusel,
+    Schokotropfen|Schokodrops; bild:lebensmittelfarbe Lebensmittelfarbe, Eierfarben|Ostereierfarbe; bild:gelatine Gelatine|Blattgelatine; bild:agaragar Agar-Agar; bild:tortenguss Tortenguss;
+    bild:tortenboden Tortenboden|Biskuitboden|Obstboden|Wiener Boden; bild:loeffelbiskuits Löffelbiskuits; bild:marzipan Marzipan; bild:agavendicksaft Agavendicksaft@rewe; 🍯 Honig; bild:ahornsirup Ahornsirup;
+    bild:marmelade Marmelade|Konfitüre, Pflaumenmus; bild:apfelmus Apfelmus; bild:senf Senf; bild:mayo Mayo|Mayonnaise|Majo, Aioli, Knoblauchsoße; bild:salatdressing Salatdressing|Dressing|Salatsoße,
+    Caesar Dressing, Joghurtdressing, Burgersoße, Cocktailsoße; bild:remoulade Remoulade; bild:erdnussmus Erdnussmus|Erdnussbutter, Erdnusssoße|Satésoße@asia; bild:mandelmus Mandelmus@rewe, Cashewmus@dm,
+    Nussmus@dm; bild:tahini Tahini|Tahin|Sesampaste|Sesammus@rewe; bild:nuesse Nüsse|Nussmischung|Nussmix, Macadamia@rewe, Paranüsse@rewe, Pekannüsse@rewe; bild:cashews Cashews|Cashewkerne; bild:mandeln Mandeln,
+    Mandelblättchen|Gehobelte Mandeln, Mandelstifte; bild:gemahlenemandeln Gemahlene Mandeln|Mandeln gemahlen|Mandelmehl, Gemahlene Haselnüsse|Haselnüsse gemahlen, Gemahlene Nüsse; bild:pistazien Pistazien;
+    🥜 Erdnüsse; bild:walnuesse Walnüsse; bild:haselnuesse Haselnüsse; bild:pinienkerne Pinienkerne@rewe; bild:studentenfutter Studentenfutter; bild:rosinen Rosinen|Sultaninen, Korinthen;
+    bild:cranberrys Cranberrys|Cranberries, Preiselbeeren; bild:trockenfruechte Trockenfrüchte|Trockenobst|Dörrobst, Getrocknete Aprikosen|Trockenaprikosen, Trockenpflaumen|Backpflaumen, Getrocknete Mango,
+    Bananenchips; bild:datteln Datteln@dm; bild:chiasamen Chiasamen; bild:leinsamen Leinsamen; bild:sesam Sesam; 🍫 Schokolade|Schoki|Schoko, Milka, Ritter Sport; bild:pralinen Pralinen|Konfekt, Schoko-Bons;
+    bild:schokolinsen Schokolinsen, Smarties; bild:schaumkuesse Schaumküsse|Schokoküsse, Dickmann’s|Dickmanns; bild:ueberraschungsei Überraschungseier|Ü-Eier; bild:schokohase Schokohase|Osterhase|Schokoladenhase;
+    🎅 Schokonikolaus|Schokoweihnachtsmann; bild:ostereier Ostereier, Schokoeier; bild:adventskalender Adventskalender|Weihnachtskalender; bild:marshmallows Marshmallows|Mäusespeck;
+    bild:nougatcreme Nussnougatcreme|Schokocreme|Nutella, Haselnussmus@dm; bild:kakao Kakao|Kakaopulver|Trinkschokolade, Nesquik, Kaba; bild:muesliriegel Müsliriegel|Fitnessriegel; bild:schokoriegel Schokoriegel,
+    Snickers, Twix, Mars, KitKat, Kinderriegel; bild:proteinriegel Proteinriegel|Eiweißriegel@dm; 🍪 Kekse, Cookies, Plätzchen|Weihnachtsplätzchen, Makronen|Kokosmakronen, Vanillekipferl;
+    bild:butterkekse Butterkekse, Kinderkekse|Babykekse; bild:zwieback Zwieback; bild:gummibaerchen Gummibärchen|Gummibären, Haribo, Fruchtgummi|Weingummi|Gummitiere, Saure Schlangen; 🍬 Bonbons|Kamelle|Zuckerl,
+    Süßigkeiten|Süßes|Süßkram|Naschzeug; 🍭 Lutscher|Lolli; bild:lakritz Lakritz; bild:kaugummi Kaugummi; bild:chips Chips|Kartoffelchips, Pringles|Stapelchips, Snacks|Knabberzeug|Knabbereien;
+    bild:flips Flips|Erdnussflips|Erdnusslocken; bild:nachos Nachos|Tortillachips; bild:tacoshells Taco Shells|Tacos|Tacoschalen; bild:salzstangen Salzstangen; 🍿 Popcorn; bild:reiswaffeln Reiswaffeln, Maiswaffeln;
+    bild:cracker Cracker, TUC; bild:roestzwiebeln Röstzwiebeln@rewe; bild:nori Nori|Noriblätter@rewe; bild:sushireis Sushireis@rewe; 🍲 Suppe|Tütensuppe|Dosensuppe, Eintopf; bild:ravioli Ravioli;
+    bild:kartoffelpueree Kartoffelpüree|Kartoffelbrei|Kartoffelstampf|Püree; bild:knoedel Knödel|Klöße; bild:croutons Croutons; bild:lebkuchen Lebkuchen, Printen, Pfeffernüsse; bild:spekulatius Spekulatius;
+    bild:dominosteine Dominosteine; bild:stollen Stollen|Christstollen`,
+  Tiefkühl: `🍨 Eis|Eiscreme|Speiseeis, Vanilleeis, Schokoeis|Schokoladeneis, Erdbeereis, Sorbet@rewe; bild:eisamstiel Eis am Stiel|Stieleis, Wassereis, Magnum; bild:mangoeis Mangoeis; 🍕 Pizza|Tiefkühlpizza|Pizzen;
+    bild:flammkuchen Flammkuchen; bild:lasagne Lasagne; 🍟 Pommes|Fritten|Pommes frites; bild:kartoffelecken Kartoffelecken|Kartoffelspalten|Wedges|Potato Wedges|Country Potatoes;
+    bild:kartoffelpuffer Kartoffelpuffer|Reibekuchen|Reiberdatschi, Rösti; bild:kroketten Kroketten; bild:fischstaebchen Fischstäbchen, Backfisch; bild:nuggets Chicken Nuggets|Nuggets|Hähnchennuggets,
+    Vegane Nuggets; bild:tkerbsen TK-Erbsen|Tiefkühlerbsen; bild:tkgemuese TK-Gemüse|Tiefkühlgemüse, Pfannengemüse|Gemüsepfanne, Wokgemüse, Buttergemüse, Kaisergemüse; bild:tkspinat TK-Spinat|Tiefkühlspinat,
+    Rahmspinat; bild:tkbeeren TK-Beeren|Tiefkühlbeeren|Beerenmischung|Beerenmix; bild:tkkraeuter TK-Kräuter|Tiefkühlkräuter|8 Kräuter|Salatkräuter; 🧊 Eiswürfel, Crushed Ice; 🥟 Gyoza@rewe, Dumplings@rewe,
+    Piroggen|Pierogi, Pelmeni, Wan Tan@rewe, Mandu@asia, Samosas@rewe; bild:fruehlingsrollen Frühlingsrollen@rewe`,
+  Getränke: `bild:kaffeepackung Kaffee; bild:kaffeepads Kaffeepads; bild:kaffeekapseln Kaffeekapseln|Kapseln, Nespresso; bild:espresso Espresso; bild:kaffeebohnen Kaffeebohnen;
+    bild:instantkaffee Löslicher Kaffee|Instantkaffee, Nescafé, Cappuccino|Cappuccinopulver; bild:kondensmilch Kondensmilch|Dosenmilch, Gezuckerte Kondensmilch|Milchmädchen, Kaffeesahne|Kaffeemilch, Kaffeeweißer;
+    bild:teebeutel Tee, Schwarztee, Früchtetee, Rooibostee|Rooibos|Roibuschtee, Chai, Earl Grey; bild:kraeutertee Kräutertee, Pfefferminztee, Kamillentee, Fencheltee, Ingwertee, Salbeitee, Babytee|Kindertee@dm,
+    Hustentee|Erkältungstee@dm, Stilltee@dm; 🍵 Grüntee, Jasmintee@rewe; bild:matcha Matcha|Matchapulver@dm; bild:wasser Wasser|Mineralwasser|Sprudel, Selters; 🧃 Saft, Trinkpäckchen|Safttüten,
+    Capri-Sonne|Capri Sun, Durstlöscher; 🍋 Zitronensaft; bild:orangensaft Orangensaft; bild:apfelsaft Apfelsaft; bild:apfelschorle Apfelschorle; bild:cola Cola, Coca-Cola, Pepsi, Cola Zero, Cola Light, Fritz-Kola,
+    Softdrinks; bild:limonade Limonade|Limo|Brause, Sprite, Ginger Ale, Bitter Lemon; bild:fanta Fanta; bild:eistee Eistee; bild:spezi Spezi; bild:energydrink Energydrink|Energy Drink|Energy, Red Bull,
+    Monster Energy; bild:tonic Tonic Water|Tonic; bild:sirup Sirup, Grenadine; bild:smoothie Smoothie; 🧉 Mate|Club Mate; 🍺 Bier|Bierchen, Pils|Pilsner, Weizenbier|Weißbier|Hefeweizen|Weizen, Helles,
+    Malzbier|Malztrunk, Bierkasten, Karamalz; bild:bierflasche Alkoholfreies Bier; bild:radler Radler|Alsterwasser|Alster; bild:wein Wein; bild:rotwein Rotwein, Merlot, Primitivo, Lambrusco;
+    bild:weisswein Weißwein, Riesling, Grauburgunder, Chardonnay, Weinschorle; bild:rosewein Roséwein|Rosé; bild:wein00 Alkoholfreier Wein@rewe; 🍾 Sekt, Prosecco, Champagner@rewe, Crémant@rewe, Secco;
+    bild:gluehwein Glühwein, Kinderpunsch|Punsch; bild:aperol Aperol, Campari@rewe; bild:rum Rum@rewe; bild:gin Gin@rewe; bild:wodka Wodka@rewe; bild:whisky Whisky|Whiskey@rewe; bild:schnaps Schnaps, Ouzo@rewe,
+    Raki@rewe, Grappa@rewe, Tequila@rewe, Doppelkorn@rewe, Soju@asia, Korn@rewe; bild:likoer Likör, Kräuterlikör@rewe, Jägermeister@rewe, Sahnelikör@rewe, Baileys@rewe, Amaretto@rewe, Eierlikör@rewe,
+    Limoncello@rewe, Pfefferminzlikör@rewe, Pfeffi@rewe`,
+  Drogerie: `bild:zahnpasta Zahnpasta|Zahncreme; 🪥 Zahnbürsten; bild:zahnbuerstenkoepfe Zahnbürstenköpfe|Aufsteckbürsten|Bürstenköpfe; bild:zahnseide Zahnseide; bild:mundspuelung Mundspülung|Mundwasser, Odol;
+    bild:zahngel Elmex Gelee, Haftcreme|Prothesenhaftcreme, Zahnungsgel; bild:gebissreiniger Gebissreiniger, Corega Tabs, Kukident; bild:interdental Interdentalbürsten;
+    bild:shampoo Shampoo|Haarwaschmittel|Schampoo; bild:duschgel Duschgel, Duschöl; bild:badezusatz Badezusatz|Schaumbad|Badeschaum, Badesalz, Erkältungsbad, Badekugeln|Badebomben;
+    bild:waschlappen Waschlappen|Waschhandschuhe; bild:spuelung Spülung|Conditioner; 🧴 Bodylotion|Körperlotion|Körpermilch, After Sun, Körperöl|Massageöl; bild:handcreme Handcreme;
+    bild:gesichtscreme Gesichtscreme|Feuchtigkeitscreme, Tagescreme, Nachtcreme, Augencreme, Anti-Falten-Creme, Gesichtsmaske|Tuchmaske; bild:gesichtsreinigung Gesichtsreinigung|Waschgel|Reinigungsgel,
+    Reinigungsschaum; bild:mizellenwasser Mizellenwasser, Gesichtswasser, Make-up-Entferner|Augen-Make-up-Entferner, Reinigungsmilch; bild:sonnencreme Sonnencreme|Sonnenmilch|Sonnenschutz|Sonnenlotion, Sonnenspray;
+    bild:cremedose Creme, Nivea, Vaseline|Melkfett, Bodybutter|Körperbutter, Erkältungssalbe|Erkältungsbalsam, Wick Vaporub|Vaporub; bild:haargel Haargel; bild:haarcreme Haarcreme, Haarwachs|Haarpaste;
+    bild:haarspray Haarspray, Trockenshampoo, Schaumfestiger|Haarschaum|Haarfestiger; bild:haarbuerste Haarbürste|Bürste; bild:haarklammern Haarklammern|Haarspangen, Haarnadeln; bild:haarkur Haarkur, Haarmaske;
+    bild:deo Deo|Deospray|Deoroller; bild:linsenmittel Kontaktlinsenmittel|Kontaktlinsenflüssigkeit|Kontaktlinsenlösung|Linsenflüssigkeit|Aufbewahrungslösung, Kochsalzlösung; bild:kontaktlinsen Kontaktlinsen,
+    Tageslinsen, Monatslinsen; 👓 Lesebrille, Brille; bild:haarfarbe Haarfarbe, Tönung|Intensivtönung, Blondierung; bild:haargummi Haargummis|Zopfgummis|Scrunchies; 🧼 Seife|Handseife; bild:parfum Parfüm;
+    bild:rasierklingen Rasierklingen|Ersatzklingen|Klingen; 🪒 Rasierer|Rasierapparat; bild:rasierschaum Rasierschaum|Rasiergel|Rasiercreme; bild:rasierwasser Rasierwasser|Aftershave;
+    bild:taschentuecher Taschentücher, Tempo, Kosmetiktücher|Taschentuchbox, Kleenex; bild:wattepads Wattepads|Abschminkpads, Watte; bild:wattestaebchen Wattestäbchen|Ohrenstäbchen|Q-Tips;
+    bild:feuchttuecher Abschminktücher, Feuchttücher|Babytücher|Pflegetücher, Feuchtes Toilettenpapier|Feuchtes Klopapier|Klopapier feucht, Desinfektionstücher; bild:tampon Tampons, o.b.; bild:binde Binden;
+    bild:slipeinlage Slipeinlagen, Inkontinenzeinlagen, Tena; 🩹 Pflaster; bild:mullbinde Mullbinden|Fixierbinden, Verbandszeug|Verband, Kompressen; bild:reiseapotheke Verbandskasten|Verbandkasten|Erste-Hilfe-Set,
+    Hausapotheke; bild:wundsalbe Wundsalbe|Wund- und Heilsalbe|Heilsalbe|Wundcreme, Bepanthen, Salbe, Schmerzgel|Schmerzsalbe, Voltaren, Fenistil; bild:desinfektion Desinfektionsmittel, Desinfektionsspray,
+    Handdesinfektion|Desinfektionsgel, Sagrotan; bild:mueckenspray Mückenspray|Mückenschutz|Insektenschutz|Insektenspray, Anti Brumm, Autan, Zeckenspray|Zeckenschutz;
+    bild:fieberthermometer Fieberthermometer|Thermometer; bild:ohrstoepsel Ohrstöpsel|Oropax|Ohropax|Gehörschutz|Ohrenstöpsel; bild:b12 Vitamin B12; bild:vitamind Vitamin D;
+    bild:vitamine Vitamine|Multivitamin|Vitamintabletten, Zink|Zinktabletten, Eisentabletten|Eisen, Calcium|Kalzium, Folsäure, Omega 3|Fischöl; bild:brausetabletten Brausetabletten, Vitamin C, Elektrolyte;
+    bild:proteinpulver Proteinpulver|Eiweißpulver|Whey|Whey Protein, Kreatin|Creatin, Kollagen|Collagen, Erbsenprotein; bild:tabletten Kopfschmerztabletten|Schmerztabletten|Schmerzmittel, Ibuprofen|Ibu,
+    Paracetamol, Aspirin, Tabletten, Allergietabletten|Heuschnupfenmittel|Cetirizin, Durchfalltabletten|Durchfallmittel, Kohletabletten, Laktasetabletten|Laktase, Lactrase; 💊 Medikamente|Arznei|Arzneimittel;
+    bild:nasenspray Nasenspray, Nasentropfen, Meersalzspray; bild:hustensaft Hustensaft, Fiebersaft, Hustenlöser, Hustenstiller, Hustentropfen; bild:halsbonbons Halsbonbons|Hustenbonbons,
+    Halstabletten|Lutschtabletten|Halsschmerztabletten; bild:taschenwaermer Taschenwärmer|Handwärmer; bild:waermflasche Wärmflasche; bild:magnesium Magnesium|Magnesiumtabletten; bild:kondom Kondome;
+    bild:puder Make-up|Foundation, Puder, Rouge|Blush; bild:mascara Mascara|Wimperntusche; bild:kajal Kajal|Kajalstift, Eyeliner, Augenbrauenstift; bild:lidschatten Lidschatten; 💄 Lippenstift;
+    bild:lippenpflege Lippenpflege|Lippenbalsam|Lippenpflegestift, Labello; 💅 Nagellack; bild:nagellackentferner Nagellackentferner; bild:nagelschere Nagelschere; bild:nagelfeile Nagelfeile|Feile;
+    bild:pinzette Pinzette`,
+  'Baby und Tier': `bild:windeln Windeln|Windelhosen|Windelpants|Pants, Pampers; bild:wickelunterlage Wickelunterlagen|Einmalunterlagen, Inkontinenzunterlagen; bild:babybrei Babybrei|Babynahrung|Babygläschen|Gläschen|Beikost,
+    Milchbrei; bild:quetschie Quetschies|Quetschbeutel|Fruchtquetschies|Fruchtquetscher; bild:milchpulver Milchpulver|Pre-Milch|Pre-Nahrung|Anfangsmilch|Babymilch|Säuglingsmilch, Folgemilch;
+    🍼 Fläschchen|Babyflasche|Babyfläschchen|Trinkfläschchen, Trinksauger|Sauger; bild:schnuller Schnuller|Nuckel|Schnulli; bild:cremedose Wundschutzcreme|Windelcreme, Penatencreme|Penaten, Babycreme;
+    bild:badezusatz Babybad; 🧴 Babyöl; bild:wattepads Stilleinlagen; bild:hundefutter Hundefutter, Welpenfutter; bild:katzenfutter Katzenfutter, Katzenleckerli|Katzensnacks;
+    bild:katzenstreu Katzenstreu|Klumpstreu; bild:leckerlis Leckerlis|Leckerchen, Hundeleckerli|Hundesnacks|Hundekekse|Hundekuchen|Kausnacks; 🦴 Kauknochen|Hundeknochen|Kaustangen|Knochen;
+    bild:kotbeutel Kotbeutel|Hundekotbeutel|Hundebeutel|Hundetüten|Gassibeutel; bild:vogelfutter Vogelfutter, Wellensittichfutter|Sittichfutter; bild:meisenknoedel Meisenknödel|Fettknödel;
+    bild:nagerfutter Nagerfutter|Kleintierfutter, Kaninchenfutter|Hasenfutter, Hamsterfutter, Meerschweinchenfutter, Heu; 🐠 Fischfutter`,
+  Haushalt: `🧻 Toilettenpapier|Klopapier|WC-Papier|Klorollen; bild:kuechenrolle Küchenrolle|Küchenpapier|Küchentücher|Haushaltsrolle|Küchenkrepp, Zewa;
+    bild:geschirrtuch Geschirrtücher|Geschirrhandtücher|Trockentücher|Küchenhandtücher; bild:handtuecher Handtücher|Duschhandtuch|Gästehandtücher, Duschtuch|Badetuch; bild:bettwaesche Bettwäsche,
+    Spannbettlaken|Bettlaken|Laken, Kopfkissen|Kissen, Bettdecke; bild:servietten Servietten; bild:muellbeutel Müllbeutel|Mülltüten|Müllsäcke|Abfallbeutel;
+    bild:biobeutel Biobeutel|Biomüllbeutel|Kompostbeutel|Biotüten; 🧽 Schwämme|Spülschwamm|Topfschwamm|Scheuerschwamm; bild:spuelbuerste Spülbürste|Abwaschbürste|Geschirrbürste;
+    bild:topfreiniger Topfreiniger|Topfkratzer|Stahlschwamm, Stahlwolle; bild:putzlappen Putzlappen|Lappen|Putztücher|Wischlappen|Aufnehmer|Feudel|Scheuerlappen, Mikrofasertücher|Microfasertücher, Staubtücher,
+    Bodentücher, Fensterleder; bild:spueltuecher Spültücher|Spüllappen|Schwammtücher|Abwaschlappen; bild:spuelmittel Spülmittel|Spüli|Abwaschmittel, Pril, Fairy;
+    bild:allzweck Allzweckreiniger|Allesreiniger|Universalreiniger, Rohrreiniger|Abflussreiniger|Abflussfrei|Rohrfrei, Bodenreiniger; bild:reiniger Reiniger|Putzmittel, Backofenreiniger|Backofenspray,
+    Schimmelentferner|Schimmelspray, Fettlöser; bild:entkalker Entkalker|Entkalkertabs|Entkalkertabletten|Entkalkungstabletten; bild:badreiniger Badreiniger; bild:glasreiniger Glasreiniger|Fensterreiniger;
+    bild:wcreiniger WC-Reiniger|Kloreiniger|Toilettenreiniger, WC-Ente; bild:wcstein WC-Steine|Klosteine|Duftspüler; bild:klobuerste Klobürste|WC-Bürste|Toilettenbürste; bild:scheuermilch Scheuermilch;
+    bild:essigessenz Essigessenz; 🧹 Besen, Schrubber; bild:handfeger Handfeger|Kehrset|Handbesen|Handfeger und Schaufel, Kehrblech|Kehrschaufel; bild:wischmopp Wischmopp|Wischmop|Mopp|Bodenwischer|Wischer,
+    Wischbezug; 🪣 Putzeimer|Eimer|Wischeimer; bild:waescheklammern Wäscheklammern; bild:zitronensaeure Zitronensäure; 🧤 Gummihandschuhe|Putzhandschuhe, Einweghandschuhe|Einmalhandschuhe|Latexhandschuhe;
+    bild:waschmittel Waschmittel|Waschpulver, Persil; 🧺 Wäschekorb; bild:fusselrolle Fusselrolle|Kleiderrolle|Flusenrolle; bild:pods Ariel Pods, Waschpods|Waschmittelpods|Pods; bild:weichspueler Weichspüler,
+    Lenor, Hygienespüler|Wäschedesinfektion, Wäscheparfüm|Wäscheduft; bild:fleckenentferner Fleckenentferner|Fleckenspray|Fleckenmittel|Fleckensalz, Vanish;
+    bild:spueltabs Spülmaschinentabs|Geschirrspültabs|Spültabs|Spülitabs|Tabs|Geschirrspültabletten|Spültabletten, Somat, Finish; bild:klarspueler Klarspüler|Glanzspüler;
+    bild:spuelsalz Spülmaschinensalz|Spülsalz|Geschirrspülsalz|Regeneriersalz; bild:backpapier Backpapier; bild:folie Alufolie|Alupapier|Silberpapier; bild:frischhaltefolie Frischhaltefolie|Klarsichtfolie;
+    bild:gefrierbeutel Gefrierbeutel|Gefriertüten, Zipperbeutel|Zip-Beutel, Allzweckbeutel, Frühstücksbeutel; bild:frischhaltedose Frischhaltedosen|Tupperdosen|Tupper|Tupperware|Vorratsdosen, Gefrierdosen,
+    Brotdose|Brotbox|Lunchbox|Brotzeitbox; 🫙 Einmachgläser|Weckgläser|Marmeladengläser|Schraubgläser; bild:butterbrotpapier Butterbrotpapier|Brotpapier|Pausenbrotpapier, Butterbrottüten|Brottüten;
+    bild:muffinfoermchen Muffinförmchen|Papierförmchen|Backförmchen|Muffinpapier; bild:backform Springform|Backform|Kuchenform; bild:pfanne Pfanne|Bratpfanne; bild:topf Kochtopf|Topf; 🔪 Küchenmesser|Messer;
+    🍴 Besteck, Einwegbesteck|Plastikbesteck; bild:strohhalme Strohhalme|Trinkhalme; bild:pappbecher Pappbecher|Einwegbecher|Partybecher|Becher, Plastikbecher; bild:pappteller Pappteller|Einwegteller|Partyteller;
+    bild:zahnstocher Zahnstocher; bild:holzspiesse Holzspieße|Schaschlikspieße|Spieße; 🕯️ Kerzen; bild:teelichter Teelichter; bild:geburtstagskerzen Geburtstagskerzen|Tortenkerzen|Kuchenkerzen, Zahlenkerzen;
+    bild:grablicht Grablicht|Grabkerze; bild:raumduft Raumduft|Raumspray|Lufterfrischer|Raumerfrischer, Duftstäbchen, Febreze; 🔋 Batterien; bild:knopfzellen Knopfzellen|Uhrenbatterie, CR2032;
+    bild:kaffeefilter Kaffeefilter|Filtertüten; bild:wasserfilter Brita Filter|Wasserfilter|Filterkartuschen; bild:staubbeutel Staubsaugerbeutel; bild:streichhoelzer Streichhölzer|Zündhölzer;
+    bild:feuerzeug Feuerzeug; bild:grillkohle Grillkohle|Holzkohle|Kohle, Briketts|Grillbriketts@lidl; bild:grillanzuender Grillanzünder|Anzünder, Kaminanzünder@baumarkt; 🧵 Nähgarn|Garn|Nähzeug|Faden;
+    🧷 Sicherheitsnadeln; 🖼️ Bilderrahmen`,
+  Baumarkt: `🔩 Schrauben; bild:duebel Dübel; bild:naegel Nägel; 🪝 Haken; bild:wandfarbe Wandfarbe|Farbe; bild:holzlack Holzlack, Lasur|Holzlasur, Lack, Holzöl; 🖌️ Pinsel; bild:farbrolle Farbrolle;
+    bild:schleifpapier Schleifpapier|Sandpapier|Schmirgelpapier; bild:abdeckfolie Abdeckfolie|Malerfolie, Malervlies; bild:klebeband Malerkrepp|Kreppband|Malerband|Abklebeband; 🪛 Schraubendreher|Schraubenzieher;
+    bild:bohrer Bohrer; 🔧 Schraubenschlüssel; 🪚 Säge; bild:zange Zange|Kombizange|Rohrzange; 🧰 Werkzeugkasten|Werkzeugkoffer|Werkzeug; 🪜 Leiter|Trittleiter|Stehleiter|Haushaltsleiter|Klappleiter;
+    🔦 Taschenlampe; 🥽 Schutzbrille; 🔨 Hammer; bild:fliesenkleber Fliesenkleber, Fugenmörtel; bild:silikon Silikon; bild:spachtel Spachtelmasse; bild:leiste Holzleiste, Kantholz; bild:holzplatte Holzplatte,
+    Bretter|Brett, Spanplatte; 🪵 Brennholz|Kaminholz|Feuerholz; 💡 Glühbirnen|LED-Lampe|Glühlampen|Leuchtmittel|LED-Birnen, Lampe; bild:steckdose Steckdose|Wandsteckdose;
+    bild:blumenerde Blumenerde|Erde|Pflanzenerde|Gartenerde|Pflanzerde, Anzuchterde, Hochbeeterde, Rasenerde, Rindenmulch|Mulch; bild:samentuete Blumensamen|Samen|Saatgut, Gemüsesamen, Rasensamen|Grassamen;
+    bild:blumenzwiebel Blumenzwiebeln, Tulpenzwiebeln; 🪴 Zimmerpflanze|Topfpflanze, Pflanzen; bild:blumentopf Blumentopf, Übertopf, Pflanzkübel|Blumenkübel, Blumenkasten|Balkonkasten; bild:giesskanne Gießkanne;
+    bild:gartenschlauch Gartenschlauch|Wasserschlauch|Schlauch; 🧤 Gartenhandschuhe, Arbeitshandschuhe; bild:duenger Dünger; bild:zollstock Zollstock|Meterstab; 🔒 Vorhängeschloss|Schloss, Fahrradschloss,
+    Zahlenschloss; bild:fahrradschlauch Fahrradschlauch; 🛞 Winterreifen, Sommerreifen; bild:frostschutz Scheibenfrostschutz|Frostschutz|Frostschutzmittel, Scheibenwischwasser|Wischwasser;
+    bild:eiskratzer Eiskratzer|Eisschaber; bild:streusalz Streusalz|Auftausalz|Winterstreu; bild:klebeband2 Klebeband|Tesafilm|Klebestreifen|Klebefilm, Tesa; bild:kabelbinder Kabelbinder;
+    bild:sekundenkleber Sekundenkleber|Superkleber, Alleskleber|Kleber|Bastelkleber@andere, Uhu@andere, Holzleim|Leim, Montagekleber`,
+  Elektronik: `bild:ladekabel Ladekabel|Handykabel|Aufladekabel, USB-C-Kabel, Lightning-Kabel|iPhone-Kabel, USB-Kabel; bild:netzteil Netzteil; bild:verlaengerung Verlängerungskabel|Verlängerung;
+    bild:steckdosenleiste Mehrfachsteckdose|Steckdosenleiste|Steckerleiste|Dreifachstecker; bild:hdmi HDMI-Kabel; 🎧 Kopfhörer, Headset; bild:patronen Druckerpatronen|Druckertinte|Tinte, Toner; 🖨️ Drucker;
+    📄 Druckerpapier|Kopierpapier|A4-Papier|Papier; bild:usbstick USB-Stick; bild:sdkarte Speicherkarte|SD-Karte|Micro-SD|Micro-SD-Karte; 🖱️ Computermaus|Maus; ⌨️ Tastatur; 💻 Laptop|Notebook; 🔋 Akkus;
+    bild:powerbank Powerbank; 📱 Handy|Smartphone; ⏰ Wecker; bild:handyhuelle Handyhülle|Schutzhülle|Hülle; bild:displayschutz Displayschutz|Displayfolie|Schutzfolie|Panzerglas`,
+  Reise: `🛂 Reisepass|Pass; 🪪 Personalausweis|Ausweis|Perso, Führerschein, Krankenkarte|Gesundheitskarte; 💶 Bargeld; 💳 Kreditkarte, EC-Karte|Bankkarte|Girokarte; 🔑 Schlüssel|Hausschlüssel;
+    🎫 Tickets|Fahrkarten|Eintrittskarten; 👙 Badesachen|Schwimmsachen, Bikini; 🩱 Badeanzug; 🩴 Flipflops, Badelatschen|Badeschuhe; 🥽 Schwimmbrille; 🤿 Taucherbrille, Schnorchel; bild:luftmatratze Luftmatratze;
+    bild:strandtuch Strandtuch|Strandhandtuch|Badehandtuch; 🕶️ Sonnenbrille; 👒 Sonnenhut; ⛱️ Sonnenschirm@lidl; bild:kuehltasche Kühltasche; bild:kuehlakku Kühlakku|Kühlpack; ⛺ Zelt; bild:netzteil Ladegerät;
+    bild:reiseadapter Reiseadapter; 🧳 Koffer; 🎒 Rucksack, Turnbeutel; 👕 T-Shirts|Shirts; 👔 Hemd; 👗 Kleid; 🧦 Socken, Strümpfe; bild:strumpfhose Strumpfhose|Feinstrumpfhose@dm; 🩲 Unterwäsche,
+    Unterhosen|Slips|Schlüpfer, Boxershorts; 🩳 Kurze Hosen|Shorts, Badehose; 👖 Hose, Jeans; bild:regenjacke Regenjacke; 🧥 Jacke, Winterjacke, Mantel; 🥾 Wanderschuhe; 👟 Schuhe,
+    Turnschuhe|Sneaker|Sportschuhe|Hallenschuhe; 👢 Stiefel, Gummistiefel, Winterstiefel; 🧤 Handschuhe; bild:muetze Mütze|Wollmütze|Wintermütze|Beanie; 🧣 Schal; 🧢 Kappe|Cap|Basecap; ☂️ Regenschirm;
+    👝 Kulturbeutel; bild:reiseapotheke Reiseapotheke; 📖 Buch; 📷 Kamera`,
+  Sonstiges: `💐 Blumen|Blumenstrauß|Schnittblumen; 🌷 Tulpen@lidl; 🌹 Rosen@lidl; 📁 Ordner@andere, Schnellhefter|Hefter@andere, Mappe|Sammelmappe@andere; ✏️ Stifte@andere, Bleistifte@andere, Buntstifte@andere;
+    🖊️ Kugelschreiber|Kuli@andere, Fineliner@andere, Füller@andere, Tintenroller@andere; bild:filzstifte Filzstifte|Fasermaler@andere; bild:textmarker Textmarker@andere; 🖍️ Wachsmalstifte|Wachsmaler@andere;
+    🎨 Wasserfarben|Farbkasten|Malkasten|Tuschkasten@andere, Acrylfarben@andere; bild:radiergummi Radiergummi|Radierer|Ratzefummel@andere; ✂️ Schere|Bastelschere@andere; bild:klebestift Klebestift@andere,
+    Pritt|Pritt Stift|Prittstift@andere; 📏 Lineal@andere; 📓 Schreibblock|Notizblock|Block@andere, Heft|Schulheft@andere, Collegeblock@andere, Notizbuch@andere, Malblock|Zeichenblock@andere;
+    bild:haftnotizen Haftnotizen|Post-its|Klebezettel|Haftzettel@andere; 📎 Büroklammern@andere; 📌 Pinnnadeln|Pinnadeln|Reißzwecken|Reißnägel@andere; 📅 Kalender|Terminkalender|Familienplaner@andere;
+    🎒 Schulranzen|Ranzen@andere; bild:geschenkpapier Geschenkpapier@dm; 🎁 Geschenk@egal, Geburtstagsgeschenk@egal, Mitbringsel|Mitgebsel@egal; 🎀 Geschenkband|Schleifenband|Schleife@dm;
+    bild:geschenktuete Geschenktüte|Geschenktasche@dm; 🏷️ Geschenkanhänger@dm; bild:gutschein Gutschein|Geschenkgutschein|Geschenkkarte|Gutscheinkarte@egal; 💌 Karte|Grußkarte|Glückwunschkarte@dm,
+    Geburtstagskarte@dm, Weihnachtskarten@dm, Postkarten@andere, Einladungskarten@dm; 🎈 Luftballons|Ballons@dm; 🎉 Partydeko@dm, Konfetti@dm, Luftschlangen@dm, Girlande@dm; bild:wunderkerze Wunderkerzen@lidl;
+    🧨 Böller|Knaller@lidl, Feuerwerk|Silvesterraketen|Raketen@lidl; 🎄 Weihnachtsbaum|Tannenbaum|Christbaum@baumarkt; bild:christbaumkugel Christbaumkugeln|Weihnachtskugeln|Baumkugeln@lidl,
+    Christbaumschmuck|Weihnachtsschmuck|Baumschmuck@lidl; bild:lichterkette Lichterkette|Weihnachtsbeleuchtung@baumarkt; 🧸 Kuscheltier|Teddy|Stofftier|Teddybär@egal, Spielzeug@egal; 🧩 Puzzle@egal;
+    🎲 Brettspiel|Gesellschaftsspiel@egal; ⚽ Fußball@egal; 🧶 Wolle|Strickwolle@andere; 📰 Zeitung@rewe, Zeitschrift|Illustrierte@rewe; bild:briefmarken Briefmarken@andere;
+    ✉️ Briefumschläge|Umschläge|Kuverts@andere, Versandtaschen@andere; bild:paketband Paketband|Packband|Paketklebeband@andere; 📦 Umzugskartons|Karton@baumarkt; bild:pfandbon Pfandbon;
+    bild:pfandflaschen Pfandflaschen@egal; 👔 Reinigung@egal; 🚬 Zigaretten|Kippen@rewe`,
 };
 
 /** Reihenfolge der Kategorien innerhalb eines Ladens. */
@@ -158,36 +293,84 @@ export const KATALOG = Object.entries(LISTE).flatMap(([kategorie, text]) =>
   }));
 
 const nachId = new Map(KATALOG.flatMap((a) => [a.name, ...a.auch].map((n) => [normalisiere(n), a])));
-/** Einzahl und Mehrzahl auf einen Stamm bringen: Zahnbürste/Zahnbürsten, Taschentuch/Taschentücher. */
-const stamm = (id) => id.replace(/(en|er|n|e|s)$/, '').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
-const nachStamm = new Map([...nachId].reverse().map(([id, a]) => [stamm(id), a]).filter(([s]) => s.length >= 4));
-const ausStamm = (id) => nachStamm.get(stamm(id)) || nachStamm.get(id);
-const nachLaenge = [...nachId.entries()].sort((a, b) => b[0].length - a[0].length);
-
-/** Diese Namen treffen nur als eigenes Wort: „Medikamente“ ist keine „Ente“. */
-const NUR_GANZ = new Set(['ente', 'farbe']);
-/** Erst der ganze Name (auch Einzahl), dann ein enthaltenes Wort. Mitten im Wort trifft nichts, damit „Preiselbeere“ kein „Eis“ wird. */
-function treffer(name) {
-  const id = normalisiere(name);
-  let a = nachId.get(id) || ausStamm(id);
-  if (!a && id) {
-    const teil = nachLaenge.find(([k]) => `-${id}-`.includes(`-${k}-`)) || nachLaenge.find(([k]) => k.length >= 4 && id.endsWith(k) && !NUR_GANZ.has(k));
-    a = teil ? teil[1] : ausStamm(id.split('-').at(-1));
-  }
-  return a;
-}
-
+for (const [id, a] of [...nachId]) if (id.endsWith('sosse')) { const auch = id.replace(/sosse$/, 'sauce'); if (!nachId.has(auch)) nachId.set(auch, a); } // „Sauce“ schreibt man wie „Soße“
+const ENDUNGEN = ['', 'n', 'en', 'e', 'er', 's'];
 const ohneUmlaut = (id) => id.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+/** Sehen aus wie Einzahl und Mehrzahl, sind aber zweierlei. Ohne Umlaute, das kürzere zuerst. */
+const VERSCHIEDEN = new Set(['kohl kohle', 'kohl kohlen', 'topf topfen', 'topf topfer', 'rose rosen', 'heft hefter', 'schal schaler', 'toast toaster', 'drucker drucken', 'schal schale', 'schal schalen', 'lack lacken', 'pass passe', 'maus mauser']);
 /** Nur Einzahl und Mehrzahl desselben Wortes: Banane/Bananen, Taschentuch/Taschentücher, aber nicht Schrauber/Schrauben oder Ei/Eis. */
 export function gleichesWort(a, b) {
   const [kurz, lang] = [ohneUmlaut(a), ohneUmlaut(b)].sort((x, y) => x.length - y.length);
-  return kurz.length >= 4 && lang.startsWith(kurz) && ['', 'n', 'en', 'e', 'er', 's'].includes(lang.slice(kurz.length));
+  return kurz.length >= 4 && lang.startsWith(kurz) && ENDUNGEN.includes(lang.slice(kurz.length)) && !VERSCHIEDEN.has(`${kurz} ${lang}`);
 }
 
-/** Der Artikel der Liste, der genau so heißt: Hauptname, anderer Name oder Einzahl/Mehrzahl davon. Sonst null. */
+const ohneUmlaute = new Map([...nachId.keys()].reverse().map((k) => [ohneUmlaut(k), k]));
+/** Getrennt oder zusammen, mit oder ohne Bindestrich: „Protein Shake“ und „Tshirts“ sind Proteinshake und T-Shirts. */
+const nachZusammen = new Map([...nachId].reverse().map(([k, a]) => [k.replaceAll('-', ''), a]).filter(([k]) => k.length >= 4));
+
+/** Einzahl und Mehrzahl auf einen Stamm bringen: Zahnbürste/Zahnbürsten, Taschentuch/Taschentücher. */
+const stamm = (id) => ohneUmlaut(id.replace(/(en|er|n|e|s)$/, ''));
+const nachStamm = new Map([...nachId].reverse().map(([id, a]) => [stamm(id), [id, a]]).filter(([s]) => s.length >= 4));
+function ausStamm(id) {
+  const [k, a] = nachStamm.get(stamm(id)) || nachStamm.get(id) || [];
+  return a && !VERSCHIEDEN.has([ohneUmlaut(k), ohneUmlaut(id)].sort((x, y) => x.length - y.length).join(' ')) ? a : undefined;
+}
+
+/** Diese Namen treffen nur als eigenes Wort: „Medikamente“ ist keine „Ente“, „Alkohol“ kein „Kohl“, ein „Bratschlauch“ weder „Lauch“ noch „Gartenschlauch“. */
+const NUR_GANZ = new Set(`ente farbe lauch schlauch kohl kohle lamm papier lappen samen bohnen erde pass maus karte karten block lampe leiter garn wolle hemd schal kappe brille brett messer zange
+ weizen mate watte pfanne topf eisen sauger korn knochen becher kapseln pants karton buerste puder eimer spiesse tabs pods huelle wischer helles besen salat minze hirse`.split(/\s+/));
+/** Wortenden, die etwas anderes meinen, als sie sagen. Ohne Artikel dahinter: lieber kein Bild als ein falsches. Der erste Treffer gilt. */
+const SONST = [
+  [/(?:hecht|barsch|zander|schollen|dorsch|pangasius|makrelen|forellen|heilbutt|lachs|fisch)(?:filets?|steaks?)$/, 'Fischfilet'], [/(?:blatt|pflueck|schnitt|roemer|butter|batavia|fertig)salate?$/, 'Salat'], [/salate?$/, 'Feinkostsalat'],
+  [/(?:foto|kopier|druck)papier$/, 'Druckerpapier'], [/(?:een|er|saat|topf|palmen|tomaten|gemuese|rosen|balkon)erde$/, 'Blumenerde'], [/(?:tomaten|salat|kraeuter|gurken|moehren|karotten|radieschen|kuerbis|paprika)samen$/, 'Blumensamen'],
+  [/(?:kneif|spitz|flach|beiss|wasserpumpen)zange$/, 'Zange'], [/(?:brot|steak|koch|gemuese|taschen|fleisch|schael)messer$/, 'Küchenmesser'], [/(?:haehnchen|puten|gemuese|rinder|schweine|kaese)spiesse?$/, 'Grillspieße'],
+  [/(?:dankes|hochzeits|oster|trauer|genesungs|tauf|muttertags|valentins|abschieds)karten?$/, 'Karte'], [/(?:brat|grill|wok|crepe)pfannen?$/, 'Pfanne'], [/(?:suppen|nudel|spargel|schmor)topf$/, 'Kochtopf'], [/funkmaus$/, 'Computermaus'], [/(?:wasser|farb)eimer$/, 'Putzeimer'], [/espressobohnen$/, 'Kaffeebohnen'], [/dampfnudeln?$/, 'Knödel'],
+  [/hustensirup$/, 'Hustensaft'], [/haarlack$/, 'Haarspray'], [/kirschwasser$/, 'Schnaps'], [/riegel$/, 'Müsliriegel'], [/schorlen?$/, 'Apfelschorle'], [/beereis$/, 'Eis'],
+  [/preis$|(?<!c)kreis$|(?:heil|un)erde$|schwimmnudeln?$|(?:saege|knochen)mehl$|(?:kunst|finger|fuss|reiss)naegel$|franzbranntwein$|(?:buegel|sprueh)staerke$|(?:zitronen|schokoladen|haselnuss|maronen|kokos|torten)creme$|zungenreiniger$|zuendkerzen?$|aufkleber$|nasenspuelung$|heckenschere$|(?:sim|payback|kunden|speicher|bonus|paypal)-karten?$/, null],
+];
+/** Kurze Namen, die trotzdem am Wortende gelten, mit den Wörtern, die nur so aussehen: Ausweis und Glatteis sind kein Eis. */
+const KURZ = [[/(?<!^|frot|komi)tee$/, 'tee'], [/(?<!^|[rw]|gl|glatt|trocken)eis$/, 'eis'], [/(?<!^|alt|motor|maschinen|haar|duft|heiz|lampen|getriebe|ketten|moebel|holz)oel$/, 'oel']];
+/** Die Wortenden der Zusammensetzungen, auch in Einzahl und Mehrzahl: „Zahnbürsten“ findet „Kinderzahnbürste“. Der echte Name geht vor. */
+const nachEnde = new Map();
+{
+  const lang = [...nachId].filter(([k]) => k.length >= 4 && !NUR_GANZ.has(k)), merke = (v, a) => { if (!NUR_GANZ.has(v) && !nachEnde.has(v)) nachEnde.set(v, a); };
+  for (const [k, a] of lang) merke(ohneUmlaut(k), a);
+  for (const [k, a] of lang) {
+    const o = ohneUmlaut(k), einzahl = /[elr]n$|[^aeious]s$|(?:stift|spiess|sack)e$/.test(o) ? o.slice(0, -1) : o.replace(/(?<=tuch|glas|blatt|band)er$/, '');
+    for (const v of [einzahl, `${o}n`, `${o}en`, `${o}e`, `${o}s`]) if (v.length >= 5) merke(v, a);
+  }
+}
+/** undefined: steht nicht in der Tafel. null: bewusst kein Bild. */
+const sonst = (id) => { const s = SONST.find(([muster]) => muster.test(id)); return s && (s[1] ? nachId.get(normalisiere(s[1])) : null); };
+function amEnde(wort) {
+  const anders = sonst(wort);
+  if (anders !== undefined) return anders;
+  const o = ohneUmlaut(wort);
+  for (let i = 1; o.length - i >= 4; i++) { const a = nachEnde.get(o.slice(i)); if (a) return a; }
+  return nachId.get(KURZ.find(([muster]) => muster.test(wort))?.[1]);
+}
+const erstes = (liste, suche) => { for (const x of liste) { const a = suche(x); if (a !== undefined) return a; } };
+function suchen(name) {
+  const id = normalisiere(name), w = id.split('-'), haupt = /^(.+?)\s+(?:für|fürs|mit|ohne|zum|zur|aus|im|in|von|vom)\s/iu.exec(name); // „Öl zum Braten“ ist Öl, „Eis mit Sahne“ ist Eis
+  if (!id) return;
+  const stellen = w.flatMap((_, i) => w.slice(i).map((_, n) => w.slice(i, i + n + 1).join('-'))).sort((a, b) => b.length - a.length);
+  // Mit Bindestrich zählt das letzte Glied: Rote-Bete-Saft ist ein Saft, eine SIM-Karte keine Grußkarte.
+  const glied = /\p{L}-\p{L}+\s*$/u.test(name) && (sonst(id) !== undefined ? sonst(id) : nachId.get(w.at(-1)));
+  return katalogArtikel(id) || (haupt && suchen(haupt[1])) || ausStamm(id) || (glied === null ? null : glied || erstes(stellen, (x) => nachId.get(x)) || erstes(stellen, (x) => katalogArtikel(x) || ausStamm(x)) || erstes(w.toReversed(), amEnde));
+}
+/** Erst der ganze Name (auch Einzahl), dann ein enthaltenes Wort, dann ein Wortende, immer das längste. Mitten im Wort trifft nichts, damit „Preiselbeere“ kein „Eis“ wird. */
+const gemerkt = new Map();
+function treffer(name) {
+  if (!gemerkt.has(name)) { if (gemerkt.size > 5000) gemerkt.clear(); gemerkt.set(name, suchen(name) || undefined); }
+  return gemerkt.get(name);
+}
+
+/** Der Artikel der Liste, der genau so heißt: Hauptname, anderer Name, Einzahl/Mehrzahl davon oder nur anders zusammengeschrieben. Sonst null. */
 export function katalogArtikel(name) {
   const id = normalisiere(name);
-  return nachId.get(id) || [...nachId].find(([k]) => gleichesWort(k, id))?.[1] || null;
+  const o = ohneUmlaut(id), kandidaten = ENDUNGEN.flatMap((e) => [o + e, ...(o.endsWith(e) ? [o.slice(0, o.length - e.length)] : [])]);
+  const k = kandidaten.map((x) => ohneUmlaute.get(x)).find((x) => x && gleichesWort(x, id));
+  return nachId.get(id) || nachId.get(k) || nachZusammen.get(id.replaceAll('-', '')) || null;
 }
 
 export function imKatalog(name) {

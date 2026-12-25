@@ -139,7 +139,7 @@ test('auch andere Haushalte finden ihre Artikel mit passendem Bild', () => {
 
 test('Bilder zeigen den Artikel und nicht einen, der nur ähnlich heißt', () => {
   for (const [n, nicht] of [['Granatapfel', 'Apfel'], ['Leberkäse', 'Käse'], ['Hustensaft', 'Saft'], ['Scheuermilch', 'Milch'], ['Crème fraîche', 'Creme'], ['Lebkuchen', 'Kuchen'], ['Milchreis', 'Reis'], ['Hackfleisch', 'Veganes Hack']]) assert.notEqual(imKatalog(n).symbol, imKatalog(nicht).symbol, n);
-  for (const n of ['Medikamente', 'Dokumente']) assert.equal(imKatalog(n).symbol, '', n);
+  assert.equal(imKatalog('Medikamente').symbol, '💊'); assert.equal(imKatalog('Dokumente').symbol, '');
   assert.equal(imKatalog('gebratene Ente').symbol, 'bild:gans');
 });
 
