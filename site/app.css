@@ -61,18 +61,22 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .spalte { width: 100%; max-width: 640px; margin: 0 auto; padding-inline: 16px; }
 
 /* Kopf */
-#kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; background: color-mix(in oklab, var(--raum) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+/* Kein Balken: Titel und Knöpfe schweben als Glas wie die Leiste unten. Was darunter durchrollt, läuft nach oben weich aus. */
+#kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; pointer-events: none; }
+#kopf::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -10px; background: linear-gradient(to bottom, var(--raum) env(safe-area-inset-top), color-mix(in oklab, var(--raum) 60%, transparent) 50%, transparent); }
+.kopfzeile > *, .lage { pointer-events: auto; }
+.kopfzeile > :is(h1, .rund) { background: color-mix(in oklab, var(--blatt) var(--glas), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); border: 1px solid var(--glasrand); box-shadow: var(--schatten); }
 /* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über die Statusleiste. Sie endet mit ihr, darunter ist der Kopf scharf (auf dem iPhone geprüft, 23.12.2026). */
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
-.kopfzeile h1 { flex: 1; min-width: 0; font-size: calc(32px * var(--titelgroesse)); line-height: 1.15; font-weight: 700; letter-spacing: -.028em; color: var(--kopf); }
-.titel { display: inline-flex; align-items: center; gap: 9px; font-weight: inherit; color: inherit; max-width: 100%; min-height: 44px; letter-spacing: inherit; } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.titel svg { flex: none; width: 28px; height: 28px; padding: 6px; margin-top: 2px; border-radius: 50%; background: var(--grau); }
+.kopfzeile h1 { flex: 0 1 auto; min-width: 0; margin-right: auto; display: flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: var(--rund); font-size: calc(23px * var(--titelgroesse)); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--kopf); }
+.kopfzeile > .rund { width: 48px; height: 48px; } .kopfzeile > .haendler { min-height: 48px; box-shadow: var(--schatten); }
+.titel { display: inline-flex; align-items: center; gap: 6px; margin: 0 -20px; padding: 0 14px 0 20px; font-weight: inherit; color: inherit; max-width: calc(100% + 40px); min-height: 46px; letter-spacing: inherit; border-radius: var(--rund); } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titel svg { flex: none; width: 20px; height: 20px; padding: 2px; margin-top: 2px; }
 .rund { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--flaeche); color: var(--tinte); box-shadow: var(--weich); } .blattkopf .rund { background: var(--kapsel); box-shadow: none; } .rund svg { width: 23px; height: 23px; }
 .haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 12px; border-radius: var(--rund); background: var(--kachel); color: var(--name); font-size: calc(15px * var(--lese)); font-weight: 600; text-decoration: none; }
 .haendler svg { width: 19px; height: 19px; }
 /* Neben dem Händler-Knopf ist wenig Platz: Der Name der Liste geht vor. */
-.kopfzeile:has(.haendler) .titel { gap: 6px; }
-@media (max-width: 385px) { .kopfzeile h1 { font-size: calc(26px * var(--titelgroesse)); } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
+@media (max-width: 385px) { .kopfzeile h1 { font-size: calc(21px * var(--titelgroesse)); } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
 @media (max-width: 350px) { .kopfzeile .haendler { font-size: 0; gap: 0; padding: 0 12px; } }
 
 /* Herunterziehen zum Aktualisieren: erscheint in der Lücke zwischen Statusleiste und Kopf. */
@@ -328,7 +332,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 @media (min-width: 900px) {
   body:has(#leiste:not([hidden])) { --aussen: clamp(28px, 2.4vw, 56px); --lb: 0px; --rb: clamp(336px, 24vw, 560px); --luecke: clamp(44px, 3vw, 72px); --vonlinks: var(--aussen); --vonrechts: calc(var(--aussen) + var(--rb) + var(--luecke)); padding: 14px var(--vonrechts) 0 var(--vonlinks); }
   body:has(#leiste:not([hidden])) .spalte { max-width: none; padding-inline: 4px; }
-  #kopf { margin-inline: -4px; padding-inline: 4px; } .kopfzeile h1 { font-size: calc(34px * var(--titelgroesse)); }
+  #kopf { margin-inline: -4px; padding-inline: 4px; }
   #links, #rechts { position: fixed; z-index: 3; top: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 34px 12px 32px; margin-inline: -12px; } #links { display: none; }
   #rechts { right: var(--aussen); width: calc(var(--rb) + 24px); } #rechts > :first-child { margin-top: 0; }
   #links > h2, #rechts > :first-child > h2 { min-height: 27px; }
@@ -371,7 +375,7 @@ html.gross .blattkopf { flex-wrap: wrap; } html.gross .blattkopf h2 { flex: 1 1 
 @media (max-height: 420px) { #kopf { position: static; } #leiste { padding-top: 6px; } #meldungen { bottom: auto; top: 8px; } }
 @media (prefers-contrast: more) {
   :root { --leise: #3C3E44; --linie: #85878F; --strich: #63666E; --schiene: #63666E; --glas: 100%; --mulde: var(--flaeche); }
-  #kopf { background: var(--raum); }
+  #kopf::before { background: var(--raum); inset: 0; }
   :is(.kachel:not(.blass) > .haupt, .falte summary, .merkzettel, .chip, .text, select, .brauche, .karte:not([aria-current]), .zeilen, .rund, .hierhin, .unten button, .regal) { border: 1px solid var(--schiene); }
   .laden[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tat); }
   .bunt .woher { display: block; }
