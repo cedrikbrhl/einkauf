@@ -115,6 +115,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const wer of ['fremd', 'laura', 'niemand']) { await nein(`${wer} liest die Wörter`, lies(wer, 'fehlende')); await nein(`${wer} liest ein Wort`, lies(wer, 'fehlende/yuzu')); await nein(`${wer} löscht`, tue(wer, weg('fehlende/süßlupinen schrot'))); }
   await ja('Cedrik liest sie', lies('cedrik', 'fehlende')); await ja('Cedrik löscht eins', tue('cedrik', weg('fehlende/süßlupinen schrot')));
 
+  // ---------- Private Listen: nur das eigene Konto ----------
+  for (const s of ['artikel', 'liste', 'kaeufe', 'listen']) for (const wer of ['laura', 'fremd']) {
+    const hier = `privat/${wer}/${s}`;
+    await ja(`${wer} schreibt privat ${s}`, tue(wer, lege(`${hier}/x`, { name: 'x' }))); await ja(`${wer} liest`, lies(wer, `${hier}/x`)); await ja(`${wer} listet auf`, lies(wer, hier)); await ja(`${wer} ändert`, tue(wer, lege(`${hier}/x`, { name: 'y' })));
+    for (const andere of ['cedrik', 'laura', 'fremd', 'ben', 'mia', 'niemand'].filter((x) => x !== wer)) {
+      await nein(`${andere} liest ${hier}`, lies(andere, `${hier}/x`)); await nein(`${andere} listet ${hier} auf`, lies(andere, hier));
+      await nein(`${andere} schreibt in ${hier}`, tue(andere, lege(`${hier}/z`, { name: 'z' }))); await nein(`${andere} ändert ${hier}`, tue(andere, lege(`${hier}/x`, { name: 'z' }))); await nein(`${andere} löscht ${hier}`, tue(andere, weg(`${hier}/x`)));
+    }
+  }
+  const quer = async (wer, sammlung) => (await ruf(`${DB}:runQuery`, { structuredQuery: { from: [{ collectionId: sammlung, allDescendants: true }] } }, zugang[wer])).status;
+  for (const s of ['liste', 'listen', 'artikel', 'kaeufe']) for (const wer of ['cedrik', 'laura', 'fremd']) await nein(`${wer} sucht quer über alle „${s}“`, quer(wer, s));
+  await nein('Andere Sammlung im privaten Bereich', tue('laura', lege('privat/laura/anderes/x', { name: 'x' }))); await nein('Dokument am Eingang', tue('laura', lege('privat/laura', { name: 'x' }))); await nein('Tiefer hinein', tue('laura', lege('privat/laura/liste/x/unter/y', { name: 'x' })));
+  await nein('Wer die Bereiche auflisten will', lies('cedrik', 'privat'));
+  await ja('Laura stellt eine Liste auf privat, in einem Zug', tue('laura', lege('privat/laura/listen/g', { name: 'Geschenke' }), weg('listen/g')));
+  await nein('In einen fremden Bereich umziehen', tue('laura', lege('privat/cedrik/listen/g', { name: 'Geschenke' }), weg('listen/g')));
+  await nein('Ohne Haushalt nichts anlegen', tue('mia', lege('privat/mia/liste/x', { name: 'x' }))); await ja('Eigenes lesen geht trotzdem', lies('mia', 'privat/mia/liste'));
+  await ja('Fremd verlässt den Wegweiser', tue('fremd', weg('nutzer/fremd'))); await ja('und liest seine privaten weiter', lies('fremd', 'privat/fremd/liste/x')); await nein('schreibt aber nichts Neues', tue('fremd', lege('privat/fremd/liste/neu', { name: 'x' }))); await ja('und kann sie löschen', tue('fremd', weg('privat/fremd/liste/x')));
+  console.log(`${gut} Zugriffe insgesamt wie gewünscht`);
+
   console.log(fehler ? `${fehler} Fehler` : 'Regeln in Ordnung');
   process.exitCode = fehler ? 1 : 0;
 }

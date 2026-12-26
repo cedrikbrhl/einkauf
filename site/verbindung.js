@@ -32,13 +32,15 @@ export function starteFirebase(config, emulator) {
   auth.languageCode = 'de'; // für die E-Mail „Passwort vergessen“
   /** Wo die Daten dieses Haushalts liegen. Leer: ganz oben, der erste Haushalt. */
   let ort = '';
-  const ref = (o) => doc(db, ort + o.sammlung, o.id);
+  /** Wo die privaten Listen dieses Kontos liegen. Die Kennung kommt immer frisch von der Anmeldung, nie aus einem Merker. */
+  const eigenerOrt = () => `privat/${auth.currentUser.uid}/`;
+  const ref = (o) => doc(db, (o.eigen ? eigenerOrt() : ort) + o.sammlung, o.id);
 
   const tor = {
     lausche(sammlung, melde, fehler) {
-      const quelle = collection(db, ort + sammlung);
+      const eigen = sammlung.startsWith('eigen/'), name = eigen ? sammlung.slice(6) : sammlung, quelle = collection(db, (eigen ? eigenerOrt() : ort) + name);
       let daten = null;
-      return onSnapshot(sammlung === 'kaeufe' ? query(quelle, where('am', '>=', kaeufeAb())) : quelle, { includeMetadataChanges: true }, (snap) => {
+      return onSnapshot(name === 'kaeufe' ? query(quelle, where('am', '>=', kaeufeAb())) : quelle, { includeMetadataChanges: true }, (snap) => {
         if (!daten || snap.docChanges().length) daten = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
         melde({ daten, vomServer: !snap.metadata.fromCache, offen: snap.metadata.hasPendingWrites });
       }, (e) => fehler(e.code));
@@ -69,7 +71,7 @@ export function starteFirebase(config, emulator) {
 
   /* ---------- Konto und Haushalt ---------- */
   // Alles hier braucht den Server und geht darum durch runTransaction: Ohne Netz scheitert es gleich, statt später heimlich nachzukommen.
-  const FRIST = 15e3, SAMMLUNGEN = ['artikel', 'liste', 'kaeufe', 'listen', 'protokoll'];
+  const FRIST = 15e3, PRIVATE = ['artikel', 'liste', 'kaeufe', 'listen'], SAMMLUNGEN = [...PRIVATE, 'protokoll'];
   const mitFrist = (p) => Promise.race([p, new Promise((_, nein) => setTimeout(nein, FRIST, { code: 'unavailable' }))]);
   const tue = (fn) => mitFrist(runTransaction(db, async (t) => fn(t)));
   const lies = async (...pfad) => { const d = await mitFrist(getDocFromServer(doc(db, ...pfad))); return d.exists() ? d.data() : null; };
@@ -135,7 +137,13 @@ export function starteFirebase(config, emulator) {
       } catch (e) { tue((t) => { t.update(hier, { zu: false }); }).catch(() => {}); throw e; }
     },
     pruefePasswort: (passwort) => reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, passwort)),
-    async loescheKonto() { await tue((t) => { t.delete(doc(db, 'nutzer', uid())); }); await deleteUser(auth.currentUser); },
+    async loescheKonto() {
+      for (const s of PRIVATE) {
+        const docs = (await mitFrist(getDocsFromServer(collection(db, eigenerOrt() + s))).catch(abgelehnt))?.docs || []; // abgelehnt: Die Regel gibt es noch nicht, dann ist dort auch nichts
+        for (let i = 0; i < docs.length; i += STAPEL) await tue((t) => { for (const d of docs.slice(i, i + STAPEL)) t.delete(d.ref); });
+      }
+      await tue((t) => { t.delete(doc(db, 'nutzer', uid())); }); await deleteUser(auth.currentUser);
+    },
 
     /** Nur der Betreiber darf Codes für neue Haushalte sehen und ausgeben. */
     istBetreiber: () => getDocsFromServer(query(collection(db, 'gruendung'), limit(1))).then(() => true, (e) => { abgelehnt(e); return false; }),

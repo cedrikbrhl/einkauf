@@ -53,6 +53,9 @@ let anmeldung = !zugang || (merke.lies('angemeldet') && haushalt) ? 'ja' : 'offe
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 /** Was wird benutzt, was korrigiert, was hakt? Nur für die eigene Auswertung (protokoll.js). */
 const buch = protokollbuch({ ablage, wer: () => ich, neueId, vorgabe: () => !zugang || haushalt === ERSTER, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
+/** Auf privaten Listen steht im Protokoll nur, dass etwas benutzt wurde, nie was: Das Protokoll liegt im Haushalt, dort könnten es die anderen lesen. */
+const GENANNT = ['zurueck', 'lernfrage', 'laden', 'unbekannt', 'symbol', 'umbenannt'], notiereAlles = buch.notiere;
+buch.notiere = (was, mehr) => notiereAlles(was, privatHier() && GENANNT.includes(was) ? undefined : mehr);
 /** Wörter, für die ein Bild fehlt: gemeldet wird nur mit Erlaubnis (woerter.js). */
 const fehlbuch = sammelbuch({ ablage });
 // Wer Kauyo auf diesem Gerät gerade erst kennenlernt, für den ist nichts „neu“.
@@ -133,6 +136,7 @@ const PFADE = {
   plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18',
   qr: 'M4.500 4.500h5.500v5.500h-5.500zM14 4.500h5.500v5.500h-5.500zM4.500 14h5.500v5.500h-5.500zM14 14v.010M19.500 14v.010M16.750 16.750v.010M14 19.500v.010M19.500 19.500v.010',
   hoch: 'M6 14.500l6-6 6 6', links: 'M14.500 6l-6 6 6 6', haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
+  schloss: 'M6.500 11h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
   dringend: 'M12 5.200v8.400M12 18.300v.1', angebot: 'M17.500 6.500l-11 11M9.900 8a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0M17.900 16a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0',
 };
@@ -158,11 +162,19 @@ const trenne = (name) => name.replace(/(?<=(?:^|[\s-])\p{L}{3,11})(?=(tabletten|
 const imPlatz = (a) => h('span', { class: 'platz' }, bild(a));
 const nameVon = (name) => { const t = trenne(name); return h('span', { class: t === name ? 'name' : 'name getrennt' }, t); };
 const zuhause = () => listeId === L.ZUHAUSE;
+const privatHier = () => L.istPrivat(speicher.stand(), listeId);
+/** Auf einer privaten Liste heißt es „ich“, auch wenn der Haushalt größer ist. */
+const jeHier = (ihr, du) => (privatHier() ? du : jeNach(ihr, du));
+/** Gibt es den privaten Bereich? Einmal vom Server bestätigt, gilt das auch ohne Netz. */
+const kannPrivat = () => { if (!zugang) return true; const p = speicher.status().privat; if (p !== null) merke.setze('privat', p ? 'ja' : ''); return p ?? merke.lies('privat') === 'ja'; };
+const hatPrivates = () => L.listen(speicher.stand()).some((l) => l.privat);
+/** „Laura“ oder „Mia und Ben“: alle außer mir. */
+const dieAnderen = () => { const n = mitglieder().filter((m) => m.uid !== ich).map((m) => m.name); return !zugang ? 'Laura' : n.length < 2 ? n[0] || '' : `${n.slice(0, -1).join(', ')} und ${n.at(-1)}`; };
 /** Selbst Eingetragenes, das die Artikelliste nicht kennt. Nur dort lohnt die Frage, ob es ein Einkauf ist. */
 const eigen = (k) => !katalogArtikel(k.name);
 /** Der Stand, beschränkt auf die offene Liste. Löscht jemand sie, geht es zu Hause weiter. */
 function sicht() {
-  if (!zuhause() && !speicher.stand().listen[listeId]) listeId = L.ZUHAUSE;
+  if (!zuhause() && !privatHier() && !speicher.stand().listen[listeId]) listeId = L.ZUHAUSE;
   return L.nurListe(speicher.stand(), listeId);
 }
 /** Selbst gewählt, sonst passend zum Namen. */
@@ -422,7 +434,7 @@ const NEU_MS = 6000, neuSeit = new Map();
 let gesehen = null, neu = new Set();
 try { const alt = JSON.parse(merke.lies('gesehen')); if (Array.isArray(alt)) gesehen = new Set(alt); } catch { /* unlesbar: neu anfangen */ }
 function merkeGesehen(ids) {
-  const da = speicher.stand().liste;
+  const da = { ...speicher.stand().liste, ...speicher.stand().eigen?.liste };
   gesehen = new Set([...(gesehen || []), ...ids].filter((id) => da[id]));
   merke.setze('gesehen', JSON.stringify([...gesehen]));
 }
@@ -434,7 +446,7 @@ const blick = new IntersectionObserver((stellen) => {
     setTimeout(() => { neuSeit.delete(li.dataset.kachel); $('liste').querySelector(`:is(.kachel, .merk)[data-kachel="${CSS.escape(li.dataset.kachel)}"]`)?.classList.remove('neu'); }, NEU_MS + i * 70);
   });
   const ids = new Set(lis.map((li) => li.dataset.kachel));
-  if (ids.size) merkeGesehen(Object.entries(speicher.stand().liste).filter(([, e]) => ids.has(e.artikel)).map(([id]) => id));
+  if (ids.size) merkeGesehen(Object.entries(sicht().liste).filter(([, e]) => ids.has(e.artikel)).map(([id]) => id));
 }, { threshold: .6, rootMargin: '-70px 0px -140px' });
 /** Nach dem Neuzeichnen läuft die Bewegung da weiter, wo sie war. */
 function zeigeNeu(li) { delete li.dataset.neu; li.classList.add('neu'); li.style.setProperty('--ab', `${neuSeit.get(li.dataset.kachel) - Date.now()}ms`); }
@@ -463,7 +475,7 @@ function vorrat(stand, auchAlle) {
 
 function zeichneListe(stand, jetzt, teile = null) {
   if (zugang && !speicher.status().geladen) return $('liste').replaceChildren(speicher.status().fehler === 'permission-denied' ? leer('Kein Zugriff auf die Liste', 'Melde dich in den Einstellungen ab und mit dem richtigen Zugang wieder an.') : leer(jeNach('Eure Liste wird geladen', 'Deine Liste wird geladen'), 'Beim ersten Mal braucht das kurz Netz.'));
-  if (!gesehen) merkeGesehen(Object.keys(speicher.stand().liste)); // erster Start: Dann wäre alles neu
+  if (!gesehen) merkeGesehen(Object.keys({ ...speicher.stand().liste, ...speicher.stand().eigen?.liste })); // erster Start: Dann wäre alles neu
   neu = L.neuVomAnderen(stand, ich, gesehen);
   teile ||= baueListe(stand, jetzt);
   // Beim Eintragen wächst die Liste oben. Damit nichts wegrutscht, bleibt der angetippte Abschnitt an seinem Platz.
@@ -478,7 +490,7 @@ function zeichneListe(stand, jetzt, teile = null) {
 const leer = (titel, text, symbol, ...mehr) => h('div', { class: 'leer' }, symbol && bild({ symbol }), h('p', { class: 'gross' }, titel), text && h('p', {}, text), mehr);
 /** Auf dieser Liste wurde noch nie etwas abgehakt: Dann ist sie nicht „eingekauft“, sondern neu, und ein Satz hilft beim Anfangen. */
 const nochNie = (stand) => !L.zuletzt(stand).length;
-const nochLeer = (symbol, ...mehr) => leer('Noch nichts auf der Liste', `Tippe unten auf „${jeNach('Wir brauchen', 'Ich brauche')} …“ und schreib auf, was fehlt.`, symbol, ...mehr);
+const nochLeer = (symbol, ...mehr) => leer('Noch nichts auf der Liste', `Tippe unten auf „${jeHier('Wir brauchen', 'Ich brauche')} …“ und schreib auf, was fehlt.`, symbol, ...mehr);
 /** Solange jemand allein ist und noch nichts gekauft hat, liegt der Weg zum Einladen offen da. Danach steht er nur noch in den Einstellungen. */
 const einladen = (stand) => zuhause() && laden === 'alle' && nochNie(stand) && (zugang ? firebase && haushalt && haushalt !== ERSTER && mitglieder().length === 1 : probe) && h('button', { class: 'chip einladen', 'data-f': 'einladen-vorn', onclick: () => zeigeEinstellungen('haushalt') }, 'Jemanden einladen');
 
@@ -674,7 +686,7 @@ function zeichneLeiste(stand, jetzt) {
   const mitLaeden = zuhause() && (z.alle > 0 || laden !== 'alle');
   ersetze($('leiste'),
     h('div', { class: 'spalte' }, h('div', { class: 'dock' }, mitLaeden && h('div', { class: 'regal glas' }, h('div', { class: 'laeden' }, knoepfe)),
-      h('button', { class: `brauche${mitLaeden ? '' : ' glas'}`, 'data-f': 'brauche', 'aria-label': mitLaeden && 'Artikel eintragen', onclick: () => zeigeEingabe() }, h('span', { class: 'satz' }, jeNach('Wir brauchen …', 'Ich brauche …')), h('span', { class: 'plus' }, zeichen('plus'))))));
+      h('button', { class: `brauche${mitLaeden ? '' : ' glas'}`, 'data-f': 'brauche', 'aria-label': mitLaeden && 'Artikel eintragen', onclick: () => zeigeEingabe() }, h('span', { class: 'satz' }, jeHier('Wir brauchen …', 'Ich brauche …')), h('span', { class: 'plus' }, zeichen('plus'))))));
   if (!mitLaeden) return;
   const neu = $('leiste').querySelector('.laeden'); neu.scrollLeft = alt;
   // Rückt ein Laden vor oder zurück, gleitet er dorthin. Der offene bleibt dabei im Blick.
@@ -737,7 +749,8 @@ const wischen = wacheWischen($('bahn'), {
 
 /* ---------- Meldungen ---------- */
 function melde(text, { knopf, tat: nimmZurueck, auf, laden: farbe, was } = {}) {
-  const tat = nimmZurueck && (() => { buch.notiere('zurueck', { von: was, text }); nimmZurueck(); });
+  const tat = nimmZurueck && (() => { buch.notiere('zurueck', { von: was, ...(was !== 'liste-loeschen' && { text }) }); // Der Name einer Liste kann privat sein
+    nimmZurueck(); });
   // Rücknehmbares stapelt sich: Nach „Rückgängig“ erscheint der Schritt davor. Ein bloßer Hinweis beendet den Stapel.
   meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, auf, farbe }] : [{ text, auf, farbe }];
   zeigeMeldungen();
@@ -844,10 +857,10 @@ function holeHeimlose() {
 function trageEin(name, notiz = '', fuer = null) {
   const r = L.eintragen(sicht(), name, { jetzt: Date.now(), ich, neueId, fuer, ansicht: fuer || (zuhause() ? laden : 'alle'), liste: listeId, notiz });
   if (!r) return null;
-  const kannte = !!speicher.stand().artikel[r.id] || !eigen({ name });
+  const kannte = !!sicht().artikel[r.id] || !eigen({ name });
   speicher.schreibe(r.ops); buch.notiere($('eingabe').open ? 'eingetragen' : 'eingetragen-liste');
   if (!kannte) buch.notiere('unbekannt', { artikel: name });
-  if (!r.schonDa) fehltBild(r.id);
+  if (!r.schonDa && !privatHier()) fehltBild(r.id); // Privates wird auch nicht gezählt
   const k = L.kacheln(sicht(), Date.now()).find((x) => x.id === r.id);
   const wo = zuhause() ? beiLaden(k.laden) : `auf „${dieseListe().name}“`, was = notiz && k.notiz ? `${k.name} (${k.notiz})` : k.name;
   // Ohne „steht“: Das passt für „Brot“ und für „Bananen“.
@@ -880,7 +893,7 @@ function trageEinText(eingabe, statt, fuer) {
   return { text: !alt ? `${frisch} Artikel eingetragen` : !frisch ? `Alle ${alt} standen schon auf der Liste` : `${frisch} eingetragen, ${alt} ${alt === 1 ? 'stand' : 'standen'} schon drauf`, neu: true, zurueck: neu.flatMap((t) => t.zurueck) };
 }
 
-const wiederDrauf = (id) => Object.entries(sicht().liste).filter(([, e]) => e.artikel === id).map(([k, daten]) => ({ typ: 'set', sammlung: 'liste', id: k, daten }));
+const wiederDrauf = (id) => L.wiederDrauf(sicht(), id);
 function nimmHerunter(id, name) {
   const weg = wiederDrauf(id);
   speicher.schreibe(L.vonDerListe(sicht(), id)); buch.notiere('heruntergenommen');
@@ -919,7 +932,7 @@ function sichereGetipptes() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) sichereGetipptes(); }); window.addEventListener('pagehide', sichereGetipptes);
 /** `fuer`: der Laden, an dessen Abschnitt das Plus angetippt wurde. Er steht dann oben, und alles Eingetragene landet dort. */
 function zeigeEingabe(fuer = null) {
-  const feld = h('input', { class: 'text', type: 'text', placeholder: fuer ? jeNach('Was braucht ihr?', 'Was brauchst du?') : 'z. B. Brot, 2 Gurken', 'aria-label': jeNach('Was braucht ihr?', 'Was brauchst du?'), autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
+  const feld = h('input', { class: 'text', type: 'text', placeholder: fuer ? jeHier('Was braucht ihr?', 'Was brauchst du?') : 'z. B. Brot, 2 Gurken', 'aria-label': jeHier('Was braucht ihr?', 'Was brauchst du?'), autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 200 });
   const dazu = h('p', { class: 'dazu', 'aria-live': 'polite' }), treffer = h('div', { class: 'treffer' }), gleich = h('div', { class: 'gleich', hidden: true });
   const symbol = h('span', { class: 'ebenbild', hidden: true }), zurueck = h('button', { class: 'zurueck', 'data-f': 'gleich-zurueck', hidden: true }, 'Rückgängig');
   const eben = h('div', { class: 'eben' }, h('div', { class: 'ebenkopf' }, symbol, dazu, zurueck), gleich);
@@ -990,7 +1003,7 @@ function zeigeEingabe(fuer = null) {
     const da = new Map(L.kacheln(stand, Date.now()).map((k) => [k.id, k]));
     if (!id) {
       vor ??= L.vorschlaege(stand, Date.now(), { anfang: zuhause(), laden: fuer });
-      treffer.replaceChildren(...(vor.length ? [!fuer && h('h2', {}, jeNach('Braucht ihr vermutlich', 'Brauchst du vermutlich')), h('ul', { class: 'wahl' }, vor.map((a) => vorschlag(a, da.get(a.id))))].filter(Boolean) : []));
+      treffer.replaceChildren(...(vor.length ? [!fuer && h('h2', {}, jeHier('Braucht ihr vermutlich', 'Brauchst du vermutlich')), h('ul', { class: 'wahl' }, vor.map((a) => vorschlag(a, da.get(a.id))))].filter(Boolean) : []));
       return;
     }
     const liste = L.suche(stand, text);
@@ -1172,7 +1185,7 @@ function zeichneBlatt() {
 /** Name, Symbol und Kategorie, im selben Blatt. Gespeichert wird einmal: bei „Fertig“ oder wenn das Blatt zugeht. */
 function zeigeBenennen() {
   benennt = true;
-  const id = blattId, a = L.artikelVon(speicher.stand(), id);
+  const ort = () => L.welt(speicher.stand(), listeId), id = blattId, a = L.artikelVon(ort(), id);
   let symbol = a.symbol; const loeschenSicher = nachfrage();
   const kategorie = h('select', { id: 'kategorie', 'data-f': 'kategorie' }, KATEGORIEN.map((c) => h('option', { value: c, selected: c === a.kategorie }, c)));
   const name = h('input', { class: 'text', type: 'text', value: a.name, 'aria-label': 'Name', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
@@ -1196,16 +1209,16 @@ function zeigeBenennen() {
   eigenes.addEventListener('input', () => { const e = emojiAus(eigenes.value); if (e) waehle(e); });
   blattSichere = () => {
     benennt = false; blattSichere = null;
-    const r = L.benenneUm(speicher.stand(), id, name.value);
+    const r = L.benenneUm(ort(), id, name.value);
     if (frage?.id === id && r.id !== id) frage = null;
     if (blattId) { blattId = r.id; blattRuht = true; }
     speicher.schreibe(r.ops);
     if (symbol !== a.symbol) buch.notiere('symbol', { artikel: name.value.trim() || a.name }); // Das Bild passte nicht
     if (r.id !== id) buch.notiere('umbenannt', { von: a.name, nach: name.value.trim() });
-    if (symbol !== a.symbol) speicher.schreibe(L.setzeSymbol(speicher.stand(), r.id, symbol));
-    if (kategorie.value !== a.kategorie) speicher.schreibe(L.setzeKategorie(speicher.stand(), r.id, kategorie.value));
+    if (symbol !== a.symbol) speicher.schreibe(L.setzeSymbol(ort(), r.id, symbol));
+    if (kategorie.value !== a.kategorie) speicher.schreibe(L.setzeKategorie(ort(), r.id, kategorie.value));
     blattRuht = false;
-    blattVorher = L.artikelVon(speicher.stand(), r.id).stammladen;
+    blattVorher = L.artikelVon(ort(), r.id).stammladen;
   };
   const zurueck = (e) => { e.preventDefault(); blattSichere?.(); wandle(zeichneBlatt); $('blatt').scrollTop = 0; $('blatt').querySelector('h2')?.focus(); };
   $('blatt').replaceChildren(h('form', { onsubmit: zurueck },
@@ -1213,11 +1226,11 @@ function zeigeBenennen() {
     h('div', { class: 'feld benennen' }, vorschau, name),
     h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster,
     h('div', { class: 'feld' }, h('label', { class: 'ueber', for: 'kategorie' }, 'Kategorie'), kategorie),
-    speicher.stand().artikel[id] && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
+    (privatHier() ? speicher.stand().eigen : speicher.stand()).artikel[id] && h('div', { class: 'unten' }, h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
       if (!loeschenSicher(e.currentTarget, 'Wirklich löschen? Name, Bild und Laden gehen verloren')) return;
       if (frage?.id === id) frage = null;
       benennt = false; blattOhne = false; blattSichere = null;
-      speicher.schreibe(L.loescheArtikel(speicher.stand(), id)); schliesseBlatt();
+      speicher.schreibe(L.loescheArtikel(ort(), id)); schliesseBlatt();
     } }, 'Artikel löschen'))));
   male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus();
 }
@@ -1260,7 +1273,8 @@ function wandle(tue) {
   if (vorher === null) return tue();
   const geist = h('div', { class: 'geist', inert: true, 'aria-hidden': 'true' }), oben = blatt.scrollTop;
   for (const el of blatt.children) if (!el.hidden) geist.append(el.cloneNode(true));
-  const felder = [...blatt.querySelectorAll('input, select')].filter((el) => !el.closest('[hidden]'));
+  // Wegfallen beim Kopieren nur ganze versteckte Teile. Ein einzeln verstecktes Feld ist mitkopiert und zählt darum hier wie dort.
+  const felder = [...blatt.children].filter((el) => !el.hidden).flatMap((el) => [...(el.matches('input, select') ? [el] : []), ...el.querySelectorAll('input, select')]);
   geist.querySelectorAll('input, select').forEach((el, i) => { el.value = felder[i].value; el.checked = felder[i].checked; });
   for (const el of geist.querySelectorAll('[id]')) el.removeAttribute('id');
   geist.style.top = `${-oben}px`;
@@ -1279,23 +1293,28 @@ function fuelleBlatt(...teile) {
   }
   blatt.scrollTop = 0;
 }
-let neueListe = ''; // wie `entwurf`: Getipptes überlebt ein versehentliches Wegziehen
+let neueListe = '', neuePrivat = false; // wie `entwurf`: Getipptes überlebt ein versehentliches Wegziehen
 /** Die Karten der Listen: tippen öffnet, halten zeigt die Details, ziehen sortiert. */
 function listenKarten(details) {
   const ordne = ({ reihe }) => { speicher.schreibe(L.ordneListen(speicher.stand(), reihe.map((x) => x.slice(2)))); };
   return h('ul', { class: 'listen' }, L.listen(speicher.stand()).map((l) => h('li', { class: 'listenplatz', 'data-kachel': `l-${l.id}` },
       h('button', { class: 'karte', 'data-laden': 'liste', 'data-f': `liste-${l.id}`, style: `--ton:${tonVon(l)}`, 'aria-current': l.id === listeId ? 'true' : null, ...tippbar(`l-${l.id}`, () => waehleListe(l.id), () => details(l.id), ordne) },
-        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) })), l.id === listeId ? h('button', { type: 'button', class: 'stift', 'data-f': `mehr-${l.id}`, 'aria-label': `${l.name} bearbeiten`, onclick: () => details(l.id) }, zeichen('stift')) : detailsKnopf(l.id, l.name, () => details(l.id)))));
+        h('span', { class: 'kartentext' }, h('span', { class: 'name' }, l.name), h('span', { class: 'notiz' }, l.privat && [zeichen('schloss'), h('span', { class: 'vl' }, 'Nur für dich, ')], l.anzahl === 0 ? 'leer' : `${l.anzahl} Artikel`)), bild({ name: l.name, symbol: zeichenVon(l) })), l.id === listeId ? h('button', { type: 'button', class: 'stift', 'data-f': `mehr-${l.id}`, 'aria-label': `${l.name} bearbeiten`, onclick: () => details(l.id) }, zeichen('stift')) : detailsKnopf(l.id, l.name, () => details(l.id)))));
 }
+const darfPrivat = () => personen() > 1 && kannPrivat();
 function listenFeld(platzhalter = 'Neue Liste, z. B. Geburtstag') {
   const neu = h('input', { class: 'text', type: 'text', placeholder: platzhalter, 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30, value: neueListe, oninput: (e) => { neueListe = e.currentTarget.value; } });
   const lege = (e) => {
     e.preventDefault();
-    const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId });
+    const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId, privat: neuePrivat && !nurIch.hidden });
     if (!r) return neu.focus();
-    neueListe = neu.value = ''; neu.blur(); speicher.schreibe(r.ops); waehleListe(r.id);
+    neueListe = neu.value = ''; neuePrivat = haken.checked = false; nurIch.hidden = true; neu.blur(); speicher.schreibe(r.ops); waehleListe(r.id);
   };
-  return h('form', { class: 'neueliste', onsubmit: lege }, neu, h('button', { class: 'rundvoll', 'aria-label': 'Liste anlegen' }, zeichen('plus')));
+  // Der Schalter kommt erst beim Tippen und nur, wenn es überhaupt jemanden gibt, der sonst mitläse.
+  const haken = h('input', { type: 'checkbox', 'data-f': 'neu-privat', checked: neuePrivat, onchange: (e) => { neuePrivat = e.currentTarget.checked; } });
+  const nurIch = h('label', { class: 'schalter', hidden: !neueListe || !darfPrivat() }, 'Nur für mich', haken);
+  neu.addEventListener('focus', () => { if (nurIch.hidden && darfPrivat()) { const vorher = nurIch.closest('dialog') && blattHoehe(); nurIch.hidden = false; if (vorher) gleiteBlatt(vorher); } });
+  return h('form', { class: 'neueliste', onsubmit: lege }, neu, h('button', { class: 'rundvoll', 'aria-label': 'Liste anlegen' }, zeichen('plus')), nurIch);
 }
 function zeichneListen() {
   blattSichere = null;
@@ -1307,6 +1326,27 @@ function zeichneListen() {
 function zeigeListe(id, vonBreit = false) {
   const liste = () => L.listen(speicher.stand()).find((l) => l.id === id), l = liste();
   if (!l) return zeichneListen();
+  const teilen = h('div', { class: 'feld teilen' });
+  /** Privat wird sie sofort. Zurück fragt es nach: Was die anderen einmal gesehen haben, lässt sich nicht zurücknehmen. */
+  const stelleUm = (privat) => {
+    sichere();
+    const ops = L.teileListe(speicher.stand(), id, privat);
+    if (!ops) { hinweis.textContent = 'So heißt dort schon eine andere Liste. Gib ihr zuerst einen anderen Namen.'; return maleTeilen(); }
+    // Ein „Rückgängig“ von vorher schriebe noch an den alten Ort: Bei einer jetzt privaten Liste läsen es die anderen.
+    meldungen = []; frage = wortfrage = null; clearInterval(wortUhr); wortUhr = 0; ladenWechsel = null; zeichneMeldungen();
+    hinweis.textContent = ''; speicher.schreibe(ops); buch.notiere('liste-teilen'); maleTeilen(); teilen.querySelector('input').focus({ preventScroll: true });
+    sage(privat ? 'Nur noch für dich' : `Geteilt mit ${dieAnderen() || 'dem Haushalt'}`);
+  };
+  function maleTeilen(fragt = false) {
+    const vorher = teilen.isConnected ? blattHoehe() : null, privat = !!liste()?.privat, wer = dieAnderen(), mehrere = mitglieder().length > 2;
+    if (id === L.ZUHAUSE || !(privat || darfPrivat())) return;
+    teilen.replaceChildren(
+      h('label', { class: 'schalter' }, 'Nur für mich', h('input', { type: 'checkbox', 'data-f': 'privat', checked: privat, onchange: (e) => { if (!privat) return stelleUm(true); e.currentTarget.checked = true; maleTeilen(true); teilen.querySelector('[data-f=doch-teilen]').focus({ preventScroll: true }); } })),
+      ...(fragt ? [h('p', { class: 'klein', role: 'alert' }, wer ? `${wer} ${mehrere ? 'sehen' : 'sieht'} dann alles, was auf dieser Liste steht.` : 'Wen du einlädst, der sieht dann auch diese Liste.'),
+        h('div', { class: 'wahl' }, h('button', { type: 'button', class: 'chip voll', 'data-f': 'doch-teilen', onclick: () => stelleUm(false) }, wer && !mehrere ? `Mit ${wer} teilen` : 'Mit allen teilen'), h('button', { type: 'button', class: 'chip', 'data-f': 'nicht-teilen', onclick: () => { maleTeilen(); teilen.querySelector('input').focus({ preventScroll: true }); } }, 'Privat lassen'))]
+        : [h('p', { class: 'klein' }, privat ? 'In Kauyo siehst nur du diese Liste.' : `Gerade ${mehrere ? 'sehen' : 'sieht'} ${wer} sie auch.`)]));
+    if (vorher !== null && $('blatt').open) gleiteBlatt(vorher);
+  }
   let { symbol } = l; const sicher = nachfrage();
   const eigenes = h('input', { class: 'text', type: 'text', placeholder: 'Anderes Emoji', 'aria-label': 'Anderes Emoji eintippen', autocomplete: 'off', enterkeyhint: 'done' });
   const name = h('input', { class: 'text', type: 'text', value: l.name, 'aria-label': 'Name der Liste', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 30 });
@@ -1327,12 +1367,12 @@ function zeigeListe(id, vonBreit = false) {
   } })));
   fuelleBlatt(h('form', { onsubmit: zurueck },
     h('div', { class: 'blattkopf' }, vonBreit ? null : pfeilZurueck(zurueck), h('h2', { tabindex: -1 }, 'Bearbeiten'), h('button', { type: 'button', class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    h('div', { class: 'feld benennen' }, vorschau, name), hinweis,
+    h('div', { class: 'feld benennen' }, vorschau, name), hinweis, teilen,
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Farbe'), farben),
     h('div', { class: 'feld symbolkopf' }, h('p', { class: 'ueber' }, 'Symbol'), eigenes), raster,
     h('div', { class: 'unten' }, h('button', { type: 'button', 'data-f': 'liste-hoch', onclick: () => { const r = einsVor(L.listen(speicher.stand()).map((x) => x.id), id); if (r) speicher.schreibe(L.ordneListen(speicher.stand(), r)); sage(r ? `${l.name}: Platz ${r.indexOf(id) + 1} von ${r.length}` : `${l.name} steht schon ganz oben`); } }, 'Weiter nach oben'), id !== L.ZUHAUSE && h('button', { type: 'button', class: 'loeschen', onclick: (e) => {
       const heisst = liste()?.name || l.name;
-      if (!sicher(e.currentTarget, `Wirklich löschen? „${heisst}“ und alles darauf ${jeNach(`sind dann weg, für ${euchAlle()}`, 'sind dann weg')}`)) return;
+      if (!sicher(e.currentTarget, `Wirklich löschen? „${heisst}“ und alles darauf ${liste()?.privat ? 'sind dann weg' : jeNach(`sind dann weg, für ${euchAlle()}`, 'sind dann weg')}`)) return;
       const vorher = speicher.stand(), ops = L.loescheListe(vorher, id), offen = id === listeId;
       blattSichere = null;
       if (offen) waehleListe(L.ZUHAUSE);
@@ -1340,7 +1380,7 @@ function zeigeListe(id, vonBreit = false) {
       schliesseBlatt();
       melde(`„${heisst}“ gelöscht`, { was: 'liste-loeschen', knopf: 'Rückgängig', tat: () => { speicher.schreibe(L.holeListe(vorher, id)); if (offen) waehleListe(id); } });
     } }, 'Liste löschen'))));
-  male(); blattSichere = sichere; $('blatt').querySelector('form h2').focus();
+  male(); maleTeilen(); blattSichere = sichere; $('blatt').querySelector('form h2').focus();
 }
 
 /* ---------- Händler-Apps ---------- */
@@ -1443,13 +1483,13 @@ function zeigeHaushalt(zurueck) {
       m.uid === ich && h('button', { type: 'button', 'data-f': 'name-aendern', 'aria-label': 'Deinen Namen ändern', onclick: () => wandle(() => zeigeKonto(() => wandle(() => zeigeHaushalt(zurueck)))) }, 'Ändern'),
       chef() && m.uid !== ich && h('span', { class: 'tat' }, tatknopf({ text: 'Entfernen', frage: `${m.name} wirklich entfernen?`, f: `entferne-${m.uid}`, tue: () => firebase.entferne(haushalt, m.uid) })))));
     if (!erster) unten.replaceChildren(...tatknopf({ text: allein ? 'Haushalt löschen' : 'Haushalt verlassen', klasse: 'loeschen', f: 'verlassen', waehrend: allein ? 'Wird gelöscht …' : 'Einen Moment …',
-      frage: allein ? 'Wirklich löschen? Alle Listen und Einkäufe sind dann weg' : 'Wirklich verlassen? Die Listen bleiben bei den anderen', tue: async () => {
+      frage: allein ? `Wirklich löschen? ${hatPrivates() ? 'Alle Listen und Einkäufe sind dann weg, nur deine privaten nicht' : 'Alle Listen und Einkäufe sind dann weg'}` : `Wirklich verlassen? Die Listen bleiben bei den anderen${hatPrivates() ? ', deine privaten bei dir' : ''}`, tue: async () => {
         try { await verlasseHaushalt(allein); } catch (e) { if (!e?.daten) throw e; haushaltDaten = e.daten; male(); hinweis.textContent = fehlerText(e); return; }
         await verlasseGeraet(false, true);
       } }));
   };
   if (!erster) maleLaden(); male();
-  unterseite('Haushalt', zurueck, h('div', { class: 'feld' }, wen, h('p', { class: 'klein' }, jeNach('Ihr seht und ändert alle dieselben Listen.', 'Wen du einlädst, der sieht und ändert dieselben Listen wie du.'))),
+  unterseite('Haushalt', zurueck, h('div', { class: 'feld' }, wen, h('p', { class: 'klein' }, jeNach(`Ihr seht und ändert alle dieselben Listen.${kannPrivat() ? ' Ausgenommen sind die, die jemand auf „Nur für mich“ stellt.' : ''}`, 'Wen du einlädst, der sieht und ändert dieselben Listen wie du.'))),
     !erster && h('div', { class: 'feld' }, laden), hinweis, !erster && unten);
   haushaltNeu = () => { if (wen.isConnected) male(); };
 }
@@ -1498,7 +1538,7 @@ function zeigeKontoLoeschen(zurueck, hinweis = '') {
       fehler.textContent = f?.code === 'auth/invalid-credential' ? 'Das Passwort stimmt nicht.' : fehlerText(f); }
     knopf.disabled = false; knopf.textContent = 'Konto endgültig löschen';
   };
-  const text = !haushalt ? 'Deine E-Mail-Adresse und dein Name werden gelöscht.' : allein ? 'Dein Konto, alle Listen und alle Einkäufe werden gelöscht. Das lässt sich nicht zurücknehmen.' : 'Dein Konto wird gelöscht. Die Listen bleiben bei den anderen im Haushalt. Das lässt sich nicht zurücknehmen.';
+  const text = !haushalt ? 'Deine E-Mail-Adresse und dein Name werden gelöscht.' : allein ? 'Dein Konto, alle Listen und alle Einkäufe werden gelöscht. Das lässt sich nicht zurücknehmen.' : `Dein Konto wird gelöscht${hatPrivates() ? ', auch deine privaten Listen' : ''}. Die ${hatPrivates() ? 'geteilten ' : ''}Listen bleiben bei den anderen im Haushalt. Das lässt sich nicht zurücknehmen.`;
   const zeige = () => unterseite('Konto löschen', zurueck || schliesseBlatt, h('p', {}, text), h('form', { class: 'anmeldung', onsubmit: los }, wort, fehler, knopf));
   if (zurueck) return zeige();
   verlasseBlatt(); delete $('blatt').dataset.laden; zeige(); oeffneBlatt();
@@ -1548,6 +1588,7 @@ const tipps = () => [
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['↔️', 'Wischen und sortieren', `Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern.${giltFuer()}`],
   ['📝', jeNach('Eure Listen', 'Deine Listen'), `Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen.${jeNach(` Alles gilt für ${euchAlle()}.`, '')}`],
+  ...(darfPrivat() ? [['🎁', 'Nur für mich', `Etwa für Geschenke: Halte eine Liste gedrückt und schalte „Nur für mich“ ein, oder gleich beim Anlegen. In Kauyo sieht sie dann sonst niemand, auch nicht ${dieAnderen()}. Du erkennst sie am Schloss. „Zuhause“ ist immer geteilt.`]] : []),
   ['👀', 'Bedienhilfen', 'Kauyo folgt der Schriftgröße, dem Kontrast und „Bewegung reduzieren“ aus den Einstellungen deines iPhones. Mit VoiceOver kommt hinter jeder Kachel ein Knopf „Details“, am Computer gehen die Details mit Umschalt und Enter auf.'],
   ['💳', 'Händler-App', `Bist du in einem Laden, öffnet der Knopf mit dem QR-Zeichen dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ${jeNach('ihr nicht habt', 'du nicht hast')}, schaltest du in den Einstellungen aus.`],
   ...(zugang && haushalt !== ERSTER ? [['🏡', 'Zusammen einkaufen', 'Unter Einstellungen → Haushalt lädst du jemanden ein. Alle im Haushalt sehen und ändern dieselben Listen.']] : []),

@@ -272,6 +272,9 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .farben button::before { content: ""; width: 30px; height: 30px; border-radius: 50%; background: oklch(.68 .13 var(--ton)); transition: transform .42s var(--schwung), box-shadow .34s var(--feder); }
 .farben button[aria-pressed="true"]::before { transform: scale(.8); box-shadow: 0 0 0 4px var(--blatt), 0 0 0 7px var(--tinte); }
 .neueliste { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .neueliste .text { flex: 1; min-width: 0; } .rundvoll { width: 54px; height: 54px; }
+.neueliste { flex-wrap: wrap; } .neueliste .schalter { flex: 1 0 100%; margin-top: 0; } .schalter[hidden] { display: none; }
+.teilen:empty { display: none; } .teilen .schalter { margin-top: 0; } .teilen .klein { margin: 2px 2px 0; } .teilen .wahl { margin-top: 12px; }
+.karte .notiz svg { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; }
 
 /* Eintragen: wie bei Bring! liegt das Feld direkt über der Tastatur, die Vorschläge darüber. --unten hält app.js auf Höhe der Tastatur. */
 #eingabe { position: fixed; inset: auto 0 var(--unten, 0px); margin: 0 auto; max-height: calc(var(--sicht, 100dvh) - var(--frei)); border-radius: var(--blattecke) var(--blattecke) 0 0; overflow: hidden;

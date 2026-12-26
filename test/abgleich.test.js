@@ -100,7 +100,7 @@ test('Status: verbunden, offene Änderungen, Fehler; neu verbinden hebt den Fehl
   db.horcher.liste.fehler('permission-denied');
   assert.equal(s.status().fehler, 'permission-denied');
   assert.ok(gerufen >= 3);
-  s.trenne(); assert.equal(db.aus, 4);
+  s.trenne(); assert.equal(db.aus, 8, 'vier Sammlungen des Haushalts, vier eigene');
   s.verbinde(db.tor); db.alles();
   assert.equal(s.status().fehler, null);
 });
@@ -109,7 +109,7 @@ test('abmelden räumt alles vom Gerät', () => {
   const ab = ablage(), db = datenbank(anwenden(leer(), [setze('e1')])), s = abgleichSpeicher({ ablage: ab });
   s.verbinde(db.tor); db.alles(); s.schreibe([setze('e2')]); s.leeren();
   assert.equal(ab.m.size, 0);
-  assert.deepEqual(s.stand(), leer());
+  assert.deepEqual(s.stand(), { ...leer(), eigen: leer() });
 });
 
 test('gesperrter Browser-Speicher: läuft trotzdem', async () => {
@@ -159,4 +159,32 @@ test('Gerätespeicher hängt: Hinweis kommt, Späteres wartet; löst es sich, ge
   s.schreibe([setze('e2')]); assert.equal(db.auftraege.length, 1);
   await db.gibFrei(); assert.equal(s.status().gestoert, false);
   await db.gibFrei(); assert.deepEqual(Object.keys(db.server.liste), ['e1', 'e2']); assert.equal(ab.m.get('einkauf-wartend'), '[]');
+});
+
+test('privater Bereich: kommt für sich an, stört den Haushalt nicht und bleibt auf dem Gerät', () => {
+  const ab = ablage(), db = datenbank(), s = abgleichSpeicher({ ablage: ab });
+  s.verbinde(db.tor);
+  for (const x of ['artikel', 'liste', 'kaeufe', 'listen']) db.horcher[`eigen/${x}`].fehler('permission-denied');
+  assert.deepEqual([s.status().privat, s.status().fehler], [false, null], 'ohne die Regel läuft alles andere');
+  db.alles(); assert.equal(s.status().verbunden, true);
+  s.verbinde(db.tor); db.alles();
+  const eigen = { artikel: {}, liste: { g1: { liste: 'g', artikel: 'kette' } }, kaeufe: {}, listen: { g: { name: 'Geschenke' } } };
+  for (const x of Object.keys(eigen)) db.horcher[`eigen/${x}`].melde({ daten: eigen[x], vomServer: true, offen: false });
+  assert.equal(s.status().privat, true);
+  assert.deepEqual(s.stand().eigen, eigen); assert.deepEqual(s.stand().liste, {}); assert.deepEqual(s.stand().listen, {});
+  s.sichere();
+  assert.deepEqual(abgleichSpeicher({ ablage: ab }).stand().eigen, eigen);
+});
+
+test('privat eingetragen: sofort da und geht markiert in die Warteschlange', async () => {
+  const ab = ablage(), db = datenbank(), s = abgleichSpeicher({ ablage: ab });
+  s.schreibe([{ ...setze('e1', { liste: 'g', artikel: 'kette' }), eigen: true }]);
+  assert.ok(s.stand().eigen.liste.e1); assert.deepEqual(s.stand().liste, {});
+  const neu = abgleichSpeicher({ ablage: ab }); neu.verbinde(db.tor);
+  assert.equal(db.auftraege[0].ops[0].eigen, true, 'auch nach dem Neustart nur an den eigenen Ort');
+});
+
+test('Stand von einer älteren Fassung ohne privaten Bereich bleibt gültig', () => {
+  const s = abgleichSpeicher({ ablage: ablage({ 'einkauf-abgleich': JSON.stringify(anwenden(leer(), [setze('e1')])) }) });
+  assert.ok(s.stand().liste.e1); assert.deepEqual(s.stand().eigen, leer());
 });

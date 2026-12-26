@@ -6,6 +6,8 @@
 //   update       nur die genannten Felder, wirkungslos, wenn es das Dokument nicht mehr gibt. Für Listeneinträge.
 //                Jedes update einzeln schreiben: In einem Firestore-Batch würde ein fehlendes Dokument alles verwerfen.
 // Feldnamen mit Punkt („fehlt.lidl“) ändern nur dieses Unterfeld, damit zwei Handys sich nicht überschreiben.
+// Private Listen („Nur für mich“) liegen in `stand.eigen`, mit eigenen Artikeln, und gehen niemanden sonst etwas an. welt() zeigt den Stand aus ihrer Sicht,
+//   Befehle von dort tragen `eigen: true` (imOrt). Was so markiert ist, landet nie im Haushalt.
 // Artikel speichern nur, was von der mitgelieferten Liste abweicht; den Rest ergänzt artikelVon().
 import { LAEDEN, ANFANGS_AN, KETTEN, auchDort, APPS, OHNE_KARTE } from './laeden.js';
 import { KATALOG, KATEGORIEN, normalisiere, imKatalog, katalogArtikel, aehnlicheArtikel, gemeinteArtikel, meintAnderes, gleichesWort, artVon } from './katalog.js';
@@ -36,20 +38,41 @@ export function verschachtelt(daten) {
 
 /** Führt Befehle auf einem Stand aus. */
 export function anwenden(stand, ops) {
-  const neu = { artikel: { ...stand.artikel }, liste: { ...stand.liste }, kaeufe: { ...stand.kaeufe }, listen: { ...stand.listen } };
-  for (const { typ, sammlung, id, daten } of ops) {
+  const kopie = (s) => ({ artikel: { ...s?.artikel }, liste: { ...s?.liste }, kaeufe: { ...s?.kaeufe }, listen: { ...s?.listen } });
+  const alles = { ...kopie(stand), ...(stand.eigen && { eigen: stand.eigen }) };
+  if (ops.some((o) => o.eigen)) alles.eigen = kopie(stand.eigen);
+  for (const { typ, sammlung, id, daten, eigen } of ops) {
+    const neu = eigen ? alles.eigen : alles;
     if (typ === 'delete') delete neu[sammlung][id];
     else if (typ === 'set') neu[sammlung][id] = daten;
     else if (typ === 'merge' || neu[sammlung][id]) neu[sammlung][id] = mische(neu[sammlung][id], daten);
   }
-  return neu;
+  return alles;
 }
 
 export const ZUHAUSE = 'zuhause';
 const gehoert = (x) => x.liste || ZUHAUSE;
 
+/* ---------- Private Listen ---------- */
+export const istPrivat = (stand, liste) => !!stand.eigen?.listen[liste];
+/** Der Stand, in dem diese Liste lebt: der Haushalt oder der eigene Bereich. Dort gelten die Artikel des Haushalts mit, geändert werden nur die eigenen. */
+export function welt(stand, liste) {
+  if (!istPrivat(stand, liste)) return stand;
+  const { eigen } = stand, artikel = { ...stand.artikel };
+  for (const [id, a] of Object.entries(eigen.artikel)) artikel[id] = { ...artikel[id], ...a };
+  return { artikel, liste: eigen.liste, kaeufe: eigen.kaeufe, listen: stand.listen, privat: true };
+}
+const markiere = (ops) => ops.map((o) => ({ ...o, eigen: true }));
+/** Für alles, was Befehle zurückgibt: Kommt der Stand aus dem eigenen Bereich, gehen sie auch nur dorthin, samt „Rückgängig“. */
+const imOrt = (fn) => (stand, ...rest) => {
+  const r = fn(stand, ...rest);
+  return !stand.privat || !r ? r : Array.isArray(r) ? markiere(r) : { ...r, ops: markiere(r.ops), ...(r.zurueck && { zurueck: markiere(r.zurueck) }) };
+};
+const inListe = (stand, sammlung, liste) => Object.entries(stand[sammlung]).filter(([, x]) => gehoert(x) === liste);
+
 /** Der Stand, wie ihn eine einzelne Liste sieht. */
-export function nurListe(stand, liste) {
+export function nurListe(alles, liste) {
+  const stand = welt(alles, liste);
   const nur = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => gehoert(x) === liste));
   return { ...stand, liste: nur(stand.liste), kaeufe: nur(stand.kaeufe) };
 }
@@ -57,38 +80,76 @@ export function nurListe(stand, liste) {
 /** `symbol` fehlt, solange keins gewählt ist: Dann folgt es dem Namen. Leer heißt Anfangsbuchstabe.
  *  Die Reihenfolge bestimmt `platz`, sobald einmal sortiert wurde. Neue Listen kommen ans Ende. „Zuhause“ steht anfangs vorn. */
 export function listen(stand) {
-  const anzahl = (id) => new Set(Object.values(stand.liste).filter((e) => gehoert(e) === id).map((e) => e.artikel)).size;
-  return Object.entries({ [ZUHAUSE]: { name: 'Zuhause', seit: 0 }, ...stand.listen })
+  const anzahl = (id) => new Set(inListe(welt(stand, id), 'liste', id).map(([, e]) => e.artikel)).size;
+  return Object.entries({ [ZUHAUSE]: { name: 'Zuhause', seit: 0 }, ...stand.listen, ...stand.eigen?.listen })
     .sort(([, a], [, b]) => (a.platz ?? 1e6) - (b.platz ?? 1e6) || (a.seit || 0) - (b.seit || 0))
-    .map(([id, l]) => ({ id, name: l.name, farbe: l.farbe || 0, symbol: l.symbol, anzahl: anzahl(id) }));
+    .map(([id, l]) => ({ id, name: l.name, farbe: l.farbe || 0, symbol: l.symbol, anzahl: anzahl(id), ...(istPrivat(stand, id) && { privat: true }) }));
 }
 
 const listenName = (eingabe) => String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 30);
 
-/** Gibt es den Namen schon, wird die vorhandene Liste benutzt. */
-export function neueListe(stand, eingabe, { jetzt, neueId }) {
+/** Eine private und eine geteilte Liste dürfen gleich heißen: Sonst öffnete „Geschenke, nur für mich“ einfach die geteilte. */
+const heisstWie = (stand, name, privat) => listen(stand).find((l) => l.name.toLowerCase() === name.toLowerCase() && !!l.privat === !!privat);
+
+/** Gibt es den Namen schon, wird die vorhandene Liste benutzt. `privat`: nur für mich. */
+export function neueListe(stand, eingabe, { jetzt, neueId, privat = false }) {
   const name = listenName(eingabe);
   if (!name) return null;
-  const da = listen(stand).find((l) => l.name.toLowerCase() === name.toLowerCase());
+  const da = heisstWie(stand, name, privat);
   if (da) return { ops: [], id: da.id };
   const id = neueId();
-  return { ops: [{ typ: 'set', sammlung: 'listen', id, daten: { name, farbe: listen(stand).length, seit: jetzt } }], id };
+  return { ops: [{ typ: 'set', sammlung: 'listen', id, daten: { name, farbe: listen(stand).length, seit: jetzt }, ...(privat && { eigen: true }) }], id };
 }
 
 /** Name, Farbe, Symbol oder Platz. „Zuhause“ gibt es auch ohne Dokument: Es entsteht erst hier, darum gleich mit Name und `seit`. */
 export function aendereListe(stand, id, daten) {
-  if (id !== ZUHAUSE) return [{ typ: 'update', sammlung: 'listen', id, daten }];
+  if (id !== ZUHAUSE) return [{ typ: 'update', sammlung: 'listen', id, daten, ...(istPrivat(stand, id) && { eigen: true }) }];
   return [{ typ: 'merge', sammlung: 'listen', id, daten: { ...(!stand.listen?.[ZUHAUSE] && { name: 'Zuhause', seit: 0 }), ...daten } }];
 }
 
 /** Neuer Name, oder null, wenn er leer ist oder schon einer anderen Liste gehört. */
 export function benenneListe(stand, id, eingabe) {
-  const name = listenName(eingabe), alle = listen(stand);
-  if (!name || alle.some((l) => l.id !== id && l.name.toLowerCase() === name.toLowerCase())) return null;
+  const name = listenName(eingabe), alle = listen(stand), da = heisstWie(stand, name, istPrivat(stand, id));
+  if (!name || (da && da.id !== id)) return null;
   return alle.find((l) => l.id === id)?.name === name ? [] : aendereListe(stand, id, { name });
 }
 
-export const ordneListen = (stand, reihe) => reihe.flatMap((id, platz) => (stand.listen?.[id]?.platz === platz ? [] : aendereListe(stand, id, { platz })));
+/** Private Listen zählen bei den geteilten nicht mit, sie sitzen dazwischen: So bleibt die Reihenfolge der anderen, wie sie ist, und nichts verrät eine Lücke. */
+export function ordneListen(stand, reihe) {
+  let geteilt = 0, dazwischen = 0;
+  return reihe.flatMap((id) => {
+    const privat = istPrivat(stand, id), platz = privat ? geteilt - 0.5 + dazwischen++ / 1000 : geteilt++;
+    if (!privat) dazwischen = 0;
+    return (privat ? stand.eigen : stand).listen?.[id]?.platz === platz ? [] : aendereListe(stand, id, { platz });
+  });
+}
+
+/** Macht eine geteilte Liste privat oder umgekehrt, mit Einträgen, Einkäufen und Artikeln. Alles in einem Schreibvorgang: erst dort anlegen, dann hier löschen.
+ *  Selbst Eingetragenes, das nur auf dieser Liste vorkam, verschwindet auch aus den Artikeln der anderen: Sonst stünde „Kette für Mia“ dort weiter unter „Alle Artikel“.
+ *  null: Dort heißt schon eine Liste so. */
+export function teileListe(stand, id, privat) {
+  if (id === ZUHAUSE || istPrivat(stand, id) === privat) return [];
+  const leer = { artikel: {}, liste: {}, kaeufe: {}, listen: {} }, von = privat ? stand : stand.eigen, nach = privat ? stand.eigen || leer : stand, liste = von.listen[id];
+  if (!liste) return [];
+  if (heisstWie(stand, liste.name, privat)) return null;
+  const hin = [], weg = [], artikel = new Set(), sonst = new Set();
+  const dort = (o) => hin.push(privat ? { ...o, eigen: true } : o), hier = (sammlung, k) => weg.push({ typ: 'delete', sammlung, id: k, ...(!privat && { eigen: true }) });
+  dort({ typ: 'set', sammlung: 'listen', id, daten: liste });
+  for (const sammlung of ['liste', 'kaeufe']) for (const [k, x] of Object.entries(von[sammlung])) {
+    if (gehoert(x) !== id) { sonst.add(x.artikel); continue; }
+    artikel.add(x.artikel); dort({ typ: 'set', sammlung, id: k, daten: x }); hier(sammlung, k);
+  }
+  for (const a of artikel) {
+    const alt = von.artikel[a], da = nach.artikel[a];
+    if (!alt) continue;
+    // Kennt der Haushalt den Artikel schon, gilt dort seine Fassung. Nur der Platz auf dieser Liste kommt mit.
+    if (privat || !da) dort({ typ: 'set', sammlung: 'artikel', id: a, daten: { ...alt, ...da } });
+    else if (alt.platz?.[id] != null) dort({ typ: 'merge', sammlung: 'artikel', id: a, daten: { [`platz.${id}`]: alt.platz[id] } });
+    if (!sonst.has(a) && (!privat || !katalogArtikel(a))) hier('artikel', a);
+  }
+  hier('listen', id);
+  return [...hin, ...weg];
+}
 
 /* ---------- Ladenwahl ---------- */
 // Alles steht bei „Zuhause“ und gilt für den ganzen Haushalt:
@@ -183,17 +244,18 @@ export const setzeAnzeigename = (stand, wer, name) => (anzeigenamen(stand)[wer] 
 
 /** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug. */
 export function holeHeim(stand) {
-  const heimlos = Object.entries(stand.liste).filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste]);
+  const heimlos = Object.entries(stand.liste) /* nur Geteiltes: Privates darf nie nach Hause rutschen */.filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste]);
   return { ops: heimlos.map(([id]) => ({ typ: 'update', sammlung: 'liste', id, daten: { liste: ZUHAUSE } })), namen: [...new Set(heimlos.map(([, e]) => artikelVon(stand, e.artikel).name))] };
 }
 
 export function loescheListe(stand, id) {
   if (id === ZUHAUSE) return [];
-  const weg = (sammlung) => Object.entries(stand[sammlung]).filter(([, x]) => gehoert(x) === id).map(([k]) => ({ typ: 'delete', sammlung, id: k }));
-  return [...weg('liste'), ...weg('kaeufe'), { typ: 'delete', sammlung: 'listen', id }];
+  const da = welt(stand, id), weg = (sammlung) => inListe(da, sammlung, id).map(([k]) => ({ typ: 'delete', sammlung, id: k }));
+  const ops = [...weg('liste'), ...weg('kaeufe'), { typ: 'delete', sammlung: 'listen', id }];
+  return da.privat ? markiere(ops) : ops;
 }
 /** Macht `loescheListe` rückgängig: alles unter denselben Kennungen, die Liste zuerst, damit kein Artikel ohne Liste dasteht. `stand` ist der von vorher. */
-export const holeListe = (stand, id) => loescheListe(stand, id).reverse().map(({ sammlung, id: k }) => ({ typ: 'set', sammlung, id: k, daten: stand[sammlung][k] }));
+export const holeListe = (stand, id) => loescheListe(stand, id).reverse().map(({ sammlung, id: k, eigen }) => ({ typ: 'set', sammlung, id: k, daten: (eigen ? stand.eigen : stand)[sammlung][k], ...(eigen && { eigen }) }));
 
 /** Welcher Artikel ist gemeint? „Gurken“ führt zu „Gurke“, „Karotten“ zu „Möhren“, sonst entsteht ein eigener. */
 export function artikelId(stand, name) {
@@ -395,7 +457,7 @@ function neueNotiz(alt, neu) {
 
 /** `zurueck` nimmt das Eintragen zurück, auch wenn danach noch Details dazukamen. */
 /** `ansicht`: der offene Laden, zählt nur für Artikel, die niemand kennt. `fuer`: das Plus an einem Abschnitt, dort soll der Artikel landen. Gehört er sonst woandershin, gilt das nur diesmal; wird daraus eine Gewohnheit, fragt die App nach. */
-export function eintragen(stand, eingabe, { jetzt, ich, neueId, fuer = null, ansicht: wo = fuer, liste = ZUHAUSE, notiz = '' }) {
+export const eintragen = imOrt(function eintragen(stand, eingabe, { jetzt, ich, neueId, fuer = null, ansicht: wo = fuer, liste = ZUHAUSE, notiz = '' }) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
   const id = artikelId(stand, name);
   if (!id) return null;
@@ -418,12 +480,12 @@ export function eintragen(stand, eingabe, { jetzt, ich, neueId, fuer = null, ans
   const nurDiesmal = fuer && geplanterLaden(stand, artikelVon(anwenden(stand, ops), id), { fehlt: {} }, jetzt) !== fuer ? fuer : null;
   ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { liste, artikel: id, nurDiesmal, fehlt: {}, notiz, dringend: false, angebot: false, wennspasst: false, von: ich, seit: jetzt } });
   return { ops, zurueck: ops.map((o) => ({ typ: 'delete', sammlung: o.sammlung, id: o.id })).reverse(), id, schonDa: false };
-}
+});
 
 const loesche = (eintraege) => eintraege.map(([id]) => ({ typ: 'delete', sammlung: 'liste', id }));
 const stelleHer = (eintraege) => eintraege.map(([id, daten]) => ({ typ: 'set', sammlung: 'liste', id, daten }));
 
-export function abhaken(stand, id, { ansicht: wo, jetzt, ich }) {
+export const abhaken = imOrt(function abhaken(stand, id, { ansicht: wo, jetzt, ich }) {
   const eintraege = eintraegeVon(stand, id);
   if (!eintraege.length) return null;
   const sicher = wo !== 'alle';
@@ -433,9 +495,9 @@ export function abhaken(stand, id, { ansicht: wo, jetzt, ich }) {
     ops: [...loesche(eintraege), { typ: 'set', sammlung: 'kaeufe', id: kaufId, daten: { liste: gehoert(eintraege[0][1]), artikel: id, laden, sicher, am: jetzt, von: ich } }],
     zurueck: [...stelleHer(eintraege), { typ: 'delete', sammlung: 'kaeufe', id: kaufId }],
   };
-}
+});
 
-export function gibtsNicht(stand, id, { ansicht: wo, jetzt }) {
+export const gibtsNicht = imOrt(function gibtsNicht(stand, id, { ansicht: wo, jetzt }) {
   const eintraege = eintraegeVon(stand, id);
   if (!eintraege.length) return null;
   const artikel = artikelVon(stand, id);
@@ -449,36 +511,36 @@ export function gibtsNicht(stand, id, { ansicht: wo, jetzt }) {
     zurueck: eintraege.map(([k, alt]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { [`fehlt.${hier}`]: alt.fehlt?.[hier] || 0 } })),
     ziel: geplanterLaden(stand, artikel, { ...e, fehlt: neu }, jetzt),
   };
-}
+});
 
 /** Laden von Hand. Hebt „fehlt“ für diesen Laden auf: Wer ihn wählt, meint ihn. */
-export function setzeLaden(stand, id, laden, nurDiesmal, jetzt) {
+export const setzeLaden = imOrt(function setzeLaden(stand, id, laden, nurDiesmal, jetzt) {
   const ops = eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { nurDiesmal: nurDiesmal ? laden : null, [`fehlt.${laden}`]: 0 } }));
   if (!nurDiesmal) ops.push(merkeArtikel(stand, id, { stammladen: laden, lernenAb: jetzt }));
   return ops;
-}
+});
 
 /** Stellt den Laden eines Artikels wieder so her, wie er in `vorher` stand. */
-export function ladenWieVorher(vorher, stand, id) {
+export const ladenWieVorher = imOrt(function ladenWieVorher(vorher, stand, id) {
   const a = vorher.artikel[id] || {};
   return [merkeArtikel(stand, id, { stammladen: a.stammladen ?? null, lernenAb: a.lernenAb ?? 0 }),
     ...eintraegeVon(stand, id).filter(([k]) => vorher.liste[k]).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten: { nurDiesmal: vorher.liste[k].nurDiesmal ?? null, fehlt: vorher.liste[k].fehlt || {} } }))];
-}
+});
 
 /** Schalter „Nur diesmal“ nach der Wahl umgelegt: Der gewählte Laden bleibt, seine Geltung ändert sich. `vorher` ist der Stammladen beim Öffnen. */
-export function schalteNurDiesmal(stand, id, an, vorher, jetzt) {
+export const schalteNurDiesmal = imOrt(function schalteNurDiesmal(stand, id, an, vorher, jetzt) {
   const { stammladen } = artikelVon(stand, id);
   const nurJetzt = zusammen(eintraegeVon(stand, id)).nurDiesmal;
   if (!an) return nurJetzt ? setzeLaden(stand, id, nurJetzt, false, jetzt) : [];
   if (stammladen === vorher) return [];
   return [...setzeLaden(stand, id, stammladen, true, jetzt), merkeArtikel(stand, id, { stammladen: vorher })];
-}
+});
 
 /**
  * Kachel von Hand verschoben. `reihe`: die Kennungen des Zielabschnitts in der neuen Reihenfolge, samt `id`. Der Platz hängt am Artikel
  * und gilt darum auch beim nächsten Einkauf. `laden` (Zuhause) oder `kategorie` (andere Listen) nennen den Zielabschnitt.
  */
-export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE, jetzt }) {
+export const verschiebe = imOrt(function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE, jetzt }) {
   const nachId = new Map(kacheln(stand, jetzt).map((k) => [k.id, k])), k = nachId.get(id), ort = laden || liste;
   if (!k) return { ops: [], zurueck: [] };
   const alt = stand.artikel[id] || {}, eintraege = eintraegeVon(stand, id), ops = [], zurueck = [];
@@ -502,10 +564,10 @@ export function verschiebe(stand, id, { reihe, laden, kategorie, liste = ZUHAUSE
     else if (mitte !== null) gleiche.forEach((x, n) => setze(x, (davor ?? danach) + n)); // kein Platz mehr dazwischen: neu durchzählen
   }
   return { ops, zurueck };
-}
+});
 
 /** Notiz, „Dringend“, „Angebot“ oder „Wenn's passt“. Bei doppelten Einträgen bekommen alle denselben Wert. */
-export function bearbeite(stand, id, daten) {
+export const bearbeite = imOrt(function bearbeite(stand, id, daten) {
   if (daten.angebot === false) daten = { ...daten, angebotAb: null };
   if (daten.angebotAb) daten = { ...daten, platziert: false };
   // Beides zugleich widerspricht sich: Das Neue gilt.
@@ -513,7 +575,7 @@ export function bearbeite(stand, id, daten) {
   // Neu dringend: wieder nach vorn. Neu „Wenn’s passt“: ans Ende.
   if (daten.dringend || daten.wennspasst) daten = { ...daten, platziert: false };
   return eintraegeVon(stand, id).map(([k]) => ({ typ: 'update', sammlung: 'liste', id: k, daten }));
-}
+});
 
 const teileMenge = (notiz) => /^(\d+)(?:\s*[x×](?!\p{L})\s*|\s+|$)(?!(?:g|kg|ml|l|cm|m)(?!\p{L}))(.*)$/iu.exec(notiz.trim().replace(/\s+/g, ' '));
 export const mengeVon = (notiz) => { const m = teileMenge(notiz); return m ? Number(m[1]) : null; };
@@ -536,14 +598,14 @@ export function mitMenge(notiz, zahl) {
 }
 
 /** Symbol von Hand, '' zeigt den Anfangsbuchstaben. Hängt am Artikel und gilt darum auch beim nächsten Eintragen. */
-export const setzeSymbol = (stand, id, symbol) => [merkeArtikel(stand, id, { symbol })];
+export const setzeSymbol = imOrt((stand, id, symbol) => [merkeArtikel(stand, id, { symbol })]);
 
 /**
  * Neuer Name, für alle Listen. Meint er denselben Artikel (Möhren, Karotten), ändert sich nur die Aufschrift.
  * Sonst ziehen die Einträge zum anderen Artikel um. Ein selbst angelegter (Tippfehler) verschwindet dabei samt seinem
  * Namen; einer aus der Artikelliste bleibt bestehen, damit „Milch“ nach „Barista-Milch“ noch Milch ist.
  */
-export function benenneUm(stand, id, eingabe) {
+export const benenneUm = imOrt(function benenneUm(stand, id, eingabe) {
   const name = String(eingabe).trim().replace(/\s+/g, ' ').slice(0, 60);
   const neu = artikelId(stand, name);
   if (!neu || name === artikelVon(stand, id).name) return { ops: [], id };
@@ -562,13 +624,13 @@ export function benenneUm(stand, id, eingabe) {
   ops.push(...ziehe('liste'));
   if (!katalogArtikel(id)) ops.push(...ziehe('kaeufe'), { typ: 'delete', sammlung: 'artikel', id });
   return { ops, id: neu };
-}
+});
 
 /** Erinnerung oder Einkauf. */
-export const setzeMerk = (stand, id, merk) => [merkeArtikel(stand, id, { merk })];
-export const setzeKategorie = (stand, id, kategorie) => [merkeArtikel(stand, id, { kategorie })];
-export const vonDerListe = (stand, id) => loesche(eintraegeVon(stand, id));
-export const loescheArtikel = (stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }];
+export const setzeMerk = imOrt((stand, id, merk) => [merkeArtikel(stand, id, { merk })]);
+export const setzeKategorie = imOrt((stand, id, kategorie) => [merkeArtikel(stand, id, { kategorie })]);
+export const vonDerListe = imOrt((stand, id) => loesche(eintraegeVon(stand, id)));
+export const loescheArtikel = imOrt((stand, id) => [...vonDerListe(stand, id), { typ: 'delete', sammlung: 'artikel', id }]);
 
 const neueste = (stand) => Object.values(stand.kaeufe).map((k) => (k.laden && !ladenwahl(stand).alle[k.laden] ? { ...k, laden: 'andere' } : k)).sort((a, b) => b.am - a.am);
 
@@ -580,8 +642,10 @@ export function lernfrage(stand, id) {
   return a && b && a.laden === b.laden && a.laden !== artikel.stammladen ? a.laden : null;
 }
 
-export const lernantwort = (stand, id, laden, ja, jetzt) =>
-  [merkeArtikel(stand, id, ja ? { stammladen: laden, lernenAb: jetzt } : { lernenAb: jetzt })];
+export const lernantwort = imOrt((stand, id, laden, ja, jetzt) =>
+  [merkeArtikel(stand, id, ja ? { stammladen: laden, lernenAb: jetzt } : { lernenAb: jetzt })]);
+/** Was von diesem Artikel auf der Liste steht, zum Zurücklegen nach dem Herunternehmen. */
+export const wiederDrauf = imOrt((stand, id) => stelleHer(eintraegeVon(stand, id)));
 
 const letzterOrt = (stand, ich) => neueste(stand).find((x) => x.von === ich && x.laden !== 'andere' && x.laden !== 'egal');
 /** Wo ich gerade einkaufe: der Laden meines letzten Abhakens, höchstens 45 Minuten her. */

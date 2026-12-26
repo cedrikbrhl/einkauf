@@ -69,6 +69,13 @@ service cloud.firestore {
       }
     }
 
+    /** Private Listen: Nur das eigene Konto kommt hinein, auch niemand aus dem Haushalt. Lesen und löschen geht immer, auch nach dem Verlassen; anlegen nur mit Haushalt. */
+    match /privat/{uid}/{sammlung}/{id} {
+      function meins() { return angemeldet() && ich() == uid && sammlung in ['artikel', 'liste', 'kaeufe', 'listen']; }
+      allow read, delete: if meins();
+      allow create, update: if meins() && (wir() || exists(ort('nutzer', uid)));
+    }
+
     /** Einladung in einen bestehenden Haushalt. Lesen kann sie nur, wer den Code kennt; auflisten kann sie niemand. */
     match /einladungen/{code} {
       allow get: if angemeldet();
