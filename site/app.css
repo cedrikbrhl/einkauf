@@ -91,7 +91,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 /* Liste */
 /* Alle Seiten nebeneinander, das iPhone schiebt sie selbst. Die Höhe gibt nur die offene vor. Oben ist Luft, damit kein Schatten abgeschnitten wird. */
 #bahn { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; margin-top: -24px; padding-top: 24px; } #bahn::-webkit-scrollbar { display: none; }
-.seite { min-width: 0; overflow-x: clip; scroll-snap-align: center; scroll-snap-stop: always; min-height: calc(100dvh - env(safe-area-inset-top) - 64px); padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 140px); } .seite:not(#liste) { contain: strict; }
+.seite { min-width: 0; overflow-x: clip; scroll-snap-align: center; scroll-snap-stop: always; min-height: calc(100dvh - env(safe-area-inset-top) - 64px); padding-top: 16px; padding-bottom: calc(env(safe-area-inset-bottom) + 140px); } .seite:not(#liste) { contain: strict; }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }
 h2 { font-size: calc(20px * var(--lese)); line-height: 1.25; font-weight: 700; letter-spacing: -.018em; }
 .gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; font-weight: 600; color: var(--titel); } .anzahl { margin-left: 7px; font-size: calc(16px * var(--lese)); font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
