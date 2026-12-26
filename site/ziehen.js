@@ -146,8 +146,8 @@ function rolle() {
   const tempo = (naehe) => Math.min(1, naehe / RAND) * 11;
   if (p.y >= leiste.top) {
     const laeden = document.querySelector('.laeden');
-    const dx = p.x > leiste.right - 50 ? 3 : p.x < leiste.left + 50 ? -3 : 0;
-    if (laeden && dx) { laeden.scrollLeft += dx; bewege(); }
+    const r = laeden?.getBoundingClientRect(), dx = !r ? 0 : p.x > r.right - 50 ? 3 : p.x < r.left + 50 ? -3 : 0;
+    if (dx) { laeden.scrollLeft += dx; bewege(); }
     return;
   }
   const dy = p.y > leiste.top - RAND ? tempo(p.y - leiste.top + RAND) : p.y < oben + RAND ? -tempo(oben + RAND - p.y) : 0;

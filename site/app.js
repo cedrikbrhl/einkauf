@@ -670,10 +670,12 @@ function zeichneLeiste(stand, jetzt) {
     return h('button', { class: `laden${zahl ? '' : ' ohne'}`, 'data-laden': l, 'data-ziel': l !== 'alle' && l, 'data-f': `laden-${l}`, 'aria-pressed': String(l === laden), ...(l === 'alle' ? haltbar(schalteGruppen, () => wechsle(l)) : haltbar((e) => e && sortiereReihe($('leiste').querySelector(`[data-ziel="${l}"]`), e, ordneLaeden), () => wechsle(l))) },
       l === 'alle' ? 'Alle' : ladenName(l), zahl > 0 && h('span', { class: 'zahl' }, String(zahl)));
   });
+  // Eine Zeile: links die Läden, rechts das Plus. Ohne Läden (andere Listen, leere Liste) steht dort der ganze Satz, dann weiß man gleich, wofür das Plus ist.
+  const mitLaeden = zuhause() && (z.alle > 0 || laden !== 'alle');
   ersetze($('leiste'),
-    h('div', { class: 'spalte' }, h('div', { class: 'dock glas' }, h('button', { class: 'brauche', 'data-f': 'brauche', onclick: () => zeigeEingabe() }, jeNach('Wir brauchen …', 'Ich brauche …'), h('span', { class: 'plus' }, zeichen('plus'))),
-    zuhause() && h('div', { class: 'laeden' }, knoepfe))));
-  if (!zuhause()) return;
+    h('div', { class: 'spalte' }, h('div', { class: 'dock' }, mitLaeden && h('div', { class: 'regal glas' }, h('div', { class: 'laeden' }, knoepfe)),
+      h('button', { class: `brauche${mitLaeden ? '' : ' glas'}`, 'data-f': 'brauche', 'aria-label': mitLaeden && 'Artikel eintragen', onclick: () => zeigeEingabe() }, h('span', { class: 'satz' }, jeNach('Wir brauchen …', 'Ich brauche …')), h('span', { class: 'plus' }, zeichen('plus'))))));
+  if (!mitLaeden) return;
   const neu = $('leiste').querySelector('.laeden'); neu.scrollLeft = alt;
   // Rückt ein Laden vor oder zurück, gleitet er dorthin. Der offene bleibt dabei im Blick.
   const gerueckt = [...neu.querySelectorAll('[data-ziel]')].map((k) => [k, (orte.get(k.dataset.ziel) ?? k.offsetLeft) - k.offsetLeft]);
