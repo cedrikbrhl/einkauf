@@ -1726,7 +1726,14 @@ async function verbinde() {
     zeichne();
   });
   zaehle();
-  const { starteFirebase } = await import('./verbindung.js');
+  // Reißt das Netz genau beim ersten Öffnen ab, fehlt diese Datei. Kommt sie wieder durch, öffnet sich Kauyo einmal neu; Eingetragenes liegt bis dahin auf dem Gerät.
+  const { starteFirebase } = await import('./verbindung.js').catch(() => new Promise(() => {
+    const nochmalLaden = async () => {
+      const ruhig = () => !document.hidden && !$('blatt').open && !$('eingabe').open && speicher.gesichert();
+      if (ruhig() && (await fetch('./verbindung.js', { cache: 'reload' }).catch(() => null))?.ok && ruhig()) ladeNeu();
+    };
+    window.addEventListener('online', nochmalLaden); setInterval(nochmalLaden, 8000);
+  }));
   firebase = starteFirebase(zugang, emulator);
   const sende = versand({ buch, tor: firebase.protokoll, bereit: () => da && speicher.status().verbunden });
   const sendeWoerter = wortversand({ buch: fehlbuch, melde: (w, tag) => firebase.meldeWort(w, tag), bereit: () => da && speicher.status().verbunden });
