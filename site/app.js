@@ -1524,7 +1524,7 @@ function zeigeFehlende(zurueck) {
 
 const giltFuer = () => jeNach(` Gilt für ${euchAlle()}.`, '');
 const tipps = () => [
-  ['➕', 'Eintragen', `Tippe unten auf „${jeNach('Wir brauchen', 'Ich brauche')}“. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.`],
+  ['➕', 'Eintragen', `Tippe unten auf das Plus. Mengen und mehrere Artikel gehen in einem Rutsch: „2 Gurken, 500 g Mehl, Brot“. Mit dem Plus an einem Laden landet es gleich dort. Unter „Zuletzt verwendet“ und „Alle Artikel“ reicht ein Tipp. Gleich danach kannst du Menge und Details dazugeben oder es zurücknehmen.`],
   ['👆', 'Abhaken', 'Tippe auf eine Kachel. Mit „Rückgängig“ kommt sie zurück.'],
   ['✋', 'Details', 'Halte eine Kachel gedrückt, bis sich die Details öffnen: Menge, Laden und mehr. „Dringend“ (oranges Ausrufezeichen) rückt nach vorn, „Wenn’s passt“ (blasse Kachel) ans Ende. Das grüne Prozent heißt Angebot.'],
   ['✏️', 'Name, Symbol, Kategorie', 'Halte die Kachel gedrückt und tippe auf den Stift. Die App merkt sich alles für das nächste Mal.'],
