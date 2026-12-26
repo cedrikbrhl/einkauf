@@ -177,6 +177,10 @@ export function setzeKarte(stand, laden, an) {
   return aendereListe(stand, ZUHAUSE, { ohneKarte: an ? ohneKarte(stand).filter((l) => l !== laden) : [...ohneKarte(stand), laden] });
 }
 
+/** Nur im ersten Haushalt: Dort steht an jedem Eintrag ein fester Name statt der Kennung des Kontos. Wie jemand heißen möchte, steht daneben, dann bleiben alte Einkäufe zugeordnet. */
+export const anzeigenamen = (stand) => stand.listen?.[ZUHAUSE]?.namen || {};
+export const setzeAnzeigename = (stand, wer, name) => (anzeigenamen(stand)[wer] === name ? [] : aendereListe(stand, ZUHAUSE, { [`namen.${wer}`]: name }));
+
 /** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug. */
 export function holeHeim(stand) {
   const heimlos = Object.entries(stand.liste).filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste]);

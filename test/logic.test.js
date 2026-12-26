@@ -915,3 +915,9 @@ test('Laden in den Details geändert: lässt sich ganz zurücknehmen', () => {
 test('„2 Pfund Mehl“ und „1 Laib Brot“ sind Mengen', () => {
   assert.deepEqual(L.zerlege(leer(), '2 Pfund Mehl, 1 Laib Brot').map((t) => [t.name, t.notiz]), [['Mehl', '2 Pfund'], ['Brot', '1 Laib']]);
 });
+
+test('Anzeigename: liegt neben der festen Kennung, alte Einkäufe bleiben zugeordnet', () => {
+  const s = { artikel: {}, liste: {}, kaeufe: {}, listen: { zuhause: { name: 'Zuhause', namen: { laura: 'Laura' } } } };
+  assert.deepEqual(L.anzeigenamen({ listen: {} }), {}); assert.deepEqual(L.setzeAnzeigename(s, 'laura', 'Laura'), []);
+  const [op] = L.setzeAnzeigename(s, 'cedrik', 'Ceddi'); assert.deepEqual([op.id, op.daten], ['zuhause', { 'namen.cedrik': 'Ceddi' }]);
+});

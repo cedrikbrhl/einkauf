@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuerCode, codeText, liesCode, mitgliederVon, nachfolge, namenVon, anleitung, wurzel, ERSTER, fehlerText } from '../site/haushalt.js';
+import { neuerCode, codeText, liesCode, mitgliederVon, ersteMitglieder, nachfolge, namenVon, anleitung, wurzel, ERSTER, fehlerText } from '../site/haushalt.js';
 
 test('Codes: acht Zeichen, gut lesbar, passen zu den Regeln, wiederholen sich nicht', () => {
   const alle = new Set(Array.from({ length: 5000 }, () => neuerCode()));
@@ -27,4 +27,10 @@ test('Wer zu jemandem dazu will, erfährt, woher der Code kommt', () => {
   assert.match(fehlerText({ code: 'code-unbekannt' }), weg); // Einladungen sind nach dem Einlösen weg
   assert.match(anleitung('https://example.test/', 'ABCD2345', 'gruendung'), weg);
   assert.doesNotMatch(anleitung('https://example.test/', 'ABCD2345', 'einladung'), weg);
+});
+
+test('Erster Haushalt: feste Personen, frei gewählte Namen', () => {
+  assert.deepEqual(ersteMitglieder({}, 'laura').map((m) => [m.uid, m.name, m.gruender]), [['cedrik', 'Cedrik', false], ['laura', 'Laura', false]]);
+  assert.equal(namenVon(ersteMitglieder({ cedrik: 'Ceddi' }, 'laura'), 'laura'), 'Laura, Ceddi');
+  assert.deepEqual(ersteMitglieder({}, null), []);
 });

@@ -1,6 +1,9 @@
 // Kauyo: Was ist neu? Nur, was man beim Einkaufen wirklich merkt, in einfachen Sätzen. Das Neueste steht oben.
 // `nr` zählt hoch. Solange jemand die neueste Nummer nicht gesehen hat, sitzt am Einstellungsknopf ein kleiner Punkt.
 export const NEUES = [
+  { nr: 5, am: '2026-12-26', punkte: [
+    ['🏡', 'Wer ist dabei?', 'In den Einstellungen siehst du unter „Haushalt“, mit wem du deine Listen teilst. Dort änderst du auch deinen Namen.'],
+  ] },
   { nr: 4, am: '2026-12-26', punkte: [
     ['➕', 'Mehr Platz für deine Liste', 'Unten ist jetzt alles in einer Zeile: links die Läden, rechts das Plus zum Eintragen. Oben schweben nur noch der Listenname und die Einstellungen.'],
   ] },

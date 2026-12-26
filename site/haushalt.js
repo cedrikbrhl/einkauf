@@ -23,6 +23,9 @@ export function liesCode(text) {
 
 /** Mitglieder in der Reihenfolge, in der sie dazukamen: [{uid, name, gruender}]. */
 export const mitgliederVon = (haushalt) => Object.entries(haushalt?.mitglieder || {}).sort(([a, x], [b, y]) => x.seit - y.seit || (a < b ? -1 : 1)).map(([uid, m]) => ({ uid, name: m.name, gruender: haushalt.gruender === uid }));
+/** Der erste Haushalt hat kein Mitgliederverzeichnis: Die beiden stehen fest, `namen` sagt, wie sie heißen möchten. */
+const ERSTE = ['cedrik', 'laura'];
+export const ersteMitglieder = (namen, ich) => (ERSTE.includes(ich) ? ERSTE : [ich]).filter(Boolean).map((uid) => ({ uid, name: namen[uid] || uid[0].toUpperCase() + uid.slice(1), gruender: false }));
 /** Wer übernimmt, wenn `uid` geht? Wer am längsten dabei ist. null: niemand mehr da. */
 export const nachfolge = (haushalt, uid) => mitgliederVon(haushalt).find((m) => m.uid !== uid)?.uid || null;
 /** „Mia, Ben“, der eigene Name zuerst. */
