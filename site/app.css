@@ -92,7 +92,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 .seite { min-width: 0; overflow-x: clip; scroll-snap-align: center; scroll-snap-stop: always; min-height: calc(100dvh - env(safe-area-inset-top) - 64px); padding-top: 6px; padding-bottom: calc(env(safe-area-inset-bottom) + 140px); } .seite:not(#liste) { contain: strict; }
 .gruppe + .gruppe { margin-top: 24px; } .zuletzt, .stoebern { margin-top: 34px; }
 h2 { font-size: calc(20px * var(--lese)); line-height: 1.25; font-weight: 700; letter-spacing: -.018em; }
-.gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; color: var(--titel); } .anzahl { margin-left: 7px; font-size: calc(16px * var(--lese)); font-weight: 500; opacity: .8; font-variant-numeric: tabular-nums; }
+.gruppe h2, .zuletzt h2, .stoebern h2 { margin: 0 2px 9px; } .gruppe h2 { display: flex; align-items: center; font-weight: 600; color: var(--titel); } .anzahl { margin-left: 7px; font-size: calc(16px * var(--lese)); font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
 .hierhin { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -5px -2px -5px auto; border-radius: 50%; background: var(--grau); } .hierhin svg { width: 18px; height: 18px; } .hierhin::after { content: ""; position: absolute; inset: -6px; } /* Fingerfläche 44 */
 .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; position: relative; }
 .kachel { position: relative; }
@@ -182,10 +182,10 @@ html.zieht, html.zieht * { cursor: grabbing !important; }
 /* Am rechten Rand laufen die Läden weich aus: Da kommt noch etwas. */
 .laeden { display: flex; margin: 0 -5px; padding: 0 18px 0 5px; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 5px 24px; -webkit-mask-image: linear-gradient(to left, transparent, #000 26px); mask-image: linear-gradient(to left, transparent, #000 26px); }
 .laeden::-webkit-scrollbar { display: none; } .gezogen .laeden { overflow: hidden; }
-.laden { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 44px; padding: 0 11.5px; border-radius: var(--rund); font-size: calc(16px * var(--lese)); font-weight: 550; letter-spacing: -.01em; white-space: nowrap; }
-.laden .zahl { color: var(--titel); font-weight: 500; font-variant-numeric: tabular-nums; } .laden[data-laden="alle"] .zahl { color: var(--leise); }
-.laden.ohne { color: var(--leise); font-weight: 500; }
-.laden[aria-pressed="true"] { background: color-mix(in oklab, var(--tat) 14%, transparent); font-weight: 650; } .laden[aria-pressed="true"], .laden[aria-pressed="true"] .zahl { color: var(--tat); }
+.laden { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 44px; padding: 0 11.5px; border-radius: var(--rund); font-size: calc(16px * var(--lese)); font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }
+.laden .zahl { color: var(--titel); font-weight: 400; font-variant-numeric: tabular-nums; } .laden[data-laden="alle"] .zahl { color: var(--leise); }
+.laden.ohne { color: var(--leise); font-weight: 400; }
+.laden[aria-pressed="true"] { background: color-mix(in oklab, var(--tat) 14%, transparent); font-weight: 600; } .laden[aria-pressed="true"], .laden[aria-pressed="true"] .zahl { color: var(--tat); }
 
 /* Meldungen */
 #meldungen { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(var(--fuss) + 70px); display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 0 16px; pointer-events: none; }
