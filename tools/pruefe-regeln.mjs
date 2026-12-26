@@ -129,6 +129,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await ja('Fremd liest die eigene', lies('fremd', `rueckmeldungen/${K('f')}`)); await ja('und findet alle eigenen', suche('fremd', 'fremd')); await nein('aber nicht alle', lies('fremd', 'rueckmeldungen')); await ja('Fremd löscht die eigene', tue('fremd', weg(`rueckmeldungen/${K('f')}`)));
   await ja('Cedrik liest alle', lies('cedrik', 'rueckmeldungen')); await ja('Cedrik löscht Lauras', tue('cedrik', weg(`rueckmeldungen/${K('l')}`)));
 
+  // ---------- Nutzung: nur Summen ----------
+  const tagVor = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), T = tagVor(0);
+  const zaehle = (wer, tag, z) => tue(wer, { ...lege(`nutzung/${tag}`, {}), updateMask: { fieldPaths: [] }, updateTransforms: Object.entries(z).map(([k, n]) => ({ fieldPath: `z.\`${k}\``, increment: { integerValue: String(n) } })) });
+  await nein('Wer keinen Haushalt hat, zählt nicht mit', zaehle('mia', T, { auf: 1 })); await nein('Ohne Anmeldung zählt niemand', zaehle('niemand', T, { auf: 1 }));
+  await ja('Fremd zählt', zaehle('fremd', T, { auf: 1, 'k-haken-alle': 3, 'v-e73ea64-auf': 1 })); await ja('Laura zählt drauf', zaehle('laura', T, { auf: 1, 'd-10s': 1 })); await ja('Cedrik auch, mit weniger', zaehle('cedrik', T, { 'd-10s': -1, 'd-1m': 1 }));
+  await ja('Ein Tag von vor sechs Wochen', zaehle('fremd', tagVor(44), { wieder: 1 })); await ja('Morgen (Zeitzone)', zaehle('fremd', tagVor(-1), { auf: 1 }));
+  for (const tag of [tagVor(70), tagVor(-5), 'heute', '2026-13-01', `${T}x`]) await nein(`Tag ${tag}`, zaehle('fremd', tag, { auf: 1 }));
+  for (const [was, daten] of Object.entries({ 'Text statt Zahl': { z: { auf: 'Oma' } }, 'Freier Name': { z: { auf: 1, 'Geschenk für Oma': 1 } }, 'Name zu lang': { z: { [`k-${'a'.repeat(30)}`]: 1 } }, 'Ein Feld daneben': { z: { auf: 1 }, uid: 'fremd' }, 'Nichts drin': { z: {} }, 'Kein Fach': { z: 5 } })) await nein(was, tue('fremd', lege(`nutzung/${tagVor(1)}`, daten)));
+  await ja('Mit Zahlen geht derselbe Weg', tue('fremd', lege(`nutzung/${tagVor(1)}`, { z: { auf: 1, 'k-laden': 2 } })));
+  await nein('Die Summe durch eine andere ersetzen', tue('fremd', lege(`nutzung/${T}`, { z: { auf: 1 } })));
+  for (const wer of ['laura', 'fremd', 'mia', 'niemand']) { await nein(`${wer} liest die Nutzung`, lies(wer, 'nutzung')); await nein(`${wer} liest einen Tag`, lies(wer, `nutzung/${T}`)); await nein(`${wer} löscht ihn`, tue(wer, weg(`nutzung/${T}`))); }
+  await ja('Cedrik liest die Nutzung', lies('cedrik', 'nutzung')); await ja('Cedrik löscht einen Tag', tue('cedrik', weg(`nutzung/${T}`)));
+
   // ---------- Private Listen: nur das eigene Konto ----------
   for (const s of ['artikel', 'liste', 'kaeufe', 'listen']) for (const wer of ['laura', 'fremd']) {
     const hier = `privat/${wer}/${s}`;

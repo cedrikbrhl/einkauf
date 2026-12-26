@@ -165,6 +165,10 @@ export function starteFirebase(config, emulator) {
     neueRueckmeldungen: async (seit) => (await mitFrist(getDocsFromServer(query(collection(db, 'rueckmeldungen'), where('am', '>', new Date(seit)), limit(50))))).size,
     rueckmeldungen: async () => (await mitFrist(getDocsFromServer(query(collection(db, 'rueckmeldungen'), orderBy('am', 'desc'), limit(200))))).docs.map((d) => ({ ...d.data(), id: d.id, am: Math.ceil(d.data().am.seconds * 1e3 + d.data().am.nanoseconds / 1e6) })), // aufgerundet: sonst zählte die letzte gelesene wieder als neu
     loescheRueckmeldung: (id) => tue((t) => { t.delete(doc(db, 'rueckmeldungen', id)); }),
+    /** Zählt auf die Tagessumme aller drauf. Mehr als Zahlen steht dort nicht. */
+    zaehleNutzung: (tag, zahlen) => tue((t) => { t.set(doc(db, 'nutzung', tag), { z: Object.fromEntries(Object.entries(zahlen).map(([was, n]) => [was, increment(n)])) }, { merge: true }); }),
+    /** Nur für den Betreiber: {tag: {was: zahl}} */
+    nutzung: async () => Object.fromEntries((await mitFrist(getDocsFromServer(collection(db, 'nutzung')))).docs.map((d) => [d.id, d.data().z || {}])),
     loescheGruendung: (code) => tue((t) => { t.delete(doc(db, 'gruendung', code)); }),
   };
 

@@ -20,7 +20,9 @@ import { rolleSelbst, zieheHerunter, unterwegs } from './rollen.js';
 import { sammelbuch, wortversand, wortFuer } from './woerter.js';
 import { NEUES, NEUESTE, gibtNeues } from './neues.js';
 import { ARTEN, LAENGE, geraetText, liesEntwurf, alsText } from './rueckmeldung.js';
-import { protokollbuch, versand, knopfName, grenze } from './protokoll.js';
+import { nutzbuch, nutzversand, geraeteArt } from './nutzung.js';
+import { ZEITEN, zeitraum, nachbar, bericht, berichtText, dauerText } from './nutzungsbild.js';
+import { protokollbuch, versand, knopfName, grenze, tagVon } from './protokoll.js';
 
 const RUECKGAENGIG_MS = 8000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
@@ -56,11 +58,18 @@ const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(
 const buch = protokollbuch({ ablage, wer: () => ich, neueId, vorgabe: () => !zugang || haushalt === ERSTER, art: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser' });
 /** Auf privaten Listen steht im Protokoll nur, dass etwas benutzt wurde, nie was: Das Protokoll liegt im Haushalt, dort könnten es die anderen lesen. */
 const GENANNT = ['zurueck', 'lernfrage', 'laden', 'unbekannt', 'symbol', 'umbenannt'], notiereAlles = buch.notiere;
-buch.notiere = (was, mehr) => notiereAlles(was, privatHier() && GENANNT.includes(was) ? undefined : mehr);
+/** Zählt für die Seite „Nutzung“ des Betreibers, nur mit Erlaubnis und nur Summen (nutzung.js). Beim Entwickeln mit der echten Datenbank nie. */
+let meineFassung = '';
+const nutzung = nutzbuch({ ablage, gilt: !!zugang && (!!emulator || location.protocol === 'https:'), art: geraeteArt(navigator.userAgent, navigator.maxTouchPoints), wo: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'app' : 'browser', fassung: () => meineFassung });
+(globalThis.caches?.keys() || Promise.resolve([])).then((alle) => { meineFassung = alle.map((k) => /^einkauf-([0-9a-f]{12})$/.exec(k)?.[1]).find(Boolean) || ''; }).catch(() => {}).then(() => { if (!document.hidden) nutzung.komm(); });
+buch.notiere = (was, mehr) => { nutzung.zaehle(was, mehr); notiereAlles(was, privatHier() && GENANNT.includes(was) ? undefined : mehr); };
 /** Wörter, für die ein Bild fehlt: gemeldet wird nur mit Erlaubnis (woerter.js). */
 const fehlbuch = sammelbuch({ ablage });
 // Wer Kauyo auf diesem Gerät gerade erst kennenlernt, für den ist nichts „neu“.
 if (zugang ? !merke.lies('angemeldet') : probe) merke.setze('neues', String(NEUESTE));
+let geregt = 0;
+for (const art of ['pointerdown', 'keydown', 'scroll']) addEventListener(art, () => { if (Date.now() - geregt > 5e3) { geregt = Date.now(); nutzung.regung(); } }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) nutzung.regung(); else nutzung.komm(); });
 document.addEventListener('click', (e) => { const n = knopfName(e.target.closest?.('[data-f]')?.dataset.f); if (n) buch.notiere(n); });
 for (const art of ['error', 'unhandledrejection']) addEventListener(art, (e) => {
   const f = e.reason ?? e.error; if (!f && !e.message) return;
@@ -351,7 +360,7 @@ function zeichneEingang(art = 'wahl', bisher = '') {
       mitgebracht.lege(code, neuerName);
       try { await firebase.registriere(mail.value.trim(), wort.value, neuerName); } catch (e) { mitgebracht.nimm(); throw e; }
     },
-    neben: [zu('anmelden', 'Ich habe schon ein Konto')], klein: 'In Kauyo sehen deine Listen nur die Menschen in deinem Haushalt. Gespeichert sind sie bei Google in Frankfurt. E-Mail-Adresse und Anmeldung verarbeitet Google in den USA. Technisch herankommen kann auch, wer Kauyo betreibt.' });
+    neben: [zu('anmelden', 'Ich habe schon ein Konto')] });
   if (art === 'vergessen') return zeichneSeite('nein', { titel: 'Passwort vergessen?', text: 'Du bekommst eine E-Mail mit einem Link, um ein neues Passwort zu wählen.', felder: [mail], knopf: 'E-Mail schicken', waehrend: 'Wird geschickt …',
     los: async () => { const an = mail.value.trim(); await firebase.passwortVergessen(an); zeichneSeite('nein', { titel: 'Schau in deine E-Mails', text: `Wenn es zu ${an} ein Konto gibt, ist der Link unterwegs. Er landet manchmal im Spam-Ordner.`, neben: [['Zur Anmeldung', () => zeichneAnmeldung({ art: 'anmelden', mail: an })]] }); },
     neben: [zu('anmelden', 'Zurück zur Anmeldung')] });
@@ -785,6 +794,11 @@ function zeichneMeldungen() {
     teile.push(h('div', { class: 'meldung lang', 'data-art': 'wortfrage' }, h('p', {}, `Für „${wortfrage.name}“ fehlt noch ein Bild. Soll Kauyo fehlende Bilder ab jetzt melden?`, h('span', { class: 'leiser' }, 'Dieses und künftige Wörter ohne Bild gehen dann an Kauyo, ohne deinen Namen.')),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
+  if (nutzfrage && !frage && !wortfrage) {
+    const antwort = (ja) => () => { nutzfrage = false; nutzung.schalte(ja, hatEingetragen()); zeichneMeldungen(); if (ja) melde('Danke! Abschalten kannst du es unter „Kauyo verbessern“'); };
+    teile.push(h('div', { class: 'meldung lang', 'data-art': 'nutzfrage' }, h('p', {}, 'Darf Kauyo mitzählen, wie du es benutzt?', h('span', { class: 'leiser' }, 'Etwa wie oft und wie lange, was du antippst und auf was für einem Gerät. Nur Summen, ohne Namen und ohne deine Listen.')),
+      h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
+  }
   const m = meldungen.at(-1);
   if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text', 'data-laden': m.farbe }, h('p', {}, m.text),
     m.auf && h('button', { 'data-f': 'details', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.auf(); zeigeMeldungen(); } }, 'Details'),
@@ -895,6 +909,20 @@ function fehltBild(id) {
     setTimeout(() => { if (wortfrage === f) { wortfrage = null; zeichneMeldungen(); } }, FRAGE_MS);
     zeichneMeldungen();
   }, 700);
+}
+/** Ob mitgezählt werden darf, fragt Kauyo, wenn jemand eine Weile da ist und gerade nichts anderes ansteht. */
+let nutzfrage = false, nutzUhr = 0;
+const hatEingetragen = () => [...Object.values(sicht().liste), ...Object.values(sicht().kaeufe)].some((e) => e.von === ich);
+function frageNutzung() {
+  if (nutzUhr || !nutzung.darfFragen()) return;
+  let ruhig = 0;
+  nutzUhr = setInterval(() => {
+    if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || frage || wortfrage || document.querySelector('dialog[open]')) return;
+    if (++ruhig < 15) return;
+    clearInterval(nutzUhr); nutzUhr = 0; if (!nutzung.darfFragen()) return;
+    nutzung.gefragt(); nutzfrage = true; zeichneMeldungen();
+    setTimeout(() => { if (nutzfrage) { nutzfrage = false; zeichneMeldungen(); } }, 2 * FRAGE_MS);
+  }, 1000);
 }
 /** Alles aus dem Eingabefeld, zurück kommen der Text für die Meldung und, bei genau einem Artikel, dessen Kennung. `statt` ist ein angetippter Vorschlag für den letzten Teil. */
 function trageEinText(eingabe, statt, fuer) {
@@ -1256,7 +1284,7 @@ function waehleListe(id) {
   verloren = null;
   listeId = id; merke.setze('liste', id);
   // „Rückgängig“ gehört zur alten Liste: Nach deren Löschen würde es verwaiste Einträge zurückholen.
-  frage = wortfrage = null; meldungen = []; ruheBis = 0; offen.clear();
+  frage = wortfrage = null; nutzfrage = false; meldungen = []; ruheBis = 0; offen.clear();
   if ($('blatt').open) schliesseBlatt();
   if (laden !== 'alle') wechsle('alle'); else { zeichne(); window.scrollTo(0, 0); }
 }
@@ -1324,6 +1352,7 @@ function listenFeld(platzhalter = 'Neue Liste, z. B. Geburtstag') {
     e.preventDefault();
     const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId, privat: haken.checked && !nurIch.hidden });
     if (!r) return neu.focus();
+    if (neuePrivat) nutzung.zaehle('privat');
     neueListe = neu.value = ''; neuePrivat = haken.checked = false; nurIch.hidden = true; neu.blur(); speicher.schreibe(r.ops); waehleListe(r.id);
   };
   // Der Schalter kommt erst beim Tippen und nur, wenn es überhaupt jemanden gibt, der sonst mitläse.
@@ -1353,6 +1382,7 @@ function zeigeListe(id, vonBreit = false) {
     meldungen = []; frage = wortfrage = null; clearInterval(wortUhr); wortUhr = 0; ladenWechsel = null; zeichneMeldungen();
     hinweis.textContent = ''; speicher.schreibe(ops); maleTeilen(); // Das Protokoll liegt im Haushalt: Dass jemand umstellt, steht dort nicht
     teilen.querySelector('input').focus({ preventScroll: true });
+    if (privat) nutzung.zaehle('privat');
     sage(privat ? 'Nur noch für dich' : `Geteilt mit ${dieAnderen() || 'dem Haushalt'}`);
   };
   function maleTeilen(fragt = false) {
@@ -1420,7 +1450,7 @@ function zeigeApps(hier) {
 /** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
 function zeigeEinstellungen(gleich) {
   verlasseBlatt(); delete $('blatt').dataset.laden;
-  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen, neues: zeigeNeues, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost };
+  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen, neues: zeigeNeues, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost, nutzung: zeigeNutzung };
   const heim = () => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus({ preventScroll: true }); });
   const zeile = (ziel, name, wert) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](heim)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
   const anzahl = () => { const n = L.karten(stand()).length; return n ? `${n} an` : 'Aus'; };
@@ -1428,7 +1458,8 @@ function zeigeEinstellungen(gleich) {
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     zugang && firebase && h('div', { class: 'zeilen' }, zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', meinName()),
       haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte'), haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder'),
-      haushalt === ERSTER && merke.lies('betreiber') && zeile('post', 'Rückmeldungen', postNeu > 0 && h('span', { class: 'neupunkt' }, postNeu === 1 ? '1 neue' : `${postNeu} neue`))),
+      haushalt === ERSTER && merke.lies('betreiber') && zeile('post', 'Rückmeldungen', postNeu > 0 && h('span', { class: 'neupunkt' }, postNeu === 1 ? '1 neue' : `${postNeu} neue`)),
+      haushalt === ERSTER && merke.lies('betreiber') && zeile('nutzung', 'Nutzung')),
     h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
     h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), zugang && firebase && zeile('melden', 'Rückmeldung geben'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
@@ -1451,7 +1482,10 @@ function zeigeKarten(zurueck) {
 function zeigeAuswertung(zurueck) {
   // Das Protokoll liegt im eigenen Haushalt und nützt dort erst mit dem Jahresrückblick etwas. Bis dahin gibt es den Schalter nur im ersten Haushalt.
   const hier = !zugang || haushalt === ERSTER;
-  unterseite('Mithelfen', zurueck, hier && h('label', { class: 'schalter' }, 'Beim Verbessern helfen', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
+  unterseite('Mithelfen', zurueck,
+    nutzung.gilt() && h('label', { class: 'schalter' }, 'Ohne Namen mitzählen', h('input', { type: 'checkbox', 'data-f': 'mitzaehlen', checked: nutzung.an(), onchange: (e) => { nutzfrage = false; nutzung.schalte(e.currentTarget.checked, hatEingetragen()); zeichneMeldungen(); } })),
+    nutzung.gilt() && h('p', { class: 'klein' }, 'Kauyo zählt, wie oft und wie lange es offen ist, auf was für einem Gerät, welche Knöpfe benutzt werden und wo etwas hakt. Hinaus gehen nur Zahlen, die gleich in der Tagessumme aller aufgehen. Darum lassen sie sich später nicht mehr herauslösen. Dein Name, deine Artikel und deine Listen gehören nicht dazu.'),
+    hier && h('label', { class: 'schalter' }, 'Im eigenen Haushalt merken', h('input', { type: 'checkbox', 'data-f': 'protokoll', checked: buch.an(), onchange: (e) => buch.schalte(e.currentTarget.checked) })),
     hier && h('p', { class: 'klein' }, `Kauyo merkt sich, welche Funktionen ${jeNach('ihr nutzt, was ihr ändert', 'du nutzt, was du änderst')} und wo etwas hakt. Das macht die App besser und einen Jahresrückblick möglich. Alles bleibt ${jeNach('in eurem Haushalt', 'bei dir')}, nach 90 Tagen sind nur noch Monatszahlen übrig. Der Schalter gilt für dieses Gerät.`),
     h('label', { class: 'schalter' }, 'Neue Bilder wünschen', h('input', { type: 'checkbox', 'data-f': 'woerter', checked: fehlbuch.an(), onchange: (e) => fehlbuch.schalte(e.currentTarget.checked) })),
     h('p', { class: 'klein' }, 'Hat ein Artikel noch kein Bild, geht sein Name an Kauyo und wird dort gezählt, damit das Bild nachkommen kann. Von wem der Wunsch ist, steht nicht dabei. Manches Persönliche, etwa „Geschenk für Oma“, hält Kauyo zurück, aber nicht alles.'));
@@ -1494,7 +1528,7 @@ function zeigeHaushalt(zurueck) {
   if (!(einladung?.bis > Date.now())) einladung = null;
   const chef = () => mitglieder().find((m) => m.uid === ich)?.gruender, wen = h('ul', { class: 'mitglieder' }), laden = h('div', {}), hinweis = h('p', { class: 'fehler', role: 'alert' }), unten = h('div', { class: 'unten' });
   const maleLaden = () => laden.replaceChildren(...(einladung ? [codeKarte(einladung.code, 'einladung', `Gilt bis ${tagText(einladung.bis)} und nur einmal.`), h('span', { class: 'tat mitte' }, tatknopf({ text: 'Code zurückziehen', f: 'zurueckziehen', tue: async () => { await firebase.ziehZurueck(einladung.code); vergissCode(); } }))]
-    : tatknopf({ text: 'Jemanden einladen', klasse: 'chip voll', f: 'einladen', waehrend: 'Code wird erstellt …', tue: async () => { einladung = await firebase.ladeEin(haushalt); merke.setze('einladung', JSON.stringify(einladung)); maleLaden(); } })));
+    : tatknopf({ text: 'Jemanden einladen', klasse: 'chip voll', f: 'einladen', waehrend: 'Code wird erstellt …', tue: async () => { einladung = await firebase.ladeEin(haushalt); nutzung.zaehle('einladen'); merke.setze('einladung', JSON.stringify(einladung)); maleLaden(); } })));
   const vergissCode = () => { einladung = null; merke.setze('einladung', ''); maleLaden(); };
   /** Eingelöst ist er, sobald ihn der Server nicht mehr kennt. */
   const pruefeCode = () => { const c = einladung?.code; if (c) firebase.giltEinladung(c).then((ja) => { if (!ja && einladung?.code === c) vergissCode(); }, () => {}); };
@@ -1522,7 +1556,7 @@ async function verlasseHaushalt(allein) {
   gehtGerade = true; speicher.trenne();
   try { await firebase.verlasse(haushalt, allein); } catch (e) { gehtGerade = false; speicher.verbinde(firebase.tor); throw e; }
   const konto = merke.lies('konto');
-  haushalt = null; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); merke.vergiss(); merke.setze('haushalt', ''); merke.setze('konto', konto); // bricht es danach ab, liegt hier nichts Altes mehr
+  haushalt = null; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); nutzung.vergiss(); merke.vergiss(); merke.setze('haushalt', ''); merke.setze('konto', konto); // bricht es danach ab, liegt hier nichts Altes mehr
 }
 function zeigeKonto(zurueck) {
   abmeldenSicher = false;
@@ -1598,8 +1632,7 @@ function zeigeFehlende(zurueck) {
 }
 
 /* ---------- Rückmeldungen ---------- */
-let postNeu = 0, postGesucht = 0, meineFassung = '';
-globalThis.caches?.keys().then((alle) => { meineFassung = alle.map((k) => /^einkauf-([0-9a-f]{12})$/.exec(k)?.[1]).find(Boolean) || ''; }, () => {});
+let postNeu = 0, postGesucht = 0;
 /** Nur beim Betreiber: Ist etwas gekommen, seit er zuletzt nachgesehen hat? Höchstens alle fünf Minuten. */
 function suchePost() {
   if (haushalt !== ERSTER || !merke.lies('betreiber') || Date.now() - postGesucht < 5 * 60e3) return;
@@ -1627,7 +1660,7 @@ function zeigeMelden(zurueck) {
     knopf.ariaDisabled = 'true'; knopf.textContent = 'Wird geschickt …'; feld.readOnly = true; kennung ||= firebase.neueKennung();
     try {
       await firebase.gibRueckmeldung(kennung, { art, text: feld.value.trim(), name, ...(art === 'fehler' && { geraet: dabei }) });
-      merke.setze('rueckmeldung', '');
+      merke.setze('rueckmeldung', ''); nutzung.zaehle('melden');
       if (knopf.isConnected) wandle(() => unterseite('Danke!', zurueck, h('p', {}, art === 'idee' ? 'Deine Idee ist angekommen.' : 'Deine Meldung ist angekommen.')));
       else melde('Rückmeldung ist angekommen');
       return;
@@ -1655,6 +1688,53 @@ function zeigePost(zurueck) {
   };
   unterseite('Rückmeldungen', zurueck, stand, liste, taten);
   lade();
+}
+
+/* ---------- Nutzung ---------- */
+/** Nur für den Betreiber: die Tagessummen aller, die zugestimmt haben. */
+function zeigeNutzung(zurueck) {
+  const heute = tagVon(Date.now()), inhalt = h('div', { class: 'nutzung' }), stand = h('p', { class: 'klein' }, 'Wird geladen …');
+  let art = 'woche', tag = heute, tage = {}, alleFunktionen = false;
+  const wahl = h('div', { class: 'wahl', role: 'group', 'aria-label': 'Zeitraum' }, Object.entries(ZEITEN).map(([a, name]) => h('button', { type: 'button', class: 'chip', 'data-f': `zeit-${a}`, onclick: () => { art = a; tag = heute; male(); } }, name)));
+  const zahl = (wert, name, dazu) => h('div', { class: 'zahl' }, h('p', { class: 'gross' }, wert), h('p', {}, name), dazu && h('p', { class: 'leise' }, dazu));
+  const balken = (liste) => { const hoechst = Math.max(1, ...liste.map((x) => x.wert)); return h('ul', { class: 'balken' }, liste.map((x) => h('li', {}, h('span', { class: 'name' }, x.name), h('span', { class: 'wert' }, String(x.wert)), h('span', { class: 'spur', style: `--b:${(x.wert / hoechst * 100).toFixed(1)}%` })))); };
+  const teil = (titel, ...was) => h('section', {}, h('h3', {}, titel), ...was);
+  /** Säulen je Tag oder Monat. Ein Finger oder die Maus darüber zeigt den Wert, vorgelesen werden alle. */
+  const verlauf = (b) => {
+    const hoechst = Math.max(1, ...b.verlauf.map((v) => v.wert)), sage = (v) => `${v.lang}: ${v.wert} Mal`, bester = b.verlauf.reduce((a, v) => (v.wert > a.wert ? v : a)), ruhe = `Am meisten: ${sage(bester)}`, wert = h('p', { class: 'klein' }, ruhe);
+    const jede = b.verlauf.length > 12 ? 7 : 1, saeulen = b.verlauf.map((v, i) => h('span', { class: v.spaeter ? 'spaeter' : null, style: `--b:${(v.wert / hoechst * 100).toFixed(1)}%` }, h('i', {}), h('small', {}, i % jede ? '' : v.kurz)));
+    const feld = h('div', { class: 'saeulen', role: 'img', 'aria-label': `Geöffnet. ${b.verlauf.filter((v) => !v.spaeter).map(sage).join(', ')}` }, saeulen);
+    const zeige = (e) => { const r = feld.getBoundingClientRect(), i = Math.min(saeulen.length - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * saeulen.length))); saeulen.forEach((s, n) => s.classList.toggle('da', n === i)); wert.textContent = sage(b.verlauf[i]); };
+    feld.addEventListener('pointerdown', zeige); feld.addEventListener('pointermove', zeige);
+    feld.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; saeulen.forEach((s) => s.classList.remove('da')); wert.textContent = ruhe; });
+    return [wert, feld];
+  };
+  const male = () => {
+    for (const b of wahl.children) b.setAttribute('aria-pressed', String(b.dataset.f === `zeit-${art}`));
+    const b = bericht(tage, art, tag, heute), vor = nachbar(art, tag, -1, tage, heute), nach = nachbar(art, tag, 1, tage, heute), geraete = (n) => (n === 1 ? '1 Gerät' : `${n} Geräte`);
+    const blaettere = (ziel, f, name) => h('button', { type: 'button', class: 'rund', 'data-f': f, 'aria-label': name, disabled: !ziel, onclick: () => { tag = ziel; male(); inhalt.querySelector(`[data-f=${f}]:not([disabled])`)?.focus({ preventScroll: true }); } }, zeichen(f === 'davor' ? 'links' : 'pfeil'));
+    const mehr = b.funktionen.length > 8 && !alleFunktionen;
+    inhalt.replaceChildren(
+      h('div', { class: 'zeitraum' }, art !== 'alles' && blaettere(vor, 'davor', 'Davor'), h('p', { 'aria-live': 'polite' }, b.name), art !== 'alles' && blaettere(nach, 'danach', 'Danach')),
+      ...(!b.auf ? [h('p', { class: 'klein' }, 'In dieser Zeit wurde nichts gezählt.')] : [
+        h('div', { class: 'zahlen' }, zahl(String(b.auf), 'Mal geöffnet'), zahl(String(b.geraete), b.geraete === 1 ? 'Gerät' : 'Geräte', b.neu > 0 && b.neu < b.geraete && `${b.neu} neu`), zahl(dauerText(b.schnitt), 'im Schnitt')),
+        teil(art === 'alles' ? 'Geöffnet je Monat' : 'Geöffnet je Tag', ...verlauf(b)),
+        teil('Wie lange', balken(b.dauer)),
+        teil('Womit', balken(b.arten), h('p', { class: 'klein' }, `${b.app} vom Home-Bildschirm, ${b.browser} im Browser. Wer beides nutzt, zählt als zwei Geräte.`)),
+        teil('Was benutzt wird', balken(mehr ? b.funktionen.slice(0, 8) : b.funktionen), mehr && h('button', { type: 'button', class: 'chip', 'data-f': 'alle-funktionen', onclick: () => { alleFunktionen = true; male(); } }, `Alle ${b.funktionen.length} zeigen`), b.nie.length > 0 && h('p', { class: 'klein' }, `Nicht benutzt: ${b.nie.join(', ')}.`)),
+        b.einstieg.neu > 0 && teil('Einstieg', h('p', {}, `${b.einstieg.eingetragen} von ${b.einstieg.neu} neuen ${b.einstieg.neu === 1 ? 'Gerät' : 'Geräten'} ${b.einstieg.eingetragen === 1 ? 'hat' : 'haben'} schon etwas eingetragen.`)),
+        teil('Wo es hakt', h('ul', { class: 'fassungen' }, b.probleme.slice(0, 6).map((p) => h('li', {}, h('p', { class: 'name' }, p.fassung === 'offen' ? 'Version unbekannt' : `Version ${p.fassung}`), h('p', { class: 'klein' }, [`${p.auf} Mal geöffnet`, p.fehler && `${p.fehler} Fehler`, p.abriss && `${p.abriss} Aussetzer im Netz`, p.abgleich && `${p.abgleich} Störungen beim Abgleich`, !p.fehler && !p.abriss && !p.abgleich && 'keine Probleme'].filter(Boolean).join(', ')))))),
+      ]),
+      teil('Nach einer Woche wieder da', h('p', {}, b.wieder.von ? `${b.wieder.da} von ${geraete(b.wieder.von).replace(/e$/, 'en')}. Gezählt ist, wer vor mindestens zwei Wochen dazukam und in der zweiten Woche wieder da war.` : 'Dafür müssen die ersten Geräte zwei Wochen dabei sein.')),
+      h('div', { class: 'wahl' }, tatknopf({ text: 'Zahlen kopieren', klasse: 'chip', f: 'nutzung-kopieren', tue: async () => { await navigator.clipboard.writeText(berichtText(b)); melde('Zahlen kopiert'); } })));
+  };
+  unterseite('Nutzung', zurueck, stand);
+  firebase.nutzung().then((alle) => {
+    if (!stand.isConnected) return;
+    tage = alle;
+    stand.textContent = Object.keys(tage).length ? 'Gezählt wird nur, wer zugestimmt hat. Wer dahintersteckt, steht hier nirgends.' : 'Noch ist nichts gezählt. Kauyo fragt alle beim Benutzen, ob es mitzählen darf.';
+    if (Object.keys(tage).length) { stand.before(wahl, inhalt); male(); }
+  }, (e) => { stand.textContent = e.code === 'permission-denied' ? 'Dafür fehlt noch die neue Regel in Firebase.' : fehlerText(e); });
 }
 
 const giltFuer = () => jeNach(` Gilt für ${euchAlle()}.`, '');
@@ -1832,7 +1912,7 @@ async function meldeAb(e) {
 /** Räumt dieses Gerät leer und beginnt neu. Mit `abmelden` auch ohne Konto, sonst bleibt es angemeldet. */
 async function verlasseGeraet(abmelden, notiz) {
   const konto = merke.lies('konto');
-  raeumt = true; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); merke.vergiss();
+  raeumt = true; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); nutzung.vergiss(); merke.vergiss();
   if (!abmelden && konto) merke.setze('konto', konto);
   if (notiz) merke.setze('raus', 'ja');
   try { await (abmelden ? firebase.abmelden() : firebase.raeumeGeraet()); } catch { /* der Rest gelingt beim Neuladen */ }
@@ -1864,7 +1944,9 @@ async function verbinde() {
   firebase = starteFirebase(zugang, emulator);
   const sende = versand({ buch, tor: firebase.protokoll, bereit: () => da && speicher.status().verbunden });
   const sendeWoerter = wortversand({ buch: fehlbuch, melde: (w, tag) => firebase.meldeWort(w, tag), bereit: () => da && speicher.status().verbunden });
-  setInterval(() => { if (!document.hidden) { raeumeProtokoll(); sende(); sendeWoerter(); } }, 60e3);
+  const sendeNutzung = nutzversand({ buch: nutzung, melde: (tag, zahlen) => firebase.zaehleNutzung(tag, zahlen), bereit: () => da && !document.hidden && speicher.status().verbunden,
+    allein: (fn) => (navigator.locks ? navigator.locks.request('kauyo-nutzung', { ifAvailable: true }, (frei) => frei && fn()) : fn()) });
+  setInterval(() => { if (!document.hidden) { raeumeProtokoll(); sende(); sendeWoerter(); sendeNutzung(); } }, 60e3);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { buch.sichere(); sende(); raeumeProtokoll(); } });
   let da = false;
   wache = leitungswache({ verbunden: () => speicher.status().verbunden, probe: firebase.probe, aufwecken: firebase.aufwecken });
@@ -1886,7 +1968,8 @@ async function verbinde() {
     if (neu === ERSTER) firebase.istBetreiber().then((ja) => { merke.setze('betreiber', ja ? 'ja' : ''); suchePost(); }, () => {});
     if (!speicher.status().verbunden) { ohneNetz = false; ohneSeit = 0; zaehle(); } // die Zeit auf der Anmeldeseite zählt nicht als „ohne Netz“
     da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne(); if ($('blatt').open) haushaltNeu?.();
-    setTimeout(() => { raeumeProtokoll(); sende(); sendeWoerter(); }, 5000);
+    setTimeout(() => { raeumeProtokoll(); sende(); sendeWoerter(); sendeNutzung(); }, 5000);
+    frageNutzung();
   };
   let nutzer = null;
   findeHeim = async () => {
@@ -1997,7 +2080,7 @@ function neuAnfangen() {
   const zuletztDa = Number(merke.lies('da')); merke.setze('da', String(Date.now()));
   if (!zuletztDa || Date.now() - zuletztDa < NEUANFANG_MS || $('blatt').open || $('eingabe').open) return;
   laden = 'alle'; listeId = L.ZUHAUSE; merkOffen = false; merke.setze('ansicht', laden); merke.setze('liste', listeId);
-  frage = wortfrage = null; meldungen = []; alleLetzten = false; entwurf = neueListe = ''; window.scrollTo(0, 0);
+  frage = wortfrage = null; nutzfrage = false; meldungen = []; alleLetzten = false; entwurf = neueListe = ''; window.scrollTo(0, 0);
 }
 for (const art of ['visibilitychange', 'pagehide']) (art === 'pagehide' ? window : document).addEventListener(art, () => { if (art === 'pagehide' || document.hidden) merke.setze('da', String(Date.now())); });
 neuAnfangen(); buch.notiere('geoeffnet', {});

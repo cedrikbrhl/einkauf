@@ -117,5 +117,18 @@ service cloud.firestore {
         && neu().text is string && neu().text.size() > 0 && neu().text.size() <= 1000 && neu().name is string && neu().name.size() > 0 && neu().name.size() <= 30
         && (neu().art == 'idee' && !('geraet' in neu()) || neu().art == 'fehler' && neu().get('geraet', '') is string && neu().get('geraet', '').size() <= 200);
     }
+
+    /** Nutzung: je Tag eine Summe aller, die zugestimmt haben. Wer einen Haushalt hat, zählt drauf. Lesen und löschen kann nur der Betreiber. Hinein passen nur Zahlen unter kurzen festen Namen, nie Text. */
+    match /nutzung/{tag} {
+      function z() { return request.resource.data.z; }
+      function tagGilt() { return tag.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && timestamp.date(int(tag.split('-')[0]), int(tag.split('-')[1]), int(tag.split('-')[2])) < request.time + duration.value(2, 'd')
+        && timestamp.date(int(tag.split('-')[0]), int(tag.split('-')[1]), int(tag.split('-')[2])) > request.time - duration.value(60, 'd'); }
+      function gueltig() { return angemeldet() && (wir() || exists(ort('nutzer', ich()))) && tagGilt() && request.resource.data.keys().hasOnly(['z']) && z() is map && z().size() > 0 && z().size() <= 400
+        && z().keys().join(',').matches('^[a-z0-9-]{2,24}(,[a-z0-9-]{2,24})*$') && z().values().join(',').matches('^-?[0-9]{1,9}(,-?[0-9]{1,9})*$'); }
+      allow get, list, delete: if betreiber();
+      allow create: if gueltig();
+      allow update: if gueltig() && z().keys().hasAll(resource.data.z.keys());
+    }
   }
 }
