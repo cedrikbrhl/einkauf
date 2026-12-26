@@ -32,7 +32,7 @@ export const nachfolge = (haushalt, uid) => mitgliederVon(haushalt).find((m) => 
 export const namenVon = (mitglieder, ich) => [...mitglieder].sort((a, b) => (b.uid === ich) - (a.uid === ich)).map((m) => m.name).join(', ');
 
 export const anleitung = (adresse, code, art) => [
-  art === 'einladung' ? 'Lass uns unsere Einkaufsliste mit Kauyo teilen:' : 'Hier ist Kauyo, eine Einkaufsliste für alle zu Hause:',
+  art === 'einladung' ? 'Lass uns unsere Einkaufsliste mit Kauyo teilen:' : 'Hier ist Kauyo, eine Einkaufsliste, die nach Läden sortiert ist:',
   // Der Weg in Safari unter iOS 27.3, im Simulator nachgesehen am 25.12.2026. „Teilen“ steht nur bei anderer Adressleiste gleich da.
   `1. Öffne ${adresse} auf dem iPhone in Safari.`,
   '2. Tippe links in der Adressleiste auf die drei Striche, dann auf „Teilen“, „Mehr anzeigen“, „Zum Home-Bildschirm“ und „Hinzufügen“. Siehst du „Teilen“ (Quadrat mit Pfeil) sofort, fang damit an.',
