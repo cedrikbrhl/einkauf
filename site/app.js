@@ -310,7 +310,7 @@ function nurInhalt() {
 }
 
 /** Seite vor der Liste: Bild, Überschrift, Text, Formular. `los` wirft bei Fehlern, der Text steht dann über dem Knopf. */
-function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los, zweit, neben = [], klein, fehler: gleich = '' }) {
+function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los, zweit, neben = [], klein, herkunft, fehler: gleich = '' }) {
   nurInhalt();
   const fehler = h('p', { class: 'fehler', role: 'alert', id: 'fehler' }, gleich), taste = knopf && h('button', { class: 'chip voll', 'data-f': 'weiter' }, knopf);
   const sende = async (e) => {
@@ -320,7 +320,7 @@ function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los,
     try { await los(); } catch (f) { fehler.textContent = typeof f === 'string' ? f : fehlerText(f); const el = alle.find((x) => (/code/i.test(fehler.textContent) ? x.dataset.f === 'code' : /Passwort stimmt nicht|Passwort ist zu/.test(fehler.textContent) ? x.type === 'password' : /E-Mail/.test(fehler.textContent) ? x.type === 'email' : /Vorname/.test(fehler.textContent) && x.name === 'vorname')); if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'fehler'); el.focus(); } }
     taste.ariaDisabled = null; taste.textContent = knopf;
   };
-  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
+  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), herkunft && h('p', { class: 'herkunft' }, h('span', { class: 'japanisch', lang: 'ja' }, '買うよ'), h('span', {}, 'Japanisch für „Ich kauf’s“.', h('br'), 'Man spricht es Kau-jo.')), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
     knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder.filter(Boolean).map(beschriftet), fehler, taste, zweit && h('button', { type: 'button', class: 'chip zweit', onclick: zweit[1] }, zweit[0])),
     neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein)));
   window.scrollTo(0, 0);
@@ -342,7 +342,7 @@ function zeichneAnmeldung(neu) {
 function zeichneEingang(art = 'wahl', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Alle schreiben auf, was fehlt. Im Laden siehst du gleich, was du dort brauchst.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), klein: ['Kauyo ist Japanisch für „Ich kauf’s“.', h('br'), 'Man spricht es Kau-jo.'] });
+  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Eine Einkaufsliste für alle zu Hause', text: 'Alle schreiben auf, was fehlt. Im Laden siehst du gleich, was du dort brauchst.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), herkunft: true });
   const einladung = einladungsFeld();
   if (art === 'neu') return zeichneSeite('nein', { titel: 'Konto anlegen', text: 'Den Einladungscode bekommst du von der Person, von der du Kauyo kennst. Ohne Code geht es gerade noch nicht.', felder: [einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
     los: async () => {
@@ -853,7 +853,7 @@ function verschiebe(k, { laden: aufLaden, abschnitt, reihe }) {
 let heimUhr = 0;
 function holeHeimlose() {
   // Erst wenn auch die eigenen privaten Listen da sind: Sonst sähe Privates heimatlos aus.
-  const bereit = () => { const s = speicher.status(); return !zugang || (s.verbunden && s.privat !== null); }, nach = () => (bereit() ? L.zieheNach(speicher.stand(), ich) : []);
+  const bereit = () => { if (!zugang) return true; const s = speicher.status(); return s.verbunden && s.privat !== null; }, nach = () => (bereit() ? L.zieheNach(speicher.stand(), ich) : []);
   const heimlos = () => (bereit() ? L.holeHeim(speicher.stand(), { ich, jetzt: Date.now() }) : { ops: [], namen: [] });
   if (heimUhr || (!heimlos().ops.length && !nach().length)) return;
   heimUhr = setTimeout(() => {
