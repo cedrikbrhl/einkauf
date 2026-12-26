@@ -2,7 +2,7 @@
 // `nr` zählt hoch. Solange jemand die neueste Nummer nicht gesehen hat, sitzt am Einstellungsknopf ein kleiner Punkt.
 export const NEUES = [
   { nr: 4, am: '2026-12-26', punkte: [
-    ['➕', 'Mehr Platz für deine Liste', 'Unten ist jetzt alles in einer Zeile: links die Läden, rechts das Plus zum Eintragen.'],
+    ['➕', 'Mehr Platz für deine Liste', 'Unten ist jetzt alles in einer Zeile: links die Läden, rechts das Plus zum Eintragen. Oben schweben nur noch der Listenname und die Einstellungen.'],
   ] },
   { nr: 3, am: '2026-12-25', punkte: [
     ['↩️', 'Mehr lässt sich zurücknehmen', '„Rückgängig“ gibt es jetzt auch, wenn du etwas antippst, einen Laden änderst oder eine Liste löschst.'],

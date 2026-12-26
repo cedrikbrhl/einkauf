@@ -65,7 +65,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 #kopf { position: sticky; top: 0; z-index: 4; padding: calc(env(safe-area-inset-top) + 8px) 0 8px; pointer-events: none; }
 #kopf::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -10px; background: linear-gradient(to bottom, var(--raum) env(safe-area-inset-top), color-mix(in oklab, var(--raum) 60%, transparent) 50%, transparent); }
 .kopfzeile > *, .lage { pointer-events: auto; }
-.kopfzeile > :is(h1, .rund) { background: color-mix(in oklab, var(--blatt) var(--glas), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); border: 1px solid var(--glasrand); box-shadow: var(--schatten); }
+:is(.kopfzeile > h1, .kopfzeile > .rund, .lage) { background: color-mix(in oklab, var(--blatt) var(--glas), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); border: 1px solid var(--glasrand); box-shadow: var(--schatten); }
 /* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über die Statusleiste. Sie endet mit ihr, darunter ist der Kopf scharf (auf dem iPhone geprüft, 23.12.2026). */
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
 .kopfzeile h1 { flex: 0 1 auto; min-width: 0; margin-right: auto; display: flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: var(--rund); font-size: calc(23px * var(--titelgroesse)); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--kopf); }
@@ -88,7 +88,7 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 
 /* Anmeldung und Lage */
 .anmeldung { display: grid; gap: 10px; margin-top: 26px; } .fehler { color: var(--warn) !important; font-size: calc(16px * var(--lese)); } .fehler:empty { display: none; } .start .chip.voll { background: var(--tat); color: var(--auf); }
-.lage { padding-block: 2px 4px; font-size: calc(15px * var(--lese)); color: var(--warn); }
+.lage { width: fit-content; max-width: min(608px, 100% - 32px); margin: 8px max(16px, (100% - 608px) / 2) 0; padding: 9px 18px 10px; border-radius: var(--feld); font-size: calc(15px * var(--lese)); line-height: 1.25; color: var(--warn); }
 
 /* Liste */
 /* Alle Seiten nebeneinander, das iPhone schiebt sie selbst. Die Höhe gibt nur die offene vor. Oben ist Luft, damit kein Schatten abgeschnitten wird. */
@@ -331,7 +331,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 /* Großer Bildschirm: dieselben Bausteine, nur nebeneinander. In der Mitte die Liste mit ihrer Leiste, rechts der Vorrat, ab 1180 px links die Listen. */
 @media (min-width: 900px) {
   body:has(#leiste:not([hidden])) { --aussen: clamp(28px, 2.4vw, 56px); --lb: 0px; --rb: clamp(336px, 24vw, 560px); --luecke: clamp(44px, 3vw, 72px); --vonlinks: var(--aussen); --vonrechts: calc(var(--aussen) + var(--rb) + var(--luecke)); padding: 14px var(--vonrechts) 0 var(--vonlinks); }
-  body:has(#leiste:not([hidden])) .spalte { max-width: none; padding-inline: 4px; }
+  body:has(#leiste:not([hidden])) .spalte { max-width: none; padding-inline: 4px; } body:has(#leiste:not([hidden])) .lage { margin-inline: 4px; padding-inline: 18px; }
   #kopf { margin-inline: -4px; padding-inline: 4px; }
   #links, #rechts { position: fixed; z-index: 3; top: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 34px 12px 32px; margin-inline: -12px; } #links { display: none; }
   #rechts { right: var(--aussen); width: calc(var(--rb) + 24px); } #rechts > :first-child { margin-top: 0; }
