@@ -1696,7 +1696,7 @@ function zeigeNutzung(zurueck) {
   const heute = tagVon(Date.now()), inhalt = h('div', { class: 'nutzung' }), stand = h('p', { class: 'klein' }, 'Wird geladen …');
   let art = 'woche', tag = heute, tage = {}, alleFunktionen = false;
   const wahl = h('div', { class: 'wahl', role: 'group', 'aria-label': 'Zeitraum' }, Object.entries(ZEITEN).map(([a, name]) => h('button', { type: 'button', class: 'chip', 'data-f': `zeit-${a}`, onclick: () => { art = a; tag = heute; male(); } }, name)));
-  const zahl = (wert, name, dazu) => h('div', { class: 'zahl' }, h('p', { class: 'gross' }, wert), h('p', {}, name), dazu && h('p', { class: 'leise' }, dazu));
+  const zahl = (wert, name, dazu) => h('div', { class: 'messwert' }, h('p', { class: 'gross' }, wert), h('p', {}, name), dazu && h('p', { class: 'leise' }, dazu));
   const balken = (liste) => { const hoechst = Math.max(1, ...liste.map((x) => x.wert)); return h('ul', { class: 'balken' }, liste.map((x) => h('li', {}, h('span', { class: 'name' }, x.name), h('span', { class: 'wert' }, String(x.wert)), h('span', { class: 'spur', style: `--b:${(x.wert / hoechst * 100).toFixed(1)}%` })))); };
   const teil = (titel, ...was) => h('section', {}, h('h3', {}, titel), ...was);
   /** Säulen je Tag oder Monat. Ein Finger oder die Maus darüber zeigt den Wert, vorgelesen werden alle. */
@@ -1717,7 +1717,7 @@ function zeigeNutzung(zurueck) {
     inhalt.replaceChildren(
       h('div', { class: 'zeitraum' }, art !== 'alles' && blaettere(vor, 'davor', 'Davor'), h('p', { 'aria-live': 'polite' }, b.name), art !== 'alles' && blaettere(nach, 'danach', 'Danach')),
       ...(!b.auf ? [h('p', { class: 'klein' }, 'In dieser Zeit wurde nichts gezählt.')] : [
-        h('div', { class: 'zahlen' }, zahl(String(b.auf), 'Mal geöffnet'), zahl(String(b.geraete), b.geraete === 1 ? 'Gerät' : 'Geräte', b.neu > 0 && b.neu < b.geraete && `${b.neu} neu`), zahl(dauerText(b.schnitt), 'im Schnitt')),
+        h('div', { class: 'messwerte' }, zahl(String(b.auf), 'Mal geöffnet'), zahl(String(b.geraete), b.geraete === 1 ? 'Gerät' : 'Geräte', b.neu > 0 && b.neu < b.geraete && `${b.neu} neu`), zahl(dauerText(b.schnitt), 'im Schnitt')),
         teil(art === 'alles' ? 'Geöffnet je Monat' : 'Geöffnet je Tag', ...verlauf(b)),
         teil('Wie lange', balken(b.dauer)),
         teil('Womit', balken(b.arten), h('p', { class: 'klein' }, `${b.app} vom Home-Bildschirm, ${b.browser} im Browser. Wer beides nutzt, zählt als zwei Geräte.`)),
