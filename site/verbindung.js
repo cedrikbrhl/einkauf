@@ -5,7 +5,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onA
 } from './firebase/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager, connectFirestoreEmulator, collection, doc, query, where, orderBy, increment, onSnapshot, writeBatch, setDoc, updateDoc,
-  getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, deleteDoc, deleteField, runTransaction, limit, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
+  getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, deleteDoc, deleteField, serverTimestamp, runTransaction, limit, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
 } from './firebase/firebase-firestore.js';
 import { verschachtelt } from './logic.js';
 import { ERSTER, wurzel, neuerCode, nachfolge, EINLADUNG_TAGE } from './haushalt.js';
@@ -143,6 +143,8 @@ export function starteFirebase(config, emulator) {
         const docs = (await mitFrist(getDocsFromServer(collection(db, eigenerOrt() + s))).catch(abgelehnt))?.docs || []; // abgelehnt: Die Regel gibt es noch nicht, dann ist dort auch nichts
         for (let i = 0; i < docs.length; i += STAPEL) await tue((t) => { for (const d of docs.slice(i, i + STAPEL)) t.delete(d.ref); });
       }
+      const geschrieben = (await mitFrist(getDocsFromServer(query(collection(db, 'rueckmeldungen'), where('uid', '==', uid())))).catch(abgelehnt))?.docs || [];
+      for (let i = 0; i < geschrieben.length; i += STAPEL) await tue((t) => { for (const d of geschrieben.slice(i, i + STAPEL)) t.delete(d.ref); });
       await tue((t) => { t.delete(doc(db, 'nutzer', uid())); }); await deleteUser(auth.currentUser);
     },
 
@@ -155,6 +157,14 @@ export function starteFirebase(config, emulator) {
     /** Nur für den Betreiber: die häufigsten zuerst. */
     fehlendeWoerter: async () => (await mitFrist(getDocsFromServer(query(collection(db, 'fehlende'), orderBy('zahl', 'desc'), limit(300))))).docs.map((d) => ({ wort: d.id, ...d.data() })),
     loescheWort: (wort) => tue((t) => { t.delete(doc(db, 'fehlende', wort)); }),
+    /** Eine Kennung je Text: Kam die Antwort des Servers nicht an und wird noch einmal geschickt, liegt trotzdem nur eine Rückmeldung da. */
+    neueKennung: () => doc(collection(db, 'rueckmeldungen')).id,
+    gibRueckmeldung: (id, was) => tue((t) => { t.set(doc(db, 'rueckmeldungen', id), { ...was, uid: uid(), am: serverTimestamp() }); })
+      .catch(async (e) => { if (e.code !== 'permission-denied' || !await lies('rueckmeldungen', id).catch(() => null)) throw e; }),
+    /** Nur für den Betreiber. */
+    neueRueckmeldungen: async (seit) => (await mitFrist(getDocsFromServer(query(collection(db, 'rueckmeldungen'), where('am', '>', new Date(seit)), limit(50))))).size,
+    rueckmeldungen: async () => (await mitFrist(getDocsFromServer(query(collection(db, 'rueckmeldungen'), orderBy('am', 'desc'), limit(200))))).docs.map((d) => ({ ...d.data(), id: d.id, am: Math.ceil(d.data().am.seconds * 1e3 + d.data().am.nanoseconds / 1e6) })), // aufgerundet: sonst zählte die letzte gelesene wieder als neu
+    loescheRueckmeldung: (id) => tue((t) => { t.delete(doc(db, 'rueckmeldungen', id)); }),
     loescheGruendung: (code) => tue((t) => { t.delete(doc(db, 'gruendung', code)); }),
   };
 

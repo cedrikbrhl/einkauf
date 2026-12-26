@@ -115,6 +115,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const wer of ['fremd', 'laura', 'niemand']) { await nein(`${wer} liest die Wörter`, lies(wer, 'fehlende')); await nein(`${wer} liest ein Wort`, lies(wer, 'fehlende/yuzu')); await nein(`${wer} löscht`, tue(wer, weg('fehlende/süßlupinen schrot'))); }
   await ja('Cedrik liest sie', lies('cedrik', 'fehlende')); await ja('Cedrik löscht eins', tue('cedrik', weg('fehlende/süßlupinen schrot')));
 
+  // ---------- Rückmeldungen ----------
+  const K = (z) => z.repeat(20), jetzt = { updateTransforms: [{ fieldPath: 'am', setToServerValue: 'REQUEST_TIME' }] };
+  const melde = (wer, id, mehr = {}, zeit = jetzt) => ({ ...lege(`rueckmeldungen/${id}`, { art: 'idee', text: 'Mehr Farben', name: 'Mia', uid: wer, ...mehr }), ...zeit });
+  await nein('Wer keinen Haushalt hat, schreibt nichts', tue('mia', melde('mia', K('m')))); await nein('Ohne Anmeldung schreibt niemand', tue('niemand', melde('niemand', K('n'))));
+  await ja('Fremd schreibt eine Idee', tue('fremd', melde('fremd', K('f')))); await ja('Laura meldet einen Fehler', tue('laura', melde('laura', K('l'), { art: 'fehler', geraet: 'iPhone' }))); await ja('Cedrik auch', tue('cedrik', melde('cedrik', K('c'))));
+  await ja('Genau 1000 Zeichen', tue('fremd', melde('fremd', K('g'), { text: 'ü'.repeat(1000) })));
+  for (const [text, mehr] of Object.entries({ 'Zu lang': { text: 'x'.repeat(1001) }, Leer: { text: '' }, 'Kein Text': { text: 5 }, 'Unter fremder Kennung': { uid: 'laura' }, 'Unbekannte Art': { art: 'lob' }, 'Gerät bei einer Idee': { geraet: 'iPhone' }, 'Gerät zu lang': { art: 'fehler', geraet: 'x'.repeat(201) }, 'Gerät als Zahl': { art: 'fehler', geraet: 5 }, 'Name zu lang': { name: 'x'.repeat(31) }, 'Ohne Namen': { name: '' }, 'Etwas dazu': { liste: 'Brot' } })) await nein(text, tue('fremd', melde('fremd', K('x'), mehr)));
+  await nein('Eigene Uhrzeit', tue('fremd', melde('fremd', K('x'), { am: new Date(0) }, {}))); await nein('Ohne Uhrzeit', tue('fremd', melde('fremd', K('x'), {}, {}))); await nein('Kurze Kennung', tue('fremd', melde('fremd', 'x')));
+  await nein('Nachträglich ändern', tue('fremd', melde('fremd', K('f'), { text: 'Anders' }))); await nein('Auch Cedrik ändert nichts', tue('cedrik', melde('cedrik', K('f'))));
+  const suche = async (wer, uid) => (await ruf(`${DB}:runQuery`, { structuredQuery: { from: [{ collectionId: 'rueckmeldungen' }], where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: { stringValue: uid } } } } }, zugang[wer])).status;
+  for (const wer of ['laura', 'mia', 'niemand']) { await nein(`${wer} liest alle Rückmeldungen`, lies(wer, 'rueckmeldungen')); await nein(`${wer} liest die von Fremd`, lies(wer, `rueckmeldungen/${K('f')}`)); await nein(`${wer} sucht nach denen von Fremd`, suche(wer, 'fremd')); await nein(`${wer} löscht sie`, tue(wer, weg(`rueckmeldungen/${K('f')}`))); }
+  await ja('Fremd liest die eigene', lies('fremd', `rueckmeldungen/${K('f')}`)); await ja('und findet alle eigenen', suche('fremd', 'fremd')); await nein('aber nicht alle', lies('fremd', 'rueckmeldungen')); await ja('Fremd löscht die eigene', tue('fremd', weg(`rueckmeldungen/${K('f')}`)));
+  await ja('Cedrik liest alle', lies('cedrik', 'rueckmeldungen')); await ja('Cedrik löscht Lauras', tue('cedrik', weg(`rueckmeldungen/${K('l')}`)));
+
   // ---------- Private Listen: nur das eigene Konto ----------
   for (const s of ['artikel', 'liste', 'kaeufe', 'listen']) for (const wer of ['laura', 'fremd']) {
     const hier = `privat/${wer}/${s}`;

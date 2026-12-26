@@ -19,6 +19,7 @@ import { wacheWischen } from './wischen.js';
 import { rolleSelbst, zieheHerunter, unterwegs } from './rollen.js';
 import { sammelbuch, wortversand, wortFuer } from './woerter.js';
 import { NEUES, NEUESTE, gibtNeues } from './neues.js';
+import { ARTEN, LAENGE, geraetText, liesEntwurf, alsText } from './rueckmeldung.js';
 import { protokollbuch, versand, knopfName, grenze } from './protokoll.js';
 
 const RUECKGAENGIG_MS = 8000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
@@ -431,7 +432,7 @@ function zeichneKopf(stand, jetzt) {
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
     // Nur das Zeichen, der Listenname braucht den Platz. Die Farbe sagt, welcher Laden es ist; der Name steht für Vorleser und Maus dabei.
     app && h('a', { class: 'haendler', title: app.name, 'data-f': 'app', 'data-laden': hier, href: app.link, draggable: 'false', 'aria-label': `${app.name} öffnen`, ...(laden === 'alle' ? haltbar(() => zeigeApps(hier)) : {}) }, zeichen('qr')),
-    h('button', { class: gibtNeues(merke.lies('neues')) ? 'rund punkt' : 'rund', 'data-f': 'einst', 'aria-label': gibtNeues(merke.lies('neues')) ? 'Einstellungen, es gibt Neues' : 'Einstellungen', onclick: () => zeigeEinstellungen() }, zeichen('regler'))),
+    h('button', { class: gibtNeues(merke.lies('neues')) || postNeu ? 'rund punkt' : 'rund', 'data-f': 'einst', 'aria-label': postNeu ? 'Einstellungen, neue Rückmeldungen' : gibtNeues(merke.lies('neues')) ? 'Einstellungen, es gibt Neues' : 'Einstellungen', onclick: () => zeigeEinstellungen() }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   // Die Raumfarbe wechselt weich: erst danach ablesen.
   clearTimeout(farbUhr); farbUhr = setTimeout(() => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor; }, 540);
@@ -1289,8 +1290,8 @@ function wandle(tue) {
   const geist = h('div', { class: 'geist', inert: true, 'aria-hidden': 'true' }), oben = blatt.scrollTop;
   for (const el of blatt.children) if (!el.hidden) geist.append(el.cloneNode(true));
   // Wegfallen beim Kopieren nur ganze versteckte Teile. Ein einzeln verstecktes Feld ist mitkopiert und zählt darum hier wie dort.
-  const felder = [...blatt.children].filter((el) => !el.hidden).flatMap((el) => [...(el.matches('input, select') ? [el] : []), ...el.querySelectorAll('input, select')]);
-  geist.querySelectorAll('input, select').forEach((el, i) => { el.value = felder[i].value; el.checked = felder[i].checked; });
+  const felder = [...blatt.children].filter((el) => !el.hidden).flatMap((el) => [...(el.matches('input, select, textarea') ? [el] : []), ...el.querySelectorAll('input, select, textarea')]);
+  geist.querySelectorAll('input, select, textarea').forEach((el, i) => { el.value = felder[i].value; el.checked = felder[i].checked; });
   for (const el of geist.querySelectorAll('[id]')) el.removeAttribute('id');
   geist.style.top = `${-oben}px`;
   tue();
@@ -1419,20 +1420,22 @@ function zeigeApps(hier) {
 /** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
 function zeigeEinstellungen(gleich) {
   verlasseBlatt(); delete $('blatt').dataset.laden;
-  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen, neues: zeigeNeues, fehlende: zeigeFehlende };
+  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeGruendungen, neues: zeigeNeues, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost };
   const heim = () => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus({ preventScroll: true }); });
   const zeile = (ziel, name, wert) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](heim)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
   const anzahl = () => { const n = L.karten(stand()).length; return n ? `${n} an` : 'Aus'; };
   const male = () => fuelleBlatt(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     zugang && firebase && h('div', { class: 'zeilen' }, zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', meinName()),
-      haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte'), haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder')),
+      haushalt === ERSTER && merke.lies('betreiber') && zeile('gruendung', 'Neue Haushalte'), haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder'),
+      haushalt === ERSTER && merke.lies('betreiber') && zeile('post', 'Rückmeldungen', postNeu > 0 && h('span', { class: 'neupunkt' }, postNeu === 1 ? '1 neue' : `${postNeu} neue`))),
     h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
-    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')),
+    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), zugang && firebase && zeile('melden', 'Rückmeldung geben'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
     !zugang && h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
   // Gleich nach dem Start fehlt noch die Verbindung und mit ihr die Zeilen für Haushalt und Konto: Sie kommen nach.
-  haushaltNeu = () => { const b = $('blatt'); if (b.querySelector('[data-f=laeden]') && !b.querySelector('[data-f=konto]')) male(); };
+  const neuePost = postNeu;
+  haushaltNeu = () => { const b = $('blatt'); if (b.querySelector('[data-f=laeden]') && (!b.querySelector('[data-f=konto]') || postNeu !== neuePost)) male(); };
   if (seiten[gleich]) seiten[gleich](heim); else male();
   oeffneBlatt();
 }
@@ -1591,6 +1594,66 @@ function zeigeFehlende(zurueck) {
     } catch (e) { stand.textContent = e.code === 'permission-denied' ? 'Dafür fehlt noch die neue Regel in Firebase.' : fehlerText(e); }
   };
   unterseite('Fehlende Bilder', zurueck, stand, liste, taten);
+  lade();
+}
+
+/* ---------- Rückmeldungen ---------- */
+let postNeu = 0, postGesucht = 0, meineFassung = '';
+globalThis.caches?.keys().then((alle) => { meineFassung = alle.map((k) => /^einkauf-([0-9a-f]{12})$/.exec(k)?.[1]).find(Boolean) || ''; }, () => {});
+/** Nur beim Betreiber: Ist etwas gekommen, seit er zuletzt nachgesehen hat? Höchstens alle fünf Minuten. */
+function suchePost() {
+  if (haushalt !== ERSTER || !merke.lies('betreiber') || Date.now() - postGesucht < 5 * 60e3) return;
+  postGesucht = Date.now();
+  firebase.neueRueckmeldungen(Number(merke.lies('post')) || 0).then((n) => { if (n !== postNeu) { postNeu = n; zeichne(); if ($('blatt').open) haushaltNeu?.(); } }, () => {});
+}
+/** Eine Idee oder ein Fehler, in eigenen Worten. Was mitgeht, steht vor dem Abschicken da. Getipptes bleibt, bis es angekommen ist. */
+function zeigeMelden(zurueck) {
+  let { art, text } = liesEntwurf(merke.lies('rueckmeldung')), kennung = null; const name = (meinName() || 'Ohne Namen').slice(0, 30);
+  const dabei = geraetText({ ua: navigator.userAgent, finger: navigator.maxTouchPoints, alsApp: navigator.standalone || matchMedia('(display-mode: standalone)').matches, breite: innerWidth, hoehe: innerHeight, fassung: meineFassung });
+  const feld = h('textarea', { class: 'text lang', rows: 5, maxlength: LAENGE, autocapitalize: 'sentences', value: text }), geht = h('p', { class: 'klein' }), fehler = h('p', { class: 'fehler', role: 'alert' });
+  const arten = h('div', { class: 'wahl', role: 'group', 'aria-label': 'Worum geht es?' }, Object.entries(ARTEN).map(([a, heisst]) => h('button', { type: 'button', class: 'chip', 'data-f': `art-${a}`, onclick: () => { art = a; sichere(); male(); } }, heisst)));
+  const sichere = () => { kennung = null; merke.setze('rueckmeldung', feld.value.trim() ? JSON.stringify({ art, text: feld.value }) : ''); };
+  const male = () => {
+    for (const b of arten.children) b.setAttribute('aria-pressed', String(b.dataset.f === `art-${art}`));
+    feld.placeholder = art === 'idee' ? 'Was würdest du dir wünschen?' : 'Was wolltest du machen, und was ist passiert?';
+    feld.setAttribute('aria-label', feld.placeholder);
+    geht.textContent = art === 'idee' ? `Mit dabei: dein Name (${name}). Deine Listen nicht.` : `Mit dabei: dein Name (${name}) und womit du Kauyo nutzt (${dabei}). Deine Listen nicht.`;
+  };
+  const knopf = h('button', { class: 'chip voll', 'data-f': 'abschicken' }, 'Abschicken');
+  const los = async (e) => {
+    e.preventDefault(); if (knopf.ariaDisabled === 'true') return;
+    fehler.textContent = '';
+    if (!feld.value.trim()) { fehler.textContent = 'Schreib noch kurz, worum es geht.'; return feld.focus(); }
+    knopf.ariaDisabled = 'true'; knopf.textContent = 'Wird geschickt …'; feld.readOnly = true; kennung ||= firebase.neueKennung();
+    try {
+      await firebase.gibRueckmeldung(kennung, { art, text: feld.value.trim(), name, ...(art === 'fehler' && { geraet: dabei }) });
+      merke.setze('rueckmeldung', '');
+      if (knopf.isConnected) wandle(() => unterseite('Danke!', zurueck, h('p', {}, art === 'idee' ? 'Deine Idee ist angekommen.' : 'Deine Meldung ist angekommen.')));
+      else melde('Rückmeldung ist angekommen');
+      return;
+    } catch (f) { fehler.textContent = fehlerText(f); }
+    knopf.ariaDisabled = null; knopf.textContent = 'Abschicken'; feld.readOnly = false;
+  };
+  feld.addEventListener('input', () => { fehler.textContent = ''; sichere(); });
+  male();
+  unterseite('Rückmeldung', zurueck, h('form', { class: 'melden', onsubmit: los }, arten, feld, geht, fehler, knopf));
+  $('blatt').querySelector(':scope > :not([hidden]) .fertig').remove(); // sonst hielte man „Fertig“ für das Abschicken
+}
+/** Nur für den Betreiber: was geschrieben wurde, das Neueste oben. */
+function zeigePost(zurueck) {
+  const liste = h('ul', { class: 'post' }), stand = h('p', { class: 'klein' }, 'Wird geladen …'), taten = h('div', { class: 'wahl' }), gesehen = Number(merke.lies('post')) || 0;
+  const lade = async () => {
+    try {
+      const alle = await firebase.rueckmeldungen();
+      liste.replaceChildren(...alle.map((r) => h('li', {}, h('p', { class: 'wer' }, h('span', { class: 'name' }, r.name), r.am > gesehen && h('span', { class: 'neupunkt' }, 'Neu'), h('span', { class: 'leise' }, `${ARTEN[r.art]}, ${new Date(r.am).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)),
+        h('p', { class: 'was' }, r.text), r.geraet && h('p', { class: 'klein' }, r.geraet), h('span', { class: 'tat' }, tatknopf({ text: 'Löschen', frage: 'Wirklich löschen?', f: 'post-weg', tue: async () => { await firebase.loescheRueckmeldung(r.id); await lade(); } })))));
+      stand.textContent = alle.length ? '' : 'Noch hat niemand etwas geschrieben.'; stand.hidden = !!alle.length;
+      taten.replaceChildren(...(alle.length ? tatknopf({ text: 'Alle kopieren', klasse: 'chip', f: 'post-kopieren', tue: async () => { await navigator.clipboard.writeText(alsText(alle)); melde('Rückmeldungen kopiert'); } }) : []));
+      if (alle.length) merke.setze('post', String(alle[0].am));
+      postNeu = 0; zeichne();
+    } catch (e) { stand.hidden = false; stand.textContent = e.code === 'permission-denied' ? 'Dafür fehlt noch die neue Regel in Firebase.' : fehlerText(e); }
+  };
+  unterseite('Rückmeldungen', zurueck, stand, liste, taten);
   lade();
 }
 
@@ -1820,7 +1883,7 @@ async function verbinde() {
     horcheHaushalt?.(); horcheHaushalt = neu === ERSTER ? null : firebase.lauscheHaushalt(neu, (d) => {
       haushaltDaten = d; merke.setze('mitglieder', JSON.stringify({ gruender: d.gruender, mitglieder: d.mitglieder })); zeichne(); if ($('blatt').open) haushaltNeu?.();
     }, () => firebase.binDraussen(neu).then(async (ja) => { if (!ja || gehtGerade) return; if (hatPrivates()) await firebase.allesGesendet(5000); if (!gehtGerade) verlasseGeraet(false, true); }, () => {}));
-    if (neu === ERSTER) firebase.istBetreiber().then((ja) => merke.setze('betreiber', ja ? 'ja' : ''), () => {});
+    if (neu === ERSTER) firebase.istBetreiber().then((ja) => { merke.setze('betreiber', ja ? 'ja' : ''); suchePost(); }, () => {});
     if (!speicher.status().verbunden) { ohneNetz = false; ohneSeit = 0; zaehle(); } // die Zeit auf der Anmeldeseite zählt nicht als „ohne Netz“
     da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne(); if ($('blatt').open) haushaltNeu?.();
     setTimeout(() => { raeumeProtokoll(); sende(); sendeWoerter(); }, 5000);
@@ -1857,7 +1920,7 @@ async function verbinde() {
     if (document.hidden) { wegSeit = Date.now(); ohneSeit = 0; clearTimeout(netzUhr); netzUhr = 0; speicher.sichere(); return; }
     if (!speicher.status().verbunden) { ohneNetz = false; zaehle(); }
     if (speicher.status().gestoert && speicher.gesichert()) return ladeNeu(); // hilft wie Schließen und Öffnen
-    if (da && Date.now() - wegSeit > 2000) wache.wecke();
+    if (da && Date.now() - wegSeit > 2000) { wache.wecke(); suchePost(); }
     nochmal();
   });
   window.addEventListener('pagehide', () => speicher.sichere());

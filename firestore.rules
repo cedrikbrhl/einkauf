@@ -106,5 +106,16 @@ service cloud.firestore {
       allow create: if gueltig() && neu().zahl == 1;
       allow update: if gueltig() && neu().zahl == resource.data.zahl + 1;
     }
+
+    /** Rückmeldungen: Wer einen Haushalt hat, schreibt eine unter eigener Kennung. Ändern kann sie niemand. Lesen und löschen können nur der Betreiber und wer sie geschrieben hat. */
+    match /rueckmeldungen/{id} {
+      function neu() { return request.resource.data; }
+      allow get, list, delete: if betreiber() || (angemeldet() && resource.data.uid == ich());
+      allow create: if angemeldet() && (wir() || exists(ort('nutzer', ich()))) && id.matches('^[A-Za-z0-9]{20}$')
+        && neu().keys().hasAll(['art', 'text', 'name', 'uid', 'am']) && neu().keys().hasOnly(['art', 'text', 'name', 'uid', 'am', 'geraet'])
+        && neu().uid == ich() && neu().am == request.time
+        && neu().text is string && neu().text.size() > 0 && neu().text.size() <= 1000 && neu().name is string && neu().name.size() > 0 && neu().name.size() <= 30
+        && (neu().art == 'idee' && !('geraet' in neu()) || neu().art == 'fehler' && neu().get('geraet', '') is string && neu().get('geraet', '').size() <= 200);
+    }
   }
 }

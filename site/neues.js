@@ -1,6 +1,9 @@
 // Kauyo: Was ist neu? Nur, was man beim Einkaufen wirklich merkt, in einfachen Sätzen. Das Neueste steht oben.
 // `nr` zählt hoch. Solange jemand die neueste Nummer nicht gesehen hat, sitzt am Einstellungsknopf ein kleiner Punkt.
 export const NEUES = [
+  { nr: 7, am: '2026-12-26', punkte: [
+    ['💬', 'Sag, was dir auffällt', 'Hast du eine Idee, oder klappt etwas nicht? In den Einstellungen gibt es jetzt „Rückmeldung geben“.'],
+  ] },
   { nr: 6, am: '2026-12-26', punkte: [
     ['🎁', 'Listen nur für dich', 'Teilst du deine Listen mit jemandem, kannst du einzelne für dich behalten, etwa für Geschenke. Halte die Liste gedrückt und schalte „Nur für mich“ ein. Du erkennst sie am Schloss.'],
   ] },
