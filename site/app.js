@@ -172,9 +172,17 @@ const hatPrivates = () => L.listen(speicher.stand()).some((l) => l.privat);
 const dieAnderen = () => { const n = mitglieder().filter((m) => m.uid !== ich).map((m) => m.name); return !zugang ? 'Laura' : n.length < 2 ? n[0] || '' : `${n.slice(0, -1).join(', ')} und ${n.at(-1)}`; };
 /** Selbst Eingetragenes, das die Artikelliste nicht kennt. Nur dort lohnt die Frage, ob es ein Einkauf ist. */
 const eigen = (k) => !katalogArtikel(k.name);
+let verloren = null;
 /** Der Stand, beschränkt auf die offene Liste. Löscht jemand sie, geht es zu Hause weiter. */
 function sicht() {
-  if (!zuhause() && !privatHier() && !speicher.stand().listen[listeId]) listeId = L.ZUHAUSE;
+  const gibt = (id) => id === L.ZUHAUSE || L.istPrivat(speicher.stand(), id) || !!speicher.stand().listen[id];
+  if (!gibt(listeId)) {
+    // Beim Umstellen auf einem anderen Gerät ist sie nur kurz weg: Taucht sie gleich wieder auf, geht es dort weiter.
+    verloren = { id: listeId, bis: Date.now() + 6000 }; listeId = L.ZUHAUSE;
+    // Was gerade getippt wird, gehörte zu ihr. Es darf nicht stattdessen zu Hause landen.
+    blattSichere = null; benennt = false; frage = wortfrage = null; meldungen = []; ladenWechsel = null;
+    queueMicrotask(() => { if ($('eingabe').open) { $('eingabe').close(); } if ($('blatt').open) schliesseBlatt(); });
+  } else if (verloren && zuhause() && Date.now() < verloren.bis && gibt(verloren.id)) { listeId = verloren.id; verloren = null; }
   return L.nurListe(speicher.stand(), listeId);
 }
 /** Selbst gewählt, sonst passend zum Namen. */
@@ -749,7 +757,8 @@ const wischen = wacheWischen($('bahn'), {
 
 /* ---------- Meldungen ---------- */
 function melde(text, { knopf, tat: nimmZurueck, auf, laden: farbe, was } = {}) {
-  const tat = nimmZurueck && (() => { buch.notiere('zurueck', { von: was, ...(was !== 'liste-loeschen' && { text }) }); // Der Name einer Liste kann privat sein
+  const geheim = privatHier() || was === 'liste-loeschen'; // Der Name einer Liste kann privat sein
+  const tat = nimmZurueck && (() => { buch.notiere('zurueck', { von: was, ...(!geheim && { text }) });
     nimmZurueck(); });
   // Rücknehmbares stapelt sich: Nach „Rückgängig“ erscheint der Schritt davor. Ein bloßer Hinweis beendet den Stapel.
   meldungen = tat ? [...meldungen.filter((m) => m.tat), { text, knopf, tat, auf, farbe }] : [{ text, auf, farbe }];
@@ -843,10 +852,12 @@ function verschiebe(k, { laden: aufLaden, abschnitt, reihe }) {
 /** Einträge einer gelöschten Liste nach Hause holen. Mit Bedacht: Eine ganz neue Liste vom anderen kommt vielleicht einen Moment nach ihren Artikeln an. */
 let heimUhr = 0;
 function holeHeimlose() {
-  const heimlos = () => (!zugang || speicher.status().verbunden ? L.holeHeim(speicher.stand()) : { ops: [], namen: [] });
-  if (heimUhr || !heimlos().ops.length) return;
+  // Erst wenn auch die eigenen privaten Listen da sind: Sonst sähe Privates heimatlos aus.
+  const bereit = () => { const s = speicher.status(); return !zugang || (s.verbunden && s.privat !== null); }, nach = () => (bereit() ? L.zieheNach(speicher.stand(), ich) : []);
+  const heimlos = () => (bereit() ? L.holeHeim(speicher.stand(), { ich, jetzt: Date.now() }) : { ops: [], namen: [] });
+  if (heimUhr || (!heimlos().ops.length && !nach().length)) return;
   heimUhr = setTimeout(() => {
-    heimUhr = 0;
+    heimUhr = 0; speicher.schreibe(nach());
     const { ops, namen } = heimlos();
     if (!ops.length) return;
     speicher.schreibe(ops);
@@ -855,6 +866,7 @@ function holeHeimlose() {
 }
 
 function trageEin(name, notiz = '', fuer = null) {
+  const hier = listeId; sicht(); if (listeId !== hier) return null; // die Liste ist gerade verschwunden
   const r = L.eintragen(sicht(), name, { jetzt: Date.now(), ich, neueId, fuer, ansicht: fuer || (zuhause() ? laden : 'alle'), liste: listeId, notiz });
   if (!r) return null;
   const kannte = !!sicht().artikel[r.id] || !eigen({ name });
@@ -920,13 +932,13 @@ function vorTastatur() {
   setTimeout(() => { if ($('eingabe').open) messeTastatur(); }, 900); // keine Bildschirmtastatur: ganz nach unten
 }
 /** Getippt, aber nicht eingetragen: Wer das Blatt aus Versehen wegzieht, findet es beim nächsten Öffnen wieder. */
-let entwurf = '';
+let entwurf = '', entwurfVon = ''; // `entwurfVon`: Auf einer privaten Liste Getipptes bleibt dort
 /** Geht die App in den Hintergrund, kann das iPhone sie beenden. Getipptes überlebt das: der Entwurf vier Stunden, die Notiz im Blatt für immer. */
 const ENTWURF_MS = 4 * 3600e3;
-try { const e = JSON.parse(merke.lies('entwurf')); if (e?.text && Date.now() - e.am < ENTWURF_MS) entwurf = e.text; } catch { /* unlesbar */ }
+try { const e = JSON.parse(merke.lies('entwurf')); if (e?.text && Date.now() - e.am < ENTWURF_MS) { entwurf = e.text; entwurfVon = e.von || ''; } } catch { /* unlesbar */ }
 function sichereGetipptes() {
   const text = $('eingabe').open ? $('eingabe').querySelector('input')?.value.trim() || '' : entwurf;
-  if (text || merke.lies('entwurf')) merke.setze('entwurf', text && JSON.stringify({ text, am: Date.now() }));
+  if (text || merke.lies('entwurf')) merke.setze('entwurf', text && JSON.stringify({ text, am: Date.now(), von: $('eingabe').open ? (privatHier() ? listeId : '') : entwurfVon }));
   if (document.activeElement?.id === 'notiz') blattSichere?.();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) sichereGetipptes(); }); window.addEventListener('pagehide', sichereGetipptes);
@@ -1018,11 +1030,13 @@ function zeigeEingabe(fuer = null) {
     h('form', { class: 'suchzeile', onsubmit: (e) => { e.preventDefault(); if (/\p{L}/u.test(feld.value)) nimm(); else schliesse($('eingabe')); } },
       feld, knopf));
   $('eingabe').prepend(...(fuer ? [h('h2', { class: 'fuer', 'data-laden': fuer }, `Eintragen ${beiLaden(fuer)}`)] : []), treffer, eben); rolleSelbst(treffer); rolleSelbst(gleich, true); $('eingabe').style.height = '';
-  feld.value = entwurf; entwurf = '';
+  if (entwurfVon && entwurfVon !== listeId) entwurf = '';
+  const hier = listeId, privat = privatHier();
+  feld.value = entwurf; entwurf = entwurfVon = '';
   male();
   const stelle = window.scrollY, seite = document.documentElement;
   seite.classList.add('tippt'); document.body.scrollTop = stelle;
-  $('eingabe').addEventListener('close', () => { entwurf = feld.value.trim(); seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
+  $('eingabe').addEventListener('close', () => { entwurf = feld.value.trim(); entwurfVon = privat ? hier : ''; seite.classList.remove('tippt'); window.scrollTo(0, stelle); ruhtBis = Date.now() + 450; }, { once: true });
   // Ohne `preventScroll` rückt das iPhone das Feld bei jedem zweiten Öffnen in die Mitte und schiebt die Liste dahinter weg (im Simulator gemessen, 24.12.2026).
   vorTastatur(); oeffne($('eingabe')); feld.focus({ preventScroll: true });
 }
@@ -1185,7 +1199,7 @@ function zeichneBlatt() {
 /** Name, Symbol und Kategorie, im selben Blatt. Gespeichert wird einmal: bei „Fertig“ oder wenn das Blatt zugeht. */
 function zeigeBenennen() {
   benennt = true;
-  const ort = () => L.welt(speicher.stand(), listeId), id = blattId, a = L.artikelVon(ort(), id);
+  const hier = listeId, ort = () => L.welt(speicher.stand(), hier), id = blattId, a = L.artikelVon(ort(), id);
   let symbol = a.symbol; const loeschenSicher = nachfrage();
   const kategorie = h('select', { id: 'kategorie', 'data-f': 'kategorie' }, KATEGORIEN.map((c) => h('option', { value: c, selected: c === a.kategorie }, c)));
   const name = h('input', { class: 'text', type: 'text', value: a.name, 'aria-label': 'Name', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', maxlength: 60 });
@@ -1238,6 +1252,7 @@ function zeigeBenennen() {
 /* ---------- Meine Listen ---------- */
 function waehleListe(id) {
   if (id !== listeId) buch.notiere('liste-gewechselt');
+  verloren = null;
   listeId = id; merke.setze('liste', id);
   // „Rückgängig“ gehört zur alten Liste: Nach deren Löschen würde es verwaiste Einträge zurückholen.
   frage = wortfrage = null; meldungen = []; ruheBis = 0; offen.clear();
@@ -1306,7 +1321,7 @@ function listenFeld(platzhalter = 'Neue Liste, z. B. Geburtstag') {
   const neu = h('input', { class: 'text', type: 'text', placeholder: platzhalter, 'aria-label': 'Neue Liste', autocomplete: 'off', enterkeyhint: 'done', maxlength: 30, value: neueListe, oninput: (e) => { neueListe = e.currentTarget.value; } });
   const lege = (e) => {
     e.preventDefault();
-    const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId, privat: neuePrivat && !nurIch.hidden });
+    const r = L.neueListe(speicher.stand(), neu.value, { jetzt: Date.now(), neueId, privat: haken.checked && !nurIch.hidden });
     if (!r) return neu.focus();
     neueListe = neu.value = ''; neuePrivat = haken.checked = false; nurIch.hidden = true; neu.blur(); speicher.schreibe(r.ops); waehleListe(r.id);
   };
@@ -1327,23 +1342,27 @@ function zeigeListe(id, vonBreit = false) {
   const liste = () => L.listen(speicher.stand()).find((l) => l.id === id), l = liste();
   if (!l) return zeichneListen();
   const teilen = h('div', { class: 'feld teilen' });
-  /** Privat wird sie sofort. Zurück fragt es nach: Was die anderen einmal gesehen haben, lässt sich nicht zurücknehmen. */
+  /** Privat wird sie sofort, außer andere haben etwas eingetragen: Denen nähme ein Tipp ihre Liste weg. Zurück fragt es immer nach, denn was die anderen einmal gesehen haben, lässt sich nicht zurücknehmen. */
+  const vonAnderen = () => { const s = speicher.stand(); return ['liste', 'kaeufe'].some((x) => Object.values(s[x]).some((e) => e.liste === id && e.von && e.von !== ich)); };
   const stelleUm = (privat) => {
     sichere();
     const ops = L.teileListe(speicher.stand(), id, privat);
-    if (!ops) { hinweis.textContent = 'So heißt dort schon eine andere Liste. Gib ihr zuerst einen anderen Namen.'; return maleTeilen(); }
+    if (!ops) { hinweis.textContent = `${privat ? 'Du hast schon eine private Liste' : 'Es gibt schon eine geteilte Liste'} mit diesem Namen. Gib dieser zuerst einen anderen.`; return maleTeilen(); }
     // Ein „Rückgängig“ von vorher schriebe noch an den alten Ort: Bei einer jetzt privaten Liste läsen es die anderen.
     meldungen = []; frage = wortfrage = null; clearInterval(wortUhr); wortUhr = 0; ladenWechsel = null; zeichneMeldungen();
-    hinweis.textContent = ''; speicher.schreibe(ops); buch.notiere('liste-teilen'); maleTeilen(); teilen.querySelector('input').focus({ preventScroll: true });
+    hinweis.textContent = ''; speicher.schreibe(ops); maleTeilen(); // Das Protokoll liegt im Haushalt: Dass jemand umstellt, steht dort nicht
+    teilen.querySelector('input').focus({ preventScroll: true });
     sage(privat ? 'Nur noch für dich' : `Geteilt mit ${dieAnderen() || 'dem Haushalt'}`);
   };
   function maleTeilen(fragt = false) {
     const vorher = teilen.isConnected ? blattHoehe() : null, privat = !!liste()?.privat, wer = dieAnderen(), mehrere = mitglieder().length > 2;
     if (id === L.ZUHAUSE || !(privat || darfPrivat())) return;
     teilen.replaceChildren(
-      h('label', { class: 'schalter' }, 'Nur für mich', h('input', { type: 'checkbox', 'data-f': 'privat', checked: privat, onchange: (e) => { if (!privat) return stelleUm(true); e.currentTarget.checked = true; maleTeilen(true); teilen.querySelector('[data-f=doch-teilen]').focus({ preventScroll: true }); } })),
-      ...(fragt ? [h('p', { class: 'klein', role: 'alert' }, wer ? `${wer} ${mehrere ? 'sehen' : 'sieht'} dann alles, was auf dieser Liste steht.` : 'Wen du einlädst, der sieht dann auch diese Liste.'),
-        h('div', { class: 'wahl' }, h('button', { type: 'button', class: 'chip voll', 'data-f': 'doch-teilen', onclick: () => stelleUm(false) }, wer && !mehrere ? `Mit ${wer} teilen` : 'Mit allen teilen'), h('button', { type: 'button', class: 'chip', 'data-f': 'nicht-teilen', onclick: () => { maleTeilen(); teilen.querySelector('input').focus({ preventScroll: true }); } }, 'Privat lassen'))]
+      h('label', { class: 'schalter' }, 'Nur für mich', h('input', { type: 'checkbox', 'data-f': 'privat', checked: privat, onchange: (e) => { if (!privat && !vonAnderen()) return stelleUm(true); e.currentTarget.checked = privat; maleTeilen(true); teilen.querySelector('.wahl button').focus({ preventScroll: true }); } })),
+      ...(fragt && !privat ? [h('p', { class: 'klein', role: 'alert' }, `${wer} ${mehrere ? 'sehen' : 'sieht'} diese Liste dann nicht mehr, auch nicht die eigenen Einträge.`),
+        h('div', { class: 'wahl' }, h('button', { type: 'button', class: 'chip', 'data-f': 'doch-privat', onclick: () => stelleUm(true) }, 'Privat machen'), h('button', { type: 'button', class: 'chip', 'data-f': 'geteilt-lassen', onclick: () => { maleTeilen(); teilen.querySelector('input').focus({ preventScroll: true }); } }, 'Geteilt lassen'))]
+        : fragt ? [h('p', { class: 'klein', role: 'alert' }, wer ? `${wer} ${mehrere ? 'sehen' : 'sieht'} dann alles, was auf dieser Liste steht.` : 'Wen du einlädst, der sieht dann auch diese Liste.'),
+        h('div', { class: 'wahl' }, h('button', { type: 'button', class: 'chip', 'data-f': 'doch-teilen', onclick: () => stelleUm(false) }, wer && !mehrere ? `Mit ${wer} teilen` : 'Mit allen teilen'), h('button', { type: 'button', class: 'chip', 'data-f': 'nicht-teilen', onclick: () => { maleTeilen(); teilen.querySelector('input').focus({ preventScroll: true }); } }, 'Privat lassen'))]
         : [h('p', { class: 'klein' }, privat ? 'In Kauyo siehst nur du diese Liste.' : `Gerade ${mehrere ? 'sehen' : 'sieht'} ${wer} sie auch.`)]));
     if (vorher !== null && $('blatt').open) gleiteBlatt(vorher);
   }
@@ -1483,7 +1502,7 @@ function zeigeHaushalt(zurueck) {
       m.uid === ich && h('button', { type: 'button', 'data-f': 'name-aendern', 'aria-label': 'Deinen Namen ändern', onclick: () => wandle(() => zeigeKonto(() => wandle(() => zeigeHaushalt(zurueck)))) }, 'Ändern'),
       chef() && m.uid !== ich && h('span', { class: 'tat' }, tatknopf({ text: 'Entfernen', frage: `${m.name} wirklich entfernen?`, f: `entferne-${m.uid}`, tue: () => firebase.entferne(haushalt, m.uid) })))));
     if (!erster) unten.replaceChildren(...tatknopf({ text: allein ? 'Haushalt löschen' : 'Haushalt verlassen', klasse: 'loeschen', f: 'verlassen', waehrend: allein ? 'Wird gelöscht …' : 'Einen Moment …',
-      frage: allein ? `Wirklich löschen? ${hatPrivates() ? 'Alle Listen und Einkäufe sind dann weg, nur deine privaten nicht' : 'Alle Listen und Einkäufe sind dann weg'}` : `Wirklich verlassen? Die Listen bleiben bei den anderen${hatPrivates() ? ', deine privaten bei dir' : ''}`, tue: async () => {
+      frage: allein ? `Wirklich löschen? ${hatPrivates() ? 'Alle Listen und Einkäufe sind dann weg, nur deine privaten nicht' : 'Alle Listen und Einkäufe sind dann weg'}` : `Wirklich verlassen? Die Listen bleiben bei den anderen${hatPrivates() ? ', deine privaten nimmst du in den nächsten Haushalt mit' : ''}`, tue: async () => {
         try { await verlasseHaushalt(allein); } catch (e) { if (!e?.daten) throw e; haushaltDaten = e.daten; male(); hinweis.textContent = fehlerText(e); return; }
         await verlasseGeraet(false, true);
       } }));
@@ -1495,6 +1514,8 @@ function zeigeHaushalt(zurueck) {
 }
 /** Erst den Abgleich anhalten: Sonst sähe man beim Löschen zu, wie sich die Liste leert. */
 async function verlasseHaushalt(allein) {
+  // Danach wird dieses Gerät leer geräumt. Was auf einer privaten Liste noch nicht beim Server ist, wäre verloren.
+  if (hatPrivates() && !await firebase.allesGesendet(5000)) throw { code: 'privat-offen' };
   gehtGerade = true; speicher.trenne();
   try { await firebase.verlasse(haushalt, allein); } catch (e) { gehtGerade = false; speicher.verbinde(firebase.tor); throw e; }
   const konto = merke.lies('konto');
@@ -1538,7 +1559,7 @@ function zeigeKontoLoeschen(zurueck, hinweis = '') {
       fehler.textContent = f?.code === 'auth/invalid-credential' ? 'Das Passwort stimmt nicht.' : fehlerText(f); }
     knopf.disabled = false; knopf.textContent = 'Konto endgültig löschen';
   };
-  const text = !haushalt ? 'Deine E-Mail-Adresse und dein Name werden gelöscht.' : allein ? 'Dein Konto, alle Listen und alle Einkäufe werden gelöscht. Das lässt sich nicht zurücknehmen.' : `Dein Konto wird gelöscht${hatPrivates() ? ', auch deine privaten Listen' : ''}. Die ${hatPrivates() ? 'geteilten ' : ''}Listen bleiben bei den anderen im Haushalt. Das lässt sich nicht zurücknehmen.`;
+  const text = !haushalt ? 'Deine E-Mail-Adresse, dein Name und deine privaten Listen werden gelöscht.' : allein ? 'Dein Konto, alle Listen und alle Einkäufe werden gelöscht. Das lässt sich nicht zurücknehmen.' : `Dein Konto wird gelöscht${hatPrivates() ? ', auch deine privaten Listen' : ''}. Die ${hatPrivates() ? 'geteilten ' : ''}Listen bleiben bei den anderen im Haushalt. Das lässt sich nicht zurücknehmen.`;
   const zeige = () => unterseite('Konto löschen', zurueck || schliesseBlatt, h('p', {}, text), h('form', { class: 'anmeldung', onsubmit: los }, wort, fehler, knopf));
   if (zurueck) return zeige();
   verlasseBlatt(); delete $('blatt').dataset.laden; zeige(); oeffneBlatt();
@@ -1587,11 +1608,11 @@ const tipps = () => [
   ['🛒', jeNach('Eure Läden', 'Deine Läden'), `In den Einstellungen wählst du, welche Läden ${jeNach('ihr', 'du')} ${jeNach('benutzt', 'benutzt')} und wo die meisten Lebensmittel und Drogerieartikel stehen sollen. Dort legst du auch eigene an, etwa den Hofladen.${giltFuer()}`],
   ['🔎', 'Vielleicht auch hier', 'Im Laden steht ganz unten, was es dort außerdem geben könnte.'],
   ['↔️', 'Wischen und sortieren', `Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern.${giltFuer()}`],
-  ['📝', jeNach('Eure Listen', 'Deine Listen'), `Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen.${jeNach(` Alles gilt für ${euchAlle()}.`, '')}`],
+  ['📝', jeNach('Eure Listen', 'Deine Listen'), `Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen.${jeNach(` Alles gilt für ${euchAlle()}${kannPrivat() ? ', außer bei privaten Listen' : ''}.`, '')}`],
   ...(darfPrivat() ? [['🎁', 'Nur für mich', `Etwa für Geschenke: Halte eine Liste gedrückt und schalte „Nur für mich“ ein, oder gleich beim Anlegen. In Kauyo sieht sie dann sonst niemand, auch nicht ${dieAnderen()}. Du erkennst sie am Schloss. „Zuhause“ ist immer geteilt.`]] : []),
   ['👀', 'Bedienhilfen', 'Kauyo folgt der Schriftgröße, dem Kontrast und „Bewegung reduzieren“ aus den Einstellungen deines iPhones. Mit VoiceOver kommt hinter jeder Kachel ein Knopf „Details“, am Computer gehen die Details mit Umschalt und Enter auf.'],
   ['💳', 'Händler-App', `Bist du in einem Laden, öffnet der Knopf mit dem QR-Zeichen dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ${jeNach('ihr nicht habt', 'du nicht hast')}, schaltest du in den Einstellungen aus.`],
-  ...(zugang && haushalt !== ERSTER ? [['🏡', 'Zusammen einkaufen', 'Unter Einstellungen → Haushalt lädst du jemanden ein. Alle im Haushalt sehen und ändern dieselben Listen.']] : []),
+  ...(zugang && haushalt !== ERSTER ? [['🏡', 'Zusammen einkaufen', 'Unter Einstellungen → Haushalt lädst du jemanden ein. Alle im Haushalt sehen und ändern dieselben Listen, außer den privaten.']] : []),
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];
 /* ---------- Läden ---------- */
@@ -1798,7 +1819,7 @@ async function verbinde() {
     if (ich) merke.setze('ich', ich);
     horcheHaushalt?.(); horcheHaushalt = neu === ERSTER ? null : firebase.lauscheHaushalt(neu, (d) => {
       haushaltDaten = d; merke.setze('mitglieder', JSON.stringify({ gruender: d.gruender, mitglieder: d.mitglieder })); zeichne(); if ($('blatt').open) haushaltNeu?.();
-    }, () => firebase.binDraussen(neu).then((ja) => { if (ja && !gehtGerade) verlasseGeraet(false, true); }, () => {}));
+    }, () => firebase.binDraussen(neu).then(async (ja) => { if (!ja || gehtGerade) return; if (hatPrivates()) await firebase.allesGesendet(5000); if (!gehtGerade) verlasseGeraet(false, true); }, () => {}));
     if (neu === ERSTER) firebase.istBetreiber().then((ja) => merke.setze('betreiber', ja ? 'ja' : ''), () => {});
     if (!speicher.status().verbunden) { ohneNetz = false; ohneSeit = 0; zaehle(); } // die Zeit auf der Anmeldeseite zählt nicht als „ohne Netz“
     da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne(); if ($('blatt').open) haushaltNeu?.();

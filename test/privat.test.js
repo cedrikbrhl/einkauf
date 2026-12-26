@@ -52,7 +52,7 @@ test('jede Funktion, die Befehle baut, ist an ihren Ort gebunden', () => {
   const quelle = readFileSync(new URL('../site/logic.js', import.meta.url), 'utf8');
   const frei = [...quelle.matchAll(/^export (?:const|function) (\w+)[^\n]*(?:\n(?!export |\/\*\*|const |function )[^\n]*)*/gm)].filter(([block]) => /sammlung: '|merkeArtikel\(|eintraegeVon\(/.test(block) && !/= imOrt\(/.test(block)).map((m) => m[1]);
   // Diese kennen die Liste selbst oder betreffen nur den Haushalt (Zuhause, Läden, Verwaistes).
-  assert.deepEqual(frei.filter((f) => !['neueListe', 'aendereListe', 'teileListe', 'holeHeim', 'loescheListe', 'kacheln'].includes(f)), []);
+  assert.deepEqual(frei.filter((f) => !['neueListe', 'aendereListe', 'teileListe', 'holeHeim', 'loescheListe', 'zieheNach', 'kacheln'].includes(f)), []);
 });
 
 test('geteilt wird privat: alles zieht um, auch der Name des Artikels', () => {
@@ -106,7 +106,42 @@ test('Verwaistes: Privates rutscht nie nach Hause, nachgereichtes Geteiltes scho
   let s = start(); s = tue(s, [{ typ: 'delete', sammlung: 'listen', id: 'g', eigen: true }]);
   assert.deepEqual(L.holeHeim(s).ops, []);
   let t = start(); t = tue(t, L.teileListe(t, 'u', true));
-  t = tue(t, [{ typ: 'set', sammlung: 'liste', id: 'spaet', daten: { liste: 'u', artikel: 'brot' } }]); // Ben war ohne Netz und hat noch etwas eingetragen
-  assert.deepEqual(L.holeHeim(t).ops, [{ typ: 'update', sammlung: 'liste', id: 'spaet', daten: { liste: L.ZUHAUSE } }]);
+  t = tue(t, [{ typ: 'set', sammlung: 'liste', id: 'spaet', daten: { liste: 'u', artikel: 'brot', von: 'ben', seit: 1e12 } }]); // Ben war ohne Netz und hat noch etwas eingetragen
+  assert.deepEqual(L.zieheNach(t, 'mia'), []); assert.deepEqual(L.holeHeim(t, { ich: 'mia', jetzt: 1e12 + 1e6 }).ops, [], 'Mia rührt es erst einmal nicht an');
+  assert.equal(L.holeHeim(t, { ich: 'mia', jetzt: 1e12 + 4 * 864e5 }).ops.length, 1, 'nach Tagen schon');
+  assert.deepEqual(L.holeHeim({ ...haushalt(t), eigen: undefined }, { ich: 'ben', jetzt: 1e12 }).ops, [{ typ: 'update', sammlung: 'liste', id: 'spaet', daten: { liste: L.ZUHAUSE } }]);
   assert.ok(!L.kacheln(L.nurListe(t, 'u'), 1e12).some((k) => k.id === 'brot'));
+});
+
+test('Zweites eigenes Gerät mit altem Stand: Eigenes zieht der privaten Liste nach', () => {
+  let s = start(); [s] = trageEin(s, 'Zelt Oma', 'u'); const alt = s, id = L.artikelId(s, 'Zelt Kuba');
+  s = tue(s, L.teileListe(s, 'u', true));
+  const [, r] = trageEin(alt, 'Ring für Ben', 'u'), h = L.abhaken(L.nurListe(alt, 'u'), id, { ansicht: 'alle', jetzt: 1e12, ich: 'mia' });
+  s = tue(s, [...r.ops, ...h.ops]); assert.match(text(s), /Ring für/);
+  assert.deepEqual(L.holeHeim(s, { ich: 'mia', jetzt: 1e12 + 1 }).ops, []); assert.deepEqual(L.holeHeim({ ...s, eigen: undefined }, { ich: 'ben', jetzt: 1e12 + 1 }).ops, [], 'auch Bens Gerät holt nichts nach Hause');
+  const neu = tue(s, L.zieheNach(s, 'mia'));
+  assert.doesNotMatch(text(neu), /Ring für|zelt/i); assert.deepEqual(L.kacheln(L.nurListe(neu, 'u'), 1e12).map((k) => k.name).sort(), ['Ring für Ben', 'Zelt Oma'], 'abgehakt ist abgehakt');
+  assert.equal(Object.values(neu.eigen.kaeufe).length, 1); assert.deepEqual(L.zieheNach(neu, 'mia'), []);
+});
+
+test('Ohne Netz privat eingetragen, inzwischen geteilt oder gelöscht: nichts wird unsichtbar', () => {
+  const s = start(), [, r] = trageEin(s, 'Ohrringe', 'g');
+  let t = tue(tue(s, L.teileListe(s, 'g', false)), r.ops); t = tue(t, L.zieheNach(t, 'mia'));
+  assert.ok(L.kacheln(L.nurListe(t, 'g'), 1e12).some((k) => k.name === 'Ohrringe')); assert.deepEqual(t.eigen.liste, {});
+  let w = tue(tue(s, L.loescheListe(s, 'g')), r.ops); w = tue(w, L.zieheNach(w, 'mia'));
+  const fund = L.listen(w).find((l) => l.name === 'Wiedergefunden'); assert.ok(fund.privat); assert.equal(fund.anzahl, 1); assert.deepEqual(haushalt(w), haushalt(s)); assert.deepEqual(L.zieheNach(w, 'mia'), []);
+});
+
+test('Selbst angelegter Artikel des Haushalts: Die private Liste behält Namen und Bild', () => {
+  let s = start(); [s] = trageEin(s, 'Omas Kuchen', L.ZUHAUSE); const id = L.artikelId(s, 'Omas Kuchen'); s = tue(s, L.setzeSymbol(L.nurListe(s, L.ZUHAUSE), id, '🍰'));
+  const [mit, r] = trageEin(s, 'Omas Kuchen', 'g'); assert.ok(r.ops.every((o) => o.eigen));
+  const ohne = tue(mit, L.loescheArtikel(L.nurListe(mit, L.ZUHAUSE), id)), k = L.kacheln(L.nurListe(ohne, 'g'), 1e12).find((x) => x.id === id);
+  assert.deepEqual([k.name, k.symbol], ['Omas Kuchen', '🍰']); assert.deepEqual(tue(mit, r.zurueck), s, '„Rückgängig“ lässt nichts zurück');
+});
+
+test('Beim Teilen verrät nichts die anderen privaten Listen', () => {
+  let s = start(); s = tue(s, [{ typ: 'set', sammlung: 'listen', id: 'geheim', daten: { name: 'Geheim' }, eigen: true }, { typ: 'merge', sammlung: 'artikel', id: L.artikelId(L.welt(s, 'g'), 'Kette für Ben'), daten: { 'platz.geheim': 1, 'platz.g': 0 }, eigen: true }]);
+  const neu = tue(s, L.teileListe(s, 'g', false)); assert.doesNotMatch(text(neu), /geheim/i); assert.match(text(neu), /"platz":\{"g":0\}/);
+  assert.equal(L.neueListe(s, 'Neu', opt()).ops[0].daten.farbe, 2, 'die Farbe zählt nur Geteilte');
+  assert.equal(L.neueListe(s, 'Geschenke', opt()).id, 'g', 'ohne Haken getippt öffnet die eigene');
 });

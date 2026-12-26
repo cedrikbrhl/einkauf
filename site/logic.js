@@ -60,7 +60,7 @@ export function welt(stand, liste) {
   if (!istPrivat(stand, liste)) return stand;
   const { eigen } = stand, artikel = { ...stand.artikel };
   for (const [id, a] of Object.entries(eigen.artikel)) artikel[id] = { ...artikel[id], ...a };
-  return { artikel, liste: eigen.liste, kaeufe: eigen.kaeufe, listen: stand.listen, privat: true };
+  return { artikel, liste: eigen.liste, kaeufe: eigen.kaeufe, listen: stand.listen, privat: true, eigene: eigen.artikel };
 }
 const markiere = (ops) => ops.map((o) => ({ ...o, eigen: true }));
 /** Für alles, was Befehle zurückgibt: Kommt der Stand aus dem eigenen Bereich, gehen sie auch nur dorthin, samt „Rückgängig“. */
@@ -68,6 +68,8 @@ const imOrt = (fn) => (stand, ...rest) => {
   const r = fn(stand, ...rest);
   return !stand.privat || !r ? r : Array.isArray(r) ? markiere(r) : { ...r, ops: markiere(r.ops), ...(r.zurueck && { zurueck: markiere(r.zurueck) }) };
 };
+/** Einen selbst angelegten Artikel des Haushalts nimmt die private Liste beim ersten Benutzen als eigene Fassung mit. Löscht ihn dort jemand, stünde hier sonst nur noch „omas-kuchen“. */
+const mitgift = (stand, id) => (stand.privat && stand.artikel[id] && !stand.eigene[id] && !katalogArtikel(id) ? Object.fromEntries(Object.entries(stand.artikel[id]).filter(([, v]) => v === null || typeof v !== 'object')) : null);
 const inListe = (stand, sammlung, liste) => Object.entries(stand[sammlung]).filter(([, x]) => gehoert(x) === liste);
 
 /** Der Stand, wie ihn eine einzelne Liste sieht. */
@@ -95,10 +97,10 @@ const heisstWie = (stand, name, privat) => listen(stand).find((l) => l.name.toLo
 export function neueListe(stand, eingabe, { jetzt, neueId, privat = false }) {
   const name = listenName(eingabe);
   if (!name) return null;
-  const da = heisstWie(stand, name, privat);
+  const da = heisstWie(stand, name, privat) || (!privat && heisstWie(stand, name, true)); // ohne Haken getippt: Gemeint ist die eigene, nicht eine zweite für alle
   if (da) return { ops: [], id: da.id };
   const id = neueId();
-  return { ops: [{ typ: 'set', sammlung: 'listen', id, daten: { name, farbe: listen(stand).length, seit: jetzt }, ...(privat && { eigen: true }) }], id };
+  return { ops: [{ typ: 'set', sammlung: 'listen', id, daten: { name, farbe: listen(stand).filter((l) => privat || !l.privat).length, seit: jetzt }, ...(privat && { eigen: true }) }], id };
 }
 
 /** Name, Farbe, Symbol oder Platz. „Zuhause“ gibt es auch ohne Dokument: Es entsteht erst hier, darum gleich mit Name und `seit`. */
@@ -133,6 +135,8 @@ export function teileListe(stand, id, privat) {
   if (!liste) return [];
   if (heisstWie(stand, liste.name, privat)) return null;
   const hin = [], weg = [], artikel = new Set(), sonst = new Set();
+  // Der Artikel merkt sich seinen Platz je Liste. Von anderen privaten Listen geht nicht einmal die Kennung mit.
+  const ohneFremde = (a) => (privat || !a.platz ? a : { ...a, platz: Object.fromEntries(Object.entries(a.platz).filter(([l]) => l === id || !stand.eigen.listen[l])) });
   const dort = (o) => hin.push(privat ? { ...o, eigen: true } : o), hier = (sammlung, k) => weg.push({ typ: 'delete', sammlung, id: k, ...(!privat && { eigen: true }) });
   dort({ typ: 'set', sammlung: 'listen', id, daten: liste });
   for (const sammlung of ['liste', 'kaeufe']) for (const [k, x] of Object.entries(von[sammlung])) {
@@ -143,7 +147,7 @@ export function teileListe(stand, id, privat) {
     const alt = von.artikel[a], da = nach.artikel[a];
     if (!alt) continue;
     // Kennt der Haushalt den Artikel schon, gilt dort seine Fassung. Nur der Platz auf dieser Liste kommt mit.
-    if (privat || !da) dort({ typ: 'set', sammlung: 'artikel', id: a, daten: { ...alt, ...da } });
+    if (privat || !da) dort({ typ: 'set', sammlung: 'artikel', id: a, daten: { ...ohneFremde(alt), ...da } });
     else if (alt.platz?.[id] != null) dort({ typ: 'merge', sammlung: 'artikel', id: a, daten: { [`platz.${id}`]: alt.platz[id] } });
     if (!sonst.has(a) && (!privat || !katalogArtikel(a))) hier('artikel', a);
   }
@@ -242,9 +246,43 @@ export function setzeKarte(stand, laden, an) {
 export const anzeigenamen = (stand) => stand.listen?.[ZUHAUSE]?.namen || {};
 export const setzeAnzeigename = (stand, wer, name) => (anzeigenamen(stand)[wer] === name ? [] : aendereListe(stand, ZUHAUSE, { [`namen.${wer}`]: name }));
 
-/** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug. */
-export function holeHeim(stand) {
-  const heimlos = Object.entries(stand.liste) /* nur Geteiltes: Privates darf nie nach Hause rutschen */.filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste]);
+/** Ein zweites Gerät desselben Kontos war beim Umstellen ohne Netz und schrieb noch an den alten Ort. Eigenes zieht der Liste nach, in beide Richtungen.
+ *  Was zu gar keiner Liste mehr gehört, liegt danach auf der privaten Liste „Wiedergefunden“: Unsichtbar bleibt nichts. */
+export function zieheNach(stand, ich) {
+  const { eigen } = stand, hin = [], weg = [];
+  if (!eigen) return [];
+  const meine = (x) => (x.von ?? ich) === ich, zumUmzug = new Set(), bleibt = new Set();
+  for (const sammlung of ['liste', 'kaeufe']) for (const [id, x] of Object.entries(stand[sammlung])) {
+    if (!eigen.listen[x.liste] || stand.listen[x.liste] || !meine(x)) { bleibt.add(x.artikel); continue; }
+    zumUmzug.add(x.artikel); weg.push({ typ: 'delete', sammlung, id });
+    if (sammlung === 'kaeufe' && eigen.liste[id]) weg.push({ typ: 'delete', sammlung: 'liste', id, eigen: true }); // dort abgehakt, hier noch offen
+    hin.push({ typ: 'set', sammlung, id, daten: x, eigen: true });
+  }
+  for (const a of zumUmzug) {
+    if (!stand.artikel[a]) continue;
+    if (!eigen.artikel[a]) hin.push({ typ: 'set', sammlung: 'artikel', id: a, daten: stand.artikel[a], eigen: true });
+    if (!bleibt.has(a) && !katalogArtikel(a)) weg.push({ typ: 'delete', sammlung: 'artikel', id: a });
+  }
+  let fund = Object.entries(eigen.listen).find(([, l]) => l.name === FUND)?.[0];
+  for (const [id, e] of Object.entries(eigen.liste)) {
+    if (eigen.listen[e.liste]) continue;
+    if (stand.listen[e.liste]) { // inzwischen bewusst geteilt
+      hin.push({ typ: 'set', sammlung: 'liste', id, daten: e }); weg.push({ typ: 'delete', sammlung: 'liste', id, eigen: true });
+      const a = eigen.artikel[e.artikel]; if (a && !stand.artikel[e.artikel]) hin.push({ typ: 'set', sammlung: 'artikel', id: e.artikel, daten: { ...a, platz: {} } });
+      continue;
+    }
+    if (!fund) { fund = e.liste; hin.push({ typ: 'set', sammlung: 'listen', id: fund, daten: { name: FUND, farbe: 0, seit: e.seit || 0 }, eigen: true }); }
+    if (e.liste !== fund) hin.push({ typ: 'set', sammlung: 'liste', id, daten: { ...e, liste: fund }, eigen: true });
+  }
+  return [...hin, ...weg];
+}
+const FUND = 'Wiedergefunden', FREMD_MS = 3 * 864e5;
+
+/** Einträge, deren Liste es nicht mehr gibt: Einer hat sie gelöscht, während der andere ohne Netz noch etwas eintrug.
+ *  Darum kümmert sich, wer sie eingetragen hat. Ein anderer weiß nicht, ob sie zu einer privaten Liste gehören, und wartet einige Tage. */
+export function holeHeim(stand, { ich, jetzt } = {}) {
+  const dran = (e) => ((e.von ?? ich) === ich ? !stand.eigen?.listen[e.liste] /* sonst: zieheNach */ : ich === undefined || jetzt - (e.seit || 0) > FREMD_MS);
+  const heimlos = Object.entries(stand.liste) /* nur Geteiltes: Privates darf nie nach Hause rutschen */.filter(([, e]) => gehoert(e) !== ZUHAUSE && !stand.listen[e.liste] && dran(e));
   return { ops: heimlos.map(([id]) => ({ typ: 'update', sammlung: 'liste', id, daten: { liste: ZUHAUSE } })), namen: [...new Set(heimlos.map(([, e]) => artikelVon(stand, e.artikel).name))] };
 }
 
@@ -293,7 +331,7 @@ export function artikelVon(stand, id) {
   const w = ladenwahl(stand), katalog = imKatalog(name), liste = { ...katalog, stammladen: vorgabe(w, katalog) }, daten = { ...liste, ...(merk && { stammladen: 'egal', symbol: merkBild(name) }), lernenAb: 0, ...Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v !== null)), name, merk };
   return { ...daten, stammladen: benutzt(w, daten.stammladen, daten.kategorie) };
 }
-const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { name: artikelVon(stand, id).name, ...daten } });
+const merkeArtikel = (stand, id, daten) => ({ typ: 'merge', sammlung: 'artikel', id, daten: { ...mitgift(stand, id), name: artikelVon(stand, id).name, ...daten } });
 const eintraegeVon = (stand, id) => Object.entries(stand.liste).filter(([, e]) => e.artikel === id).sort(([a], [b]) => (a < b ? -1 : 1));
 
 export function reihenfolge(stand, artikel, eintrag) {
@@ -476,7 +514,7 @@ export const eintragen = imOrt(function eintragen(stand, eingabe, { jetzt, ich, 
     // Kennt die Liste den Namen nicht, zählt der Laden, in dessen Ansicht er eingetragen wird.
     if (!imKatalog(name).symbol && wo && wo !== 'alle') daten.stammladen = wo;
     ops.push({ typ: 'merge', sammlung: 'artikel', id, daten });
-  }
+  } else if (mitgift(stand, id)) ops.push(merkeArtikel(stand, id, {}));
   const nurDiesmal = fuer && geplanterLaden(stand, artikelVon(anwenden(stand, ops), id), { fehlt: {} }, jetzt) !== fuer ? fuer : null;
   ops.push({ typ: 'set', sammlung: 'liste', id: neueId(), daten: { liste, artikel: id, nurDiesmal, fehlt: {}, notiz, dringend: false, angebot: false, wennspasst: false, von: ich, seit: jetzt } });
   return { ops, zurueck: ops.map((o) => ({ typ: 'delete', sammlung: o.sammlung, id: o.id })).reverse(), id, schonDa: false };

@@ -55,4 +55,5 @@ export const FEHLER = {
   'inzwischen-allein': 'Inzwischen bist du allein im Haushalt. Beim Löschen sind alle Listen weg.', 'inzwischen-zusammen': 'Inzwischen ist noch jemand im Haushalt. Die Listen bleiben dort.',
   'permission-denied': 'Das hat nicht geklappt. Schließe Kauyo, öffne es neu und versuche es noch einmal.',
 };
+FEHLER['privat-offen'] = 'Deine privaten Listen sind noch nicht ganz gespeichert. Prüfe deine Verbindung und versuche es gleich noch einmal.';
 export const fehlerText = (e) => FEHLER[e?.code] || `Das hat nicht geklappt. Versuche es gleich noch einmal. (Meldung: ${e?.code || 'unbekannt'})`;

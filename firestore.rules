@@ -69,7 +69,7 @@ service cloud.firestore {
       }
     }
 
-    /** Private Listen: Nur das eigene Konto kommt hinein, auch niemand aus dem Haushalt. Lesen und löschen geht immer, auch nach dem Verlassen; anlegen nur mit Haushalt. */
+    /** Private Listen: Nur das eigene Konto kommt hinein, auch niemand aus dem Haushalt. Lesen und löschen geht immer, auch nach dem Verlassen. Anlegen kann nur, wer einmal in einen Haushalt eingeladen wurde und ihn nicht selbst verlassen hat. */
     match /privat/{uid}/{sammlung}/{id} {
       function meins() { return angemeldet() && ich() == uid && sammlung in ['artikel', 'liste', 'kaeufe', 'listen']; }
       allow read, delete: if meins();

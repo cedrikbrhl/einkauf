@@ -49,11 +49,12 @@ export function starteFirebase(config, emulator) {
       if (!ops.length) return;
       const server = [], ganze = ops.filter((o) => o.typ === 'set' || o.typ === 'delete'), nichtGelegt = [];
       try {
-        for (let i = 0; i < ganze.length; i += STAPEL) {
-          const stapel = writeBatch(db);
-          for (const o of ganze.slice(i, i + STAPEL)) if (o.typ === 'set') stapel.set(ref(o), o.daten); else stapel.delete(ref(o));
-          server.push(stapel.commit());
-        }
+        const schicke = (teil) => { const alle = []; for (let i = 0; i < teil.length; i += STAPEL) { const stapel = writeBatch(db); for (const o of teil.slice(i, i + STAPEL)) if (o.typ === 'set') stapel.set(ref(o), o.daten); else stapel.delete(ref(o)); alle.push(stapel.commit()); } return alle; };
+        if (ganze.length > STAPEL && ganze.some((o) => o.eigen) && ganze.some((o) => !o.eigen)) {
+          // Eine sehr große Liste zieht um und passt nicht in einen Schreibvorgang: erst löschen, wenn der Server alles am neuen Ort hat. Bis dahin bleibt die Änderung in der Warteschlange.
+          const lege = schicke(ganze.filter((o) => o.typ === 'set')); server.push(...lege);
+          if (await Promise.all(lege).then(() => true, () => false)) server.push(...schicke(ganze.filter((o) => o.typ === 'delete')));
+        } else server.push(...schicke(ganze));
         for (const o of ops) {
           if (o.typ === 'merge') server.push(setDoc(ref(o), verschachtelt(o.daten), { merge: true }));
           if (o.typ === 'update') server.push(updateDoc(ref(o), o.daten));
