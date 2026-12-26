@@ -1473,8 +1473,10 @@ function zeigeKonto(zurueck) {
   } });
   sichern.hidden = true;
   name.addEventListener('input', () => { gesichert.textContent = hinweis.textContent = ''; sichern.hidden = !name.value.trim() || name.value.trim() === meinName(); });
-  name.addEventListener('change', () => { if (!sichern.hidden) sichern.click(); }); // auch wer ohne den Knopf weitergeht, hat gespeichert
-  unterseite('Konto', zurueck, h('form', { class: 'feld name', onsubmit: (e) => { e.preventDefault(); name.blur(); } }, h('p', { class: 'ueber' }, 'Dein Name'), name, sichern, hinweis, gesichert, jeNach(h('p', { class: 'klein' }, 'So sehen dich die anderen im Haushalt.'), null)),
+  // Auch wer ohne den Knopf weitergeht oder das Blatt schließt, hat gespeichert. Das iPhone meldet dabei nicht immer „change“.
+  const nimmMit = () => { if (!sichern.hidden) sichern.click(); };
+  name.addEventListener('change', nimmMit); $('blatt').addEventListener('close', nimmMit, { once: true });
+  unterseite('Konto', () => { nimmMit(); zurueck(); }, h('form', { class: 'feld name', onsubmit: (e) => { e.preventDefault(); name.blur(); } }, h('p', { class: 'ueber' }, 'Dein Name'), name, sichern, hinweis, gesichert, jeNach(h('p', { class: 'klein' }, 'So sehen dich die anderen im Haushalt.'), null)),
     h('div', { class: 'feld' }, h('p', { class: 'ueber' }, 'Angemeldet mit'), h('p', { class: 'mail' }, firebase.mail())),
     h('div', { class: 'wahl' }, tatknopf({ text: 'Passwort ändern', klasse: 'chip', f: 'passwort', waehrend: 'Wird geschickt …', tue: async () => { await firebase.passwortVergessen(firebase.mail()); post.textContent = 'Du bekommst eine E-Mail mit einem Link. Er landet manchmal im Spam-Ordner.'; } })), post,
     h('div', { class: 'unten' }, h('button', { class: 'loeschen', 'data-f': 'abmelden', onclick: meldeAb }, 'Auf diesem Gerät abmelden'), !erster && h('button', { class: 'loeschen', 'data-f': 'konto-loeschen', onclick: () => wandle(() => zeigeKontoLoeschen(() => wandle(() => zeigeKonto(zurueck)))) }, 'Konto löschen')));
