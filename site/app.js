@@ -130,7 +130,7 @@ function h(tag, eig = {}, ...kinder) {
 const PFADE = {
   kreuz: 'M7 7l10 10M17 7L7 17',
   plus: 'M12 5v14M5 12h14', pfeil: 'M9 5l7 7-7 7', zu: 'M6 6l12 12M18 6L6 18',
-  karte: 'M4 7.5A2.5 2.5 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500zM8 9v6M11 9v6M13.500 9v6M16.500 9v6',
+  qr: 'M4.500 4.500h5.500v5.500h-5.500zM14 4.500h5.500v5.500h-5.500zM4.500 14h5.500v5.500h-5.500zM14 14v.010M19.500 14v.010M16.750 16.750v.010M14 19.500v.010M19.500 19.500v.010',
   hoch: 'M6 14.500l6-6 6 6', links: 'M14.500 6l-6 6 6 6', haken: 'M5.500 12.500l4.300 4.300 8.700-9.600', runter: 'M6 9.500l6 6 6-6', stift: 'M4.500 19.500l1-4.200L16.300 4.500l3.200 3.200L8.700 18.500zM13.800 7l3.200 3.200',
   regler: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
   dringend: 'M12 5.200v8.400M12 18.300v.1', angebot: 'M17.500 6.500l-11 11M9.900 8a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0M17.900 16a1.900 1.900 0 1 1-3.800 0a1.900 1.900 0 1 1 3.800 0',
@@ -405,12 +405,11 @@ let farbUhr = 0;
 function zeichneKopf(stand, jetzt) {
   const hier = !zuhause() ? null : laden === 'alle' ? L.appLaden(stand, ich, jetzt, appWahl) : laden;
   const app = L.karten(stand).includes(hier) && APPS[hier];
-  // Steht der Laden schon im Titel, reicht „App“, sonst sein Name: Der Titel braucht den Platz. „Lidl Plus“ und „Mein dm“ heißen wirklich so.
-  const appName = app && app.name.replace(/^(.*)-App$/, laden === hier ? 'App' : '$1');
   const titel = zuhause() && laden !== 'alle' ? h('h1', { 'data-laden': laden }, ladenName(laden))
     : h('h1', {}, h('button', { class: 'titel', 'data-f': 'listen', 'aria-label': `${dieseListe().name}. Andere Liste wählen`, onclick: zeigeListen }, h('span', {}, dieseListe().name), zeichen('runter')));
   ersetze($('kopf'), h('div', { class: 'spalte kopfzeile' }, titel,
-    app && h('a', { class: 'haendler', 'data-f': 'app', 'data-laden': hier, href: app.link, draggable: 'false', 'aria-label': `${app.name} öffnen`, ...(laden === 'alle' ? haltbar(() => zeigeApps(hier)) : {}) }, zeichen('karte'), appName),
+    // Nur das Zeichen, der Listenname braucht den Platz. Die Farbe sagt, welcher Laden es ist; der Name steht für Vorleser und Maus dabei.
+    app && h('a', { class: 'haendler', title: app.name, 'data-f': 'app', 'data-laden': hier, href: app.link, draggable: 'false', 'aria-label': `${app.name} öffnen`, ...(laden === 'alle' ? haltbar(() => zeigeApps(hier)) : {}) }, zeichen('qr')),
     h('button', { class: gibtNeues(merke.lies('neues')) ? 'rund punkt' : 'rund', 'data-f': 'einst', 'aria-label': gibtNeues(merke.lies('neues')) ? 'Einstellungen, es gibt Neues' : 'Einstellungen', onclick: () => zeigeEinstellungen() }, zeichen('regler'))),
   lage() && h('p', { class: 'spalte lage', role: 'status' }, lage()));
   // Die Raumfarbe wechselt weich: erst danach ablesen.
@@ -1352,7 +1351,7 @@ function zeigeApps(hier) {
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Welche App?'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     h('ul', { class: 'listen apps' }, L.karten(speicher.stand()).map((l) => [l, APPS[l]]).map(([l, app]) => h('li', {},
       h('a', { class: 'karte', 'data-laden': l, 'data-f': `app-${l}`, href: app.link, draggable: 'false', 'aria-current': l === hier ? 'true' : null, onclick: () => waehle(l) },
-        h('span', { class: 'name' }, app.name), zeichen('karte'))))));
+        h('span', { class: 'name' }, app.name), zeichen('qr'))))));
   oeffneBlatt();
 }
 
@@ -1538,7 +1537,7 @@ const tipps = () => [
   ['↔️', 'Wischen und sortieren', `Wische in der Liste zur Seite: So kommst du von „Alle“ zum nächsten Laden, bei dem etwas ansteht. Halte unten einen Laden gedrückt und zieh ihn, um die Reihenfolge zu ändern.${giltFuer()}`],
   ['📝', jeNach('Eure Listen', 'Deine Listen'), `Tippe oben auf den Namen der Liste. Halte eine Liste gedrückt, um Name, Farbe und Symbol zu ändern oder sie zu löschen. Ziehst du sie dann, sortierst du die Listen.${jeNach(` Alles gilt für ${euchAlle()}.`, '')}`],
   ['👀', 'Bedienhilfen', 'Kauyo folgt der Schriftgröße, dem Kontrast und „Bewegung reduzieren“ aus den Einstellungen deines iPhones. Mit VoiceOver kommt hinter jeder Kachel ein Knopf „Details“, am Computer gehen die Details mit Umschalt und Enter auf.'],
-  ['💳', 'Händler-App', `Bist du in einem Laden, öffnet der Knopf oben dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ${jeNach('ihr nicht habt', 'du nicht hast')}, schaltest du in den Einstellungen aus.`],
+  ['💳', 'Händler-App', `Bist du in einem Laden, öffnet der Knopf mit dem QR-Zeichen dessen App. In „Alle“ kannst du ihn gedrückt halten und eine andere wählen, auch PAYBACK. Karten, die ${jeNach('ihr nicht habt', 'du nicht hast')}, schaltest du in den Einstellungen aus.`],
   ...(zugang && haushalt !== ERSTER ? [['🏡', 'Zusammen einkaufen', 'Unter Einstellungen → Haushalt lädst du jemanden ein. Alle im Haushalt sehen und ändern dieselben Listen.']] : []),
   ['📶', 'Ohne Netz', 'Trag ein und hake ab wie immer. Der Rest wird nachgeholt.'],
 ];

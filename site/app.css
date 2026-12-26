@@ -69,15 +69,13 @@ h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
 /* Als App vom Home-Bildschirm legt das iPhone eine Unschärfe über die Statusleiste. Sie endet mit ihr, darunter ist der Kopf scharf (auf dem iPhone geprüft, 23.12.2026). */
 .kopfzeile { display: flex; align-items: center; gap: 9px; min-height: 48px; }
 .kopfzeile h1 { flex: 0 1 auto; min-width: 0; margin-right: auto; display: flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: var(--rund); font-size: calc(23px * var(--titelgroesse)); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--kopf); }
-.kopfzeile > .rund { width: 48px; height: 48px; } .kopfzeile > .haendler { min-height: 48px; box-shadow: var(--schatten); }
+.kopfzeile > .rund { width: 48px; height: 48px; }
 .titel { display: inline-flex; align-items: center; gap: 6px; margin: 0 -20px; padding: 0 14px 0 20px; font-weight: inherit; color: inherit; max-width: calc(100% + 40px); min-height: 46px; letter-spacing: inherit; border-radius: var(--rund); } .titel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titel svg { flex: none; width: 20px; height: 20px; padding: 2px; margin-top: 2px; }
 .rund { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--flaeche); color: var(--tinte); box-shadow: var(--weich); } .blattkopf .rund { background: var(--kapsel); box-shadow: none; } .rund svg { width: 23px; height: 23px; }
-.haendler { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 12px; border-radius: var(--rund); background: var(--kachel); color: var(--name); font-size: calc(15px * var(--lese)); font-weight: 600; text-decoration: none; }
-.haendler svg { width: 19px; height: 19px; }
-/* Neben dem Händler-Knopf ist wenig Platz: Der Name der Liste geht vor. */
-@media (max-width: 385px) { .kopfzeile h1 { font-size: calc(21px * var(--titelgroesse)); } .kopfzeile .haendler { gap: 5px; padding: 0 11px 0 9px; } }
-@media (max-width: 350px) { .kopfzeile .haendler { font-size: 0; gap: 0; padding: 0 12px; } }
+.haendler { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--kachel); color: var(--name); box-shadow: var(--schatten); }
+.haendler svg { width: 23px; height: 23px; }
+@media (max-width: 385px) { .kopfzeile h1 { font-size: calc(21px * var(--titelgroesse)); } }
 
 /* Herunterziehen zum Aktualisieren: erscheint in der Lücke zwischen Statusleiste und Kopf. */
 #frische { position: fixed; z-index: 5; top: calc(env(safe-area-inset-top) - 14px); left: 0; right: 0; height: 28px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: calc(15px * var(--lese)); font-weight: 500; color: var(--titel); pointer-events: none; transition: opacity .25s; } #frische[hidden] { display: none; } #frische[data-lage="weg"] { opacity: 0; }
@@ -367,7 +365,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 :is(.zeilen .zeile, .merkkopf, .merk .haupt, .gleich .chip):focus-visible { outline-offset: -3px; }
 /* Große Schrift: zwei statt drei Kacheln nebeneinander, Meldung und Blattkopf dürfen umbrechen */
 html.gross .kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } html.gross .kachel .name { -webkit-line-clamp: 3; } html.gross .schnell { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-html.gross ::placeholder { font-size: 18px; } html.gross .kopfzeile .haendler { font-size: 0; gap: 0; padding: 0 12px; } html.gross .meldung { flex-wrap: wrap; } html.gross .meldung p { flex: 1 1 100%; padding: 6px 12px 0 0; }
+html.gross ::placeholder { font-size: 18px; } html.gross .meldung { flex-wrap: wrap; } html.gross .meldung p { flex: 1 1 100%; padding: 6px 12px 0 0; }
 html.gross .blattkopf { flex-wrap: wrap; } html.gross .blattkopf h2 { flex: 1 1 70%; order: 3; hyphens: auto; -webkit-hyphens: auto; }
 /* Beschriftung bleibt, sobald etwas im Feld steht */
 .beschriftet { position: relative; display: block; } .beschriftet > span { position: absolute; top: 5px; left: 20px; right: 20px; font-size: calc(12px * var(--lese)); line-height: 1.2; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
