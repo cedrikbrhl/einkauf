@@ -73,7 +73,7 @@ export async function geraet(name, profil = mkdtempSync(join(tmpdir(), 'einkauf-
       await js(`document.querySelectorAll('.anmeldung input').forEach(i=>i.value='')`);
       await g.tippe(`document.querySelector('input[type=email]')`); await g.schreibe(KONTEN[wer]);
       await g.tippe(`document.querySelector('input[type=password]')`); await g.schreibe(wort);
-      await g.tippe(`document.querySelector('.anmeldung button')`);
+      await g.tippe(`document.querySelector('.anmeldung button:not(.auge)')`);
     },
     async eintragen(text) {
       await g.tippe(`document.querySelector('[data-f=brauche]')`); await g.bis(`document.querySelector('#eingabe[open] input')`);
@@ -96,7 +96,7 @@ try {
   await a.anmelden('cedrik', 'falsch-falsch');
   pruefe('falsches Passwort: verständlicher Hinweis', await a.bis(`/stimmt nicht/.test(document.querySelector('.fehler')?.textContent)`) !== null);
   await Promise.all([a.anmelden('cedrik'), b.anmelden('laura'), f.anmelden('fremd')]);
-  for (const [g, n] of [[a, 'Cedrik'], [b, 'Laura']]) { await g.bis(`document.querySelector('[name=vorname]')`); await g.tippe(`document.querySelector('[name=vorname]')`); await g.schreibe(n); await g.tippe(`document.querySelector('.anmeldung button')`); }
+  for (const [g, n] of [[a, 'Cedrik'], [b, 'Laura']]) { await g.bis(`document.querySelector('[name=vorname]')`); await g.tippe(`document.querySelector('[name=vorname]')`); await g.schreibe(n); await g.tippe(`document.querySelector('.anmeldung button:not(.auge)')`); }
   pruefe('angemeldet, leere Liste ohne Beispieldaten', (await Promise.all([a, b].map((g) => g.bis(`document.querySelector('[data-f=brauche]') && !document.querySelector('.gruppe') && !/wird geladen/.test(document.body.textContent)`)))).every((x) => x !== null));
   pruefe('fremder Zugang: Seite für den Code statt Liste', await f.bis(`!!document.querySelector('[data-anmeldung=haushalt]')`) !== null);
 

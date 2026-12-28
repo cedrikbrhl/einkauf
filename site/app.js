@@ -928,7 +928,7 @@ function frageNutzung() {
   if (nutzUhr || !nutzung.darfFragen()) return;
   let ruhig = 0;
   nutzUhr = setInterval(() => {
-    if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || frage || wortfrage || heimfrage || wegUhr || document.querySelector('dialog[open]')) return;
+    if (anmeldung !== 'ja' || !ich || document.hidden || meldungen.length || frage || wortfrage || heimfrage || wegUhr || document.querySelector('dialog[open], .start')) return;
     if (++ruhig < 15) return;
     clearInterval(nutzUhr); nutzUhr = 0; if (!nutzung.darfFragen()) return;
     nutzung.gefragt(); nutzfrage = true; zeichneMeldungen();
