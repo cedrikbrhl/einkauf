@@ -20,6 +20,7 @@ import { wacheWischen } from './wischen.js';
 import { rolleSelbst, zieheHerunter, unterwegs } from './rollen.js';
 import { sammelbuch, wortversand, wortFuer } from './woerter.js';
 import { NEUES, NEUESTE, gibtNeues } from './neues.js';
+import { alleTitel } from './alle.js';
 import { ARTEN, LAENGE, geraetText, liesEntwurf, alsText } from './rueckmeldung.js';
 import { nutzbuch, nutzversand, geraeteArt } from './nutzung.js';
 import { ZEITEN, zeitraum, nachbar, bericht, berichtText, dauerText } from './nutzungsbild.js';
@@ -331,7 +332,7 @@ function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los,
     try { await los(); } catch (f) { fehler.textContent = typeof f === 'string' ? f : fehlerText(f); const el = alle.find((x) => (/code/i.test(fehler.textContent) ? x.dataset.f === 'code' : /Passwort stimmt nicht|Passwort ist zu/.test(fehler.textContent) ? x.type === 'password' : /E-Mail/.test(fehler.textContent) ? x.type === 'email' : /Vorname/.test(fehler.textContent) && x.name === 'vorname')); if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'fehler'); el.focus(); } }
     taste.ariaDisabled = null; taste.textContent = knopf;
   };
-  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), herkunft && h('p', { class: 'herkunft' }, h('span', { class: 'japanisch', lang: 'ja' }, '買うよ'), h('span', {}, 'Japanisch für „Ich kauf’s“.', h('br'), 'Man spricht es Kau-jo.')), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
+  $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), herkunft && h('p', { class: 'herkunft' }, h('span', { class: 'japanisch', lang: 'ja' }, '買うよ'), h('span', {}, 'Japanisch für „Ich kauf’s“.', h('br'), 'Man spricht es Kau-jo.')), titel && (typeof titel === 'string' ? h('h1', { tabindex: -1 }, titel) : titel), h('p', {}, text),
     knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder.filter(Boolean).map(beschriftet), fehler, taste, zweit && h('button', { type: 'button', class: 'chip zweit', onclick: zweit[1] }, zweit[0])),
     neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein), kennung !== 'offen' && rechtliches()));
   window.scrollTo(0, 0);
@@ -358,7 +359,7 @@ function zeichneAnmeldung(neu) {
 function zeichneEingang(art = linkCode ? 'neu' : 'wahl', bisher = '') {
   const mail = feld('E-Mail', { type: 'email', autocomplete: 'username', autocapitalize: 'none', value: bisher }), wort = wortFeld(art === 'neu'), name = nameFeld();
   const zu = (ziel, titel) => [titel, () => { zeichneAnmeldung({ art: ziel, mail: mail.value.trim() }); $('liste').querySelector('h1').focus({ preventScroll: true }); }];
-  if (art === 'wahl') return zeichneSeite('nein', { titel: 'Der Kaffee ist alle.', text: 'Schreib ihn auf, bevor du’s wieder vergisst. Kauyo sortiert deine Einkaufsliste nach Läden, und wenn du magst, schreiben andere mit.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), herkunft: true });
+  if (art === 'wahl') return zeichneSeite('nein', { titel: alleTitel(), text: 'Schreib’s auf, bevor du es wieder vergisst. Kauyo sortiert deine Einkaufsliste nach Läden, und wenn du magst, schreiben andere mit.', knopf: 'Anmelden', los: zu('anmelden')[1], zweit: zu('neu', 'Ich habe einen Einladungscode'), herkunft: true });
   const einladung = einladungsFeld();
   if (art === 'neu') return zeichneSeite('nein', { titel: linkCode ? 'Du bist eingeladen' : 'Konto anlegen', text: linkCode ? 'Leg dir ein Konto an, dann geht es gleich los. Deine Einladung ist schon dabei.' : 'Den Einladungscode bekommst du von der Person, von der du Kauyo kennst. Ohne Code geht es gerade noch nicht.', felder: [!linkCode && einladung, name, mail, wort], knopf: 'Konto anlegen', waehrend: 'Wird angelegt …',
     los: async () => {

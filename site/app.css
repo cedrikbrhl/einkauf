@@ -253,6 +253,13 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .symbole button[aria-pressed="true"] { background: var(--kapsel); box-shadow: inset 0 0 0 2px var(--tat); }
 .auch { color: var(--leise); font-weight: 400; }
 
+/* Startseite: „… ist alle.“ Oben wechselt der Artikel, darunter steht der Rest still. Das Fenster ist etwas höher als die Zeile, damit „p“ und „K“ ganz bleiben. */
+.start h1.alle { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; font-size: calc(clamp(31px, 10vw, 41px) * var(--titelgroesse)); line-height: 1.08; outline: none; } .alle-satz { min-width: 0; } .alle-rest { display: block; }
+.alle-fenster { display: grid; overflow: hidden; overflow: clip; overflow-clip-margin: 0; margin: -.12em 0 -.12em -.06em; padding: .12em .06em .12em .06em; } .alle-wort { grid-area: 1 / 1; white-space: nowrap; will-change: transform; }
+.alle-platz { flex: none; display: grid; place-items: center; width: var(--ding); height: var(--ding); } .alle-ding { grid-area: 1 / 1; width: var(--ding); height: var(--ding); object-fit: contain; will-change: transform; } .alle-emoji { font-size: calc(var(--ding) * .84); line-height: var(--ding); text-align: center; font-weight: 400; letter-spacing: 0; }
+/* Wächst die Schrift, macht das Bild Platz. Bei sehr großer Schrift zählt nur der Satz. */
+.start h1.alle { --ding: calc(82px - (var(--titelgroesse) - 1) * 260px); } @media (max-width: 359px) { .start h1.alle { --ding: calc(64px - (var(--titelgroesse) - 1) * 200px); } } html.gross .start h1.alle { --ding: 0px; gap: 0; }
+
 /* Datenschutz und Impressum, im Blatt und als eigene Seite */
 .recht { margin: 8px 2px 0; font-size: calc(16px * var(--lese)); line-height: 1.5; user-select: text; -webkit-user-select: text; overflow-wrap: break-word; } .recht h3 { margin: 26px 0 6px; font-size: calc(18px * var(--lese)); line-height: 1.3; font-weight: 600; text-wrap: balance; } .recht > h3:first-child { margin-top: 0; }
 .recht p + p, .recht ul + p { margin-top: 10px; } .recht ul { display: grid; gap: 7px; padding-left: 20px; list-style: disc; } .recht li::marker { color: var(--leise); } .recht strong { font-weight: 600; } :is(.recht, .rechtliches, .heimweg) a { color: var(--tat); } .recht a { text-decoration: underline; text-underline-offset: 2px; }
