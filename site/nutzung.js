@@ -9,7 +9,7 @@ export const FUNKTIONEN = {
   'haken-alle': 'Abgehakt in „Alle“', 'haken-laden': 'Abgehakt im Laden', 'haken-liste': 'Abgehakt auf anderen Listen', erledigt: 'Erinnerung erledigt', zurueck: 'Rückgängig',
   details: 'Details geöffnet', menge: 'Menge geändert', dringend: '„Dringend“', angebot: '„Angebot“', wennspasst: '„Wenn’s passt“', laden: 'Laden geändert', fehlt: '„Gibt’s hier nicht“', gezogen: 'Kachel verschoben', umbenannt: 'Artikel umbenannt', symbol: 'Symbol geändert',
   'laden-leiste': 'Laden unten gewählt', gewischt: 'Zur Seite gewischt', gruppen: 'Mit oder ohne Läden', 'laeden-sortiert': 'Läden sortiert', 'haendler-app': 'Händler-App geöffnet',
-  listen: 'Listen geöffnet', 'liste-gewechselt': 'Liste gewechselt', privat: '„Nur für mich“ eingeschaltet', einladen: 'Jemanden eingeladen',
+  listen: 'Listen geöffnet', 'liste-gewechselt': 'Liste gewechselt', privat: '„Nur für mich“ eingeschaltet', einladen: 'Jemanden eingeladen', weitergeben: 'Kauyo weitergegeben',
   einst: 'Einstellungen geöffnet', tipps: 'Tipps gelesen', melden: 'Rückmeldung geschrieben', aktualisiert: 'Zum Aktualisieren gezogen',
 };
 export const DAUER = [['d-10s', 10, 'Unter 10 Sekunden'], ['d-1m', 60, '10 Sekunden bis 1 Minute'], ['d-3m', 180, '1 bis 3 Minuten'], ['d-10m', 600, '3 bis 10 Minuten'], ['d-lang', Infinity, 'Über 10 Minuten']];

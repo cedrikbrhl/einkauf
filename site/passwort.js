@@ -4,6 +4,7 @@ import { initializeAuth, inMemoryPersistence, connectAuthEmulator, verifyPasswor
 import { FIREBASE } from './zugang.js';
 import { fehlerText } from './haushalt.js';
 import { logo } from './logo.js';
+import { auge } from './auge.js';
 
 const angaben = new URLSearchParams(location.search), art = angaben.get('mode'), code = angaben.get('oobCode');
 const h = (name, eig = {}, ...teile) => { const el = Object.assign(document.createElement(name), eig); el.append(...teile); return el; };
@@ -36,7 +37,7 @@ async function neuesPasswort() {
     knopf.disabled = false; knopf.textContent = 'Passwort speichern';
   };
   // Das versteckte Feld sagt dem Passwort-Manager, zu welchem Konto das neue Passwort gehört.
-  zeichne('Neues Passwort', h('span', {}, 'Für dein Konto ', h('b', { style: 'display: inline-block' }, mail)), h('form', { className: 'anmeldung', onsubmit: sende }, h('input', { type: 'email', value: mail, autocomplete: 'username', hidden: true, readOnly: true }), wort, fehler, knopf));
+  zeichne('Neues Passwort', h('span', {}, 'Für dein Konto ', h('b', { style: 'display: inline-block' }, mail)), h('form', { className: 'anmeldung', onsubmit: sende }, h('input', { type: 'email', value: mail, autocomplete: 'username', hidden: true, readOnly: true }), h('div', { className: 'beschriftet' }, wort, h('span', { ariaHidden: 'true' }, wort.placeholder), auge(wort)), fehler, knopf));
 }
 
 if (art === 'resetPassword' && code) neuesPasswort().catch(kaputt);

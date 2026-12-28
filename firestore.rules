@@ -39,7 +39,7 @@ service cloud.firestore {
       allow create: if angemeldet() && nachher().keys().hasOnly(['gruender', 'mitglieder', 'seit', 'code'])
         && nachher().gruender == ich() && nachher().mitglieder.keys().hasOnly([ich()]) && ich() in nachher().mitglieder && istMensch(nachher().mitglieder[ich()])
         && istCode(nachher().code)
-        && !('haushalt' in get(ort('gruendung', nachher().code)).data)
+        && !('haushalt' in get(ort('gruendung', nachher().code)).data) && get(ort('gruendung', nachher().code)).data.get('bis', request.time + duration.value(1, 'd')) > request.time
         && getAfter(ort('gruendung', nachher().code)).data.haushalt == h;
 
       // Beitreten: nur sich selbst, nur mit gültiger Einladung in genau diesen Haushalt. Sie ist danach verbraucht.
@@ -86,15 +86,36 @@ service cloud.firestore {
       allow delete: if angemeldet() && ich() in getAfter(ort('haushalte', resource.data.haushalt)).data.mitglieder;
     }
 
-    /** Code für einen neuen Haushalt, nur vom Betreiber. Wer gründet, stempelt ihn ab, danach ist er verbraucht. */
+    /** Code für einen neuen Haushalt. Wer gründet, stempelt ihn ab, danach ist er verbraucht. Ausgeben darf ihn der Betreiber und, solange der Schalter an ist, wer selbst einen Haushalt hat: höchstens zehn, jeder gilt gut zwei Wochen. */
     match /gruendung/{code} {
+      function neu() { return request.resource.data; }
+      function meine() { return ort('weitergegeben', ich()); }
       allow get: if angemeldet();
-      allow list, delete: if betreiber();
-      allow create: if betreiber() && istCode(code) && request.resource.data.keys().hasOnly(['seit']);
+      allow list, delete: if betreiber() || (angemeldet() && resource.data.von == ich());
+      allow create: if betreiber() && istCode(code) && neu().keys().hasOnly(['seit', 'von']) && neu().get('von', ich()) == ich();
+      allow create: if angemeldet() && (wir() || exists(ort('nutzer', ich()))) && istCode(code)
+        && (!exists(ort('schalter', 'weitergeben')) || get(ort('schalter', 'weitergeben')).data.an)
+        && neu().keys().hasOnly(['seit', 'von', 'bis']) && neu().von == ich() && neu().seit is number && neu().bis is timestamp && neu().bis < request.time + duration.value(15, 'd')
+        && code in getAfter(meine()).data.codes && (!exists(meine()) || !(code in get(meine()).data.codes));
       allow update: if angemeldet() && !('haushalt' in resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['haushalt'])
         && request.resource.data.haushalt is string && !exists(ort('haushalte', request.resource.data.haushalt))
         && getAfter(ort('haushalte', request.resource.data.haushalt)).data.gruender == ich()
         && getAfter(ort('haushalte', request.resource.data.haushalt)).data.code == code;
+    }
+
+    /** Welche Codes jemand schon weitergegeben hat. Es kommt immer nur einer dazu, keiner geht heraus. Löschen geht nur zusammen mit dem Konto. */
+    match /weitergegeben/{uid} {
+      function neu() { return request.resource.data; }
+      allow get: if angemeldet() && ich() == uid;
+      allow create: if angemeldet() && ich() == uid && neu().keys().hasOnly(['codes']) && neu().codes is list && neu().codes.size() == 1 && istCode(neu().codes[0]);
+      allow update: if angemeldet() && ich() == uid && neu().keys().hasOnly(['codes']) && neu().codes is list && neu().codes.size() == resource.data.codes.size() + 1 && neu().codes.size() <= 10
+        && neu().codes.hasAll(resource.data.codes) && istCode(neu().codes[neu().codes.size() - 1]);
+      allow delete: if betreiber() || (angemeldet() && ich() == uid && !existsAfter(ort('nutzer', uid)));
+    }
+    /** Schalter des Betreibers. Lesen kann ihn nur er: Bei allen anderen sagt die App es erst, wenn eine Einladung nicht geht. */
+    match /schalter/{name} {
+      allow read, delete: if betreiber();
+      allow create, update: if betreiber() && name == 'weitergeben' && request.resource.data.keys().hasOnly(['an']) && request.resource.data.an is bool;
     }
 
     /** Wörter, für die ein Bild fehlt. Wer einen Haushalt hat, zählt ein Wort um eins hoch. Lesen und löschen kann nur der Betreiber. */

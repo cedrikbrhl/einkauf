@@ -13,7 +13,8 @@ export const LAEDEN = {
   asia: { name: 'Asia Markt', bei: 'im Asia Markt', art: 'asia' },
   baumarkt: { name: 'Baumarkt', bei: 'im Baumarkt', art: 'baumarkt' },
   elektronik: { name: 'Elektronikmarkt', bei: 'im Elektronikmarkt', art: 'elektronik' },
-  edeka: { name: 'Edeka', art: 'lebensmittel' },
+  // EDEKA nennt keine Adresse, die ihre App direkt öffnet (geprüft am 28.12.2026). Darum die Seite im App Store: Dort steht „Öffnen“.
+  edeka: { name: 'Edeka', art: 'lebensmittel', app: { name: 'EDEKA-App', link: store(1272688648), store: store(1272688648) } },
   kaufland: { name: 'Kaufland', art: 'lebensmittel' },
   penny: { name: 'Penny', art: 'lebensmittel' },
   netto: { name: 'Netto', art: 'lebensmittel' },

@@ -18,8 +18,8 @@ test('Läden und Ketten passen zusammen', () => {
   assert.equal(LAEDEN.egal.app, undefined);
 });
 
-test('Karten-Knopf: vier Läden und PAYBACK, das kein Laden ist', () => {
-  assert.deepEqual(Object.keys(APPS), ['lidl', 'rewe', 'dm', 'rossmann', 'payback']);
+test('Karten-Knopf: fünf Läden und PAYBACK, das kein Laden ist', () => {
+  assert.deepEqual(Object.keys(APPS), ['lidl', 'rewe', 'dm', 'rossmann', 'edeka', 'payback']); assert.match(APPS.edeka.link, /^https:\/\/apps\.apple\.com\/de\/app\/id1272688648$/);
   assert.equal(APPS.dm, LAEDEN.dm.app);
   assert.equal(APPS.payback.link, 'pbmobil://feed');
   assert.ok(!LADEN_IDS.includes('payback'));

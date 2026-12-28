@@ -4,6 +4,8 @@ export const ERSTER = 'erster';
 export const wurzel = (haushalt) => (haushalt === ERSTER ? '' : `haushalte/${haushalt}/`);
 /** So lange gilt eine Einladung. Die Regeln erlauben höchstens acht Tage. */
 export const EINLADUNG_TAGE = 7;
+/** Kauyo weitergeben: So lange gilt ein Link für einen eigenen Haushalt, und so viele kann jedes Konto verschicken. Beides prüfen auch die Regeln. */
+export const WEITERGEBEN_TAGE = 14, WEITERGEBEN_HOECHSTENS = 10;
 
 /** Ohne 0/O, 1/I/L: Ein Code wird auch mal vorgelesen oder abgetippt. */
 const ZEICHEN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAENGE = 8;
@@ -31,15 +33,11 @@ export const nachfolge = (haushalt, uid) => mitgliederVon(haushalt).find((m) => 
 /** „Mia, Ben“, der eigene Name zuerst. */
 export const namenVon = (mitglieder, ich) => [...mitglieder].sort((a, b) => (b.uid === ich) - (a.uid === ich)).map((m) => m.name).join(', ');
 
-export const anleitung = (adresse, code, art) => [
-  art === 'einladung' ? 'Lass uns unsere Einkaufsliste mit Kauyo teilen:' : 'Hier ist Kauyo, eine Einkaufsliste, die nach Läden sortiert ist:',
-  // Der Weg in Safari unter iOS 27.3, im Simulator nachgesehen am 25.12.2026. „Teilen“ steht nur bei anderer Adressleiste gleich da.
-  `1. Öffne ${adresse} auf dem iPhone in Safari.`,
-  '2. Tippe links in der Adressleiste auf die drei Striche, dann auf „Teilen“, „Mehr anzeigen“, „Zum Home-Bildschirm“ und „Hinzufügen“. Siehst du „Teilen“ (Quadrat mit Pfeil) sofort, fang damit an.',
-  '3. Öffne Kauyo vom Home-Bildschirm und tippe auf „Ich habe einen Einladungscode“.',
-  `4. Dein Code: ${codeText(code)}. Du kannst dort auch diese ganze Nachricht einfügen.`, // Der Punkt trennt den Code vom Rest, falls beim Einfügen die Umbrüche verschwinden
-  art === 'einladung' ? `Der Code gilt ${EINLADUNG_TAGE} Tage und nur einmal.` : `Der Code gilt nur einmal. Alle anderen lädst du danach selbst ein: ${EINLADEWEG}.`,
-].join('\n');
+/** Der Code steht hinter der Raute: Dieser Teil der Adresse geht an keinen Server, auch nicht an den der Vorschau in WhatsApp. */
+export const einladungslink = (adresse, code) => `${adresse}#${codeText(code)}`;
+export const codeAusLink = (raute) => (/^#[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(raute) ? liesCode(raute.slice(1)) : null);
+/** Was verschickt wird: ein Satz und der Link. Mehr braucht es nicht, alles Weitere sagt die Seite selbst. */
+export const anleitung = (adresse, code, art) => `${art === 'einladung' ? 'Komm mit auf unsere Einkaufsliste bei Kauyo:' : 'Probier mal Kauyo, eine Einkaufsliste, die nach Läden sortiert ist:'}\n${einladungslink(adresse, code)}`;
 
 /** So kommt jemand in einen Haushalt, den es schon gibt. */
 export const EINLADEWEG = 'Einstellungen → Haushalt → „Jemanden einladen“';
@@ -55,5 +53,6 @@ export const FEHLER = {
   'inzwischen-allein': 'Inzwischen bist du allein im Haushalt. Beim Löschen sind alle Listen weg.', 'inzwischen-zusammen': 'Inzwischen ist noch jemand im Haushalt. Die Listen bleiben dort.',
   'permission-denied': 'Das hat nicht geklappt. Schließe Kauyo, öffne es neu und versuche es noch einmal.',
 };
+FEHLER['weitergeben-voll'] = `Du hast schon ${WEITERGEBEN_HOECHSTENS} Leute eingeladen. Mehr geht gerade nicht.`; FEHLER['weitergeben-pause'] = 'Neue Einladungen sind gerade pausiert.';
 FEHLER['privat-offen'] = 'Deine privaten Listen sind noch nicht ganz gespeichert. Prüfe deine Verbindung und versuche es gleich noch einmal.';
 export const fehlerText = (e) => FEHLER[e?.code] || `Das hat nicht geklappt. Versuche es gleich noch einmal. (Meldung: ${e?.code || 'unbekannt'})`;

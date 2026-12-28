@@ -439,10 +439,11 @@ export function artikelIn(stand, kategorie) {
 }
 
 /** Beim Stöbern steht jedes Bild erst einmal nur einmal da, dazu Häufiges und alles, was der Haushalt kennt. Der Rest kommt auf Wunsch. */
+const ABC = new Intl.Collator('de', { numeric: true });
 export function zumStoebern(stand, kategorie, alles = false) {
   const alle = artikelIn(stand, kategorie), bilder = new Set();
   const artikel = alle.filter((a) => { const neu = !bilder.has(a.symbol); bilder.add(a.symbol); return alles || neu || stand.artikel[a.id] || (SUCHTAFEL.get(a.id)?.rang ?? 999) < 999; });
-  return { artikel, weitere: alle.length - artikel.length };
+  return { artikel: artikel.sort((a, b) => ABC.compare(a.name, b.name)), weitere: alle.length - artikel.length };
 }
 
 export function zaehler(stand, jetzt) {

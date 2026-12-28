@@ -875,6 +875,8 @@ test('Stöbern: erst jedes Bild einmal, Häufiges und Bekanntes, auf Wunsch alle
   assert.ok(kurz.weitere > 50, String(kurz.weitere));
   assert.ok(hat('Spaghetti') && hat('Tortiglioni') && !hat('Makkaroni'));
   assert.deepEqual(new Set(kurz.artikel.map((a) => a.symbol)), new Set(ganz.artikel.map((a) => a.symbol)));
+  for (const k of ['Vorrat', 'Obst und Gemüse', 'Drogerie']) for (const alles of [false, true]) { const n = L.zumStoebern(s, k, alles).artikel.map((a) => a.name); assert.ok(n.length > 5); assert.deepEqual(n, [...n].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), k); }
+  const n = L.zumStoebern(s, 'Obst und Gemüse', true).artikel.map((a) => a.name); assert.ok(n.indexOf('Äpfel') < n.indexOf('Bananen'), 'Umlaute stehen beim Grundbuchstaben');
 });
 
 test('Füllwörter fallen beim Eintragen weg, wenn genau ein Artikel übrig bleibt', () => {

@@ -8,7 +8,7 @@ import {
   getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, deleteDoc, deleteField, serverTimestamp, runTransaction, limit, enableNetwork, disableNetwork, waitForPendingWrites, terminate, clearIndexedDbPersistence,
 } from './firebase/firebase-firestore.js';
 import { verschachtelt } from './logic.js';
-import { ERSTER, wurzel, neuerCode, nachfolge, EINLADUNG_TAGE } from './haushalt.js';
+import { ERSTER, wurzel, neuerCode, nachfolge, EINLADUNG_TAGE, WEITERGEBEN_TAGE, WEITERGEBEN_HOECHSTENS } from './haushalt.js';
 
 /** Käufe der letzten sechs Monate reichen für Vorschläge und „Zuletzt verwendet“ und halten den Verbrauch klein. */
 const KAEUFE_DAUER = 180 * 864e5;
@@ -108,6 +108,7 @@ export function starteFirebase(config, emulator) {
       const gruendung = await lies('gruendung', code);
       if (!gruendung) throw { code: 'code-unbekannt' };
       if (gruendung.haushalt) throw { code: 'code-verbraucht' };
+      if (gruendung.bis?.toMillis() < Date.now()) throw { code: 'code-abgelaufen' };
       const h = doc(collection(db, 'haushalte')).id;
       await tue((t) => { t.set(doc(db, 'haushalte', h), { gruender: ich, mitglieder: { [ich]: eintrag(name) }, seit: Date.now(), code }); t.update(doc(db, 'gruendung', code), { haushalt: h }); t.set(doc(db, 'nutzer', ich), { haushalt: h }); });
       return h;
@@ -145,13 +146,27 @@ export function starteFirebase(config, emulator) {
       }
       const geschrieben = (await mitFrist(getDocsFromServer(query(collection(db, 'rueckmeldungen'), where('uid', '==', uid())))).catch(abgelehnt))?.docs || [];
       for (let i = 0; i < geschrieben.length; i += STAPEL) await tue((t) => { for (const d of geschrieben.slice(i, i + STAPEL)) t.delete(d.ref); });
-      await tue((t) => { t.delete(doc(db, 'nutzer', uid())); }); await deleteUser(auth.currentUser);
+      const verschickt = (await mitFrist(getDocsFromServer(query(collection(db, 'gruendung'), where('von', '==', uid())))).catch(abgelehnt))?.docs || [];
+      if (verschickt.length) await tue((t) => { for (const d of verschickt) t.delete(d.ref); });
+      await tue((t) => { t.delete(doc(db, 'nutzer', uid())); t.delete(doc(db, 'weitergegeben', uid())); }); await deleteUser(auth.currentUser);
     },
 
     /** Nur der Betreiber darf Codes für neue Haushalte sehen und ausgeben. */
     istBetreiber: () => getDocsFromServer(query(collection(db, 'gruendung'), limit(1))).then(() => true, (e) => { abgelehnt(e); return false; }),
-    gruendungen: async () => (await mitFrist(getDocsFromServer(collection(db, 'gruendung')))).docs.map((d) => ({ code: d.id, ...d.data() })).sort((a, b) => b.seit - a.seit),
-    async neueGruendung() { const code = neuerCode(); await tue((t) => { t.set(doc(db, 'gruendung', code), { seit: Date.now() }); }); return code; },
+    /** Links für neue Haushalte: der Betreiber sieht alle, alle anderen nur ihre eigenen. `eigen`: selbst verschickt. */
+    gruendungen: async (alle) => (await mitFrist(getDocsFromServer(alle ? collection(db, 'gruendung') : query(collection(db, 'gruendung'), where('von', '==', uid()))))).docs.map((d) => ({ code: d.id, ...d.data(), bis: d.data().bis?.toMillis() || null, eigen: (d.data().von || uid()) === uid() })).sort((a, b) => b.seit - a.seit),
+    /** Der Betreiber unbegrenzt, alle anderen zählen in `weitergegeben` mit: Die Regeln lassen einen Code nur zu, wenn er im selben Zug dort dazukommt. */
+    async neueGruendung(betreiber) {
+      const code = neuerCode(), ich = uid(), seit = Date.now();
+      if (betreiber) { await tue((t) => { t.set(doc(db, 'gruendung', code), { seit, von: ich }); }); return code; }
+      const codes = (await lies('weitergegeben', ich))?.codes || []; if (codes.length >= WEITERGEBEN_HOECHSTENS) throw { code: 'weitergeben-voll' };
+      await tue((t) => { t.set(doc(db, 'gruendung', code), { seit, von: ich, bis: new Date(seit + WEITERGEBEN_TAGE * 864e5) }); t.set(doc(db, 'weitergegeben', ich), { codes: [...codes, code] }); }).catch((e) => { throw e.code === 'permission-denied' ? { code: 'weitergeben-pause' } : e; });
+      return code;
+    },
+    weitergegeben: async () => ((await lies('weitergegeben', uid()))?.codes || []).length,
+    /** Der Schalter des Betreibers. Ohne Eintrag ist er an. */
+    darfWeitergeben: async () => (await lies('schalter', 'weitergeben'))?.an !== false,
+    setzeWeitergeben: (an) => tue((t) => { t.set(doc(db, 'schalter', 'weitergeben'), { an }); }),
     /** Ein Wort ohne Bild: Der Zähler steigt um eins. Mehr steht dort nicht. */
     meldeWort: (wort, tag) => tue((t) => { t.set(doc(db, 'fehlende', wort), { zahl: increment(1), zuletzt: tag }, { merge: true }); }),
     /** Nur für den Betreiber: die häufigsten zuerst. */
