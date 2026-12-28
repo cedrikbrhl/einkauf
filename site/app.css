@@ -253,6 +253,12 @@ select { padding-right: 46px; background: var(--kapsel) url("data:image/svg+xml,
 .symbole button[aria-pressed="true"] { background: var(--kapsel); box-shadow: inset 0 0 0 2px var(--tat); }
 .auch { color: var(--leise); font-weight: 400; }
 
+/* Datenschutz und Impressum, im Blatt und als eigene Seite */
+.recht { margin: 8px 2px 0; font-size: calc(16px * var(--lese)); line-height: 1.5; user-select: text; -webkit-user-select: text; overflow-wrap: break-word; } .recht h3 { margin: 26px 0 6px; font-size: calc(18px * var(--lese)); line-height: 1.3; font-weight: 600; text-wrap: balance; } .recht > h3:first-child { margin-top: 0; }
+.recht p + p, .recht ul + p { margin-top: 10px; } .recht ul { display: grid; gap: 7px; padding-left: 20px; list-style: disc; } .recht li::marker { color: var(--leise); } .recht strong { font-weight: 600; } :is(.recht, .rechtliches, .heimweg) a { color: var(--tat); } .recht a { text-decoration: underline; text-underline-offset: 2px; }
+.rechtsseite { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 22px) 20px 48px; } .rechtsseite h1 { margin: 14px 0 18px; font-size: calc(34px * var(--titelgroesse)); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: var(--kopf); } .heimweg a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+.rechtliches { display: flex; justify-content: center; gap: 6px 26px; margin-top: 30px; } .rechtliches a { display: inline-flex; align-items: center; min-height: 44px; font-size: calc(15px * var(--lese)); } .start .rechtliches a, .spalte > .rechtliches a { color: var(--leise); }
+
 /* Tipps */
 .tipps { display: grid; gap: 18px; margin-top: 12px; } .tipps li { display: flex; gap: 14px; } .tipps .bild { flex: none; width: 34px; font-size: calc(27px * var(--titelgroesse)); line-height: 1.2; text-align: center; } .tipps h3 { margin: 0; font-size: calc(17px * var(--lese)); font-weight: 600; } .tipps p { color: var(--leise); font-size: calc(16px * var(--lese)); }
  .tipps h4 { margin: 0; font-size: calc(17px * var(--lese)); font-weight: 600; } .tipps .bild img { width: 34px; height: 34px; }

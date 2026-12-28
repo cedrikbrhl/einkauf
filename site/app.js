@@ -333,7 +333,7 @@ function zeichneSeite(kennung, { titel, text, felder = [], knopf, waehrend, los,
   };
   $('liste').replaceChildren(h('div', { class: 'start konto', 'data-anmeldung': kennung }, logo(), herkunft && h('p', { class: 'herkunft' }, h('span', { class: 'japanisch', lang: 'ja' }, '買うよ'), h('span', {}, 'Japanisch für „Ich kauf’s“.', h('br'), 'Man spricht es Kau-jo.')), titel && h('h1', { tabindex: -1 }, titel), h('p', {}, text),
     knopf && h('form', { class: 'anmeldung', onsubmit: sende }, felder.filter(Boolean).map(beschriftet), fehler, taste, zweit && h('button', { type: 'button', class: 'chip zweit', onclick: zweit[1] }, zweit[0])),
-    neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein)));
+    neben.length > 0 && h('div', { class: 'neben' }, neben.map(([name, auf]) => h('button', { type: 'button', onclick: auf }, name))), klein && h('p', { class: 'klein' }, klein), kennung !== 'offen' && rechtliches()));
   window.scrollTo(0, 0);
 }
 const feld = (name, eig) => h('input', { class: 'text', type: 'text', placeholder: name, 'aria-label': name, required: true, ...eig });
@@ -806,7 +806,7 @@ function zeichneMeldungen() {
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Zeig mir wie')));
   }
   if (nutzfrage && !frage && !wortfrage) {
-    const antwort = (ja) => () => { nutzfrage = false; nutzung.schalte(ja, hatEingetragen()); zeichneMeldungen(); if (ja) melde('Danke! Abschalten kannst du es unter „Kauyo verbessern“'); };
+    const antwort = (ja) => () => { nutzfrage = false; nutzung.schalte(ja, hatEingetragen()); zeichneMeldungen(); if (ja) melde('Danke! Abschalten kannst du es unter „Über Kauyo“, „Mithelfen“'); };
     teile.push(h('div', { class: 'meldung lang', 'data-art': 'nutzfrage' }, h('p', {}, 'Darf Kauyo mitzählen, wie du es benutzt?', h('span', { class: 'leiser' }, 'Etwa wie oft und wie lange, was du antippst und auf was für einem Gerät. Nur Summen, ohne Namen und ohne deine Listen.')),
       h('button', { 'data-f': 'nein', onclick: antwort(false) }, 'Nein'), h('button', { class: 'ja', 'data-f': 'ja', onclick: antwort(true) }, 'Ja')));
   }
@@ -1459,20 +1459,29 @@ function zeigeApps(hier) {
 
 /* ---------- Einstellungen ---------- */
 /** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
+/** Vorn steht nur, was man öfter braucht. Hilfe, Rechtliches und die Seiten des Betreibers liegen je eine Ebene tiefer. */
 function zeigeEinstellungen(gleich) {
   verlasseBlatt(); delete $('blatt').dataset.laden;
-  const stand = () => speicher.stand(), seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeWeitergeben, heim: zeigeHeim, neues: zeigeNeues, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost, nutzung: zeigeNutzung };
+  const stand = () => speicher.stand(), da = zugang && firebase, betreibt = da && haushalt === ERSTER && merke.lies('betreiber');
   const heim = () => wandle(() => { male(); $('blatt').scrollTop = 0; $('blatt').querySelector('h2').focus({ preventScroll: true }); });
-  const zeile = (ziel, name, wert) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](heim)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
+  const zeile = (ziel, name, wert, zurueck = heim) => h('button', { class: 'zeile', 'data-f': ziel, onclick: () => wandle(() => seiten[ziel](zurueck)) }, h('span', { class: 'name' }, name), wert && h('span', { class: 'wert' }, wert), zeichen('pfeil'));
+  const block = (...zeilen) => zeilen.some(Boolean) && h('div', { class: 'zeilen' }, ...zeilen);
+  const schild = (text) => h('span', { class: 'neupunkt' }, text), neues = () => gibtNeues(merke.lies('neues')) && schild('Neu'), post = () => postNeu > 0 && schild(postNeu === 1 ? '1 neue' : `${postNeu} neue`);
+  /** Eine Seite, die selbst nur Zeilen hat. Von dort geht es zurück auf sie, nicht ganz nach vorn. */
+  const ordner = (ziel, titel, teile) => (zurueck) => unterseite(titel, zurueck, ...teile((z, name, wert) => zeile(z, name, wert, () => wandle(() => seiten[ziel](zurueck)))).filter(Boolean));
+  const seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeWeitergeben, heim: zeigeHeim, neues: zeigeNeues, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost, nutzung: zeigeNutzung,
+    datenschutz: zeigeRecht('datenschutz'), impressum: zeigeRecht('impressum'),
+    hilfe: ordner('hilfe', 'Hilfe', (z) => [block(z('tipps', 'Tipps zur Bedienung'), da && z('melden', 'Rückmeldung geben'), zugang && imIphoneBrowser() && z('heim', 'Auf den Home-Bildschirm')),
+      fassung && block(h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')), fassung && h('p', { class: 'klein fuss' }, 'Hilft, wenn der Abgleich hängt oder eine neue Version da ist.')]),
+    ueber: ordner('ueber', 'Über Kauyo', (z) => [block(z('neues', 'Was ist neu', neues()), z('auswertung', 'Mithelfen')), block(z('datenschutz', 'Datenschutz'), z('impressum', 'Impressum')), meineFassung && h('p', { class: 'klein fuss' }, `Version ${meineFassung.slice(0, 7)}`)]),
+    betrieb: ordner('betrieb', 'Betrieb', (z) => [h('p', { class: 'klein' }, 'Diese Seite siehst nur du.'), block(z('post', 'Rückmeldungen', post()), z('fehlende', 'Fehlende Bilder'), z('nutzung', 'Nutzung'))]) };
   const anzahl = () => { const n = L.karten(stand()).length; return n ? `${n} an` : 'Aus'; };
   const male = () => fuelleBlatt(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
-    zugang && firebase && h('div', { class: 'zeilen' }, zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), zeile('konto', 'Konto', meinName()),
-      haushalt === ERSTER && merke.lies('betreiber') && zeile('fehlende', 'Fehlende Bilder'),
-      haushalt === ERSTER && merke.lies('betreiber') && zeile('post', 'Rückmeldungen', postNeu > 0 && h('span', { class: 'neupunkt' }, postNeu === 1 ? '1 neue' : `${postNeu} neue`)),
-      haushalt === ERSTER && merke.lies('betreiber') && zeile('nutzung', 'Nutzung')),
-    h('div', { class: 'zeilen' }, zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
-    h('div', { class: 'zeilen' }, zeile('neues', 'Was ist neu', gibtNeues(merke.lies('neues')) && h('span', { class: 'neupunkt' }, 'Neu')), zeile('tipps', 'Tipps zur Bedienung'), zeile('auswertung', 'Kauyo verbessern'), zugang && firebase && zeile('melden', 'Rückmeldung geben'), zugang && firebase && zeile('gruendung', 'Kauyo weitergeben'), zugang && imIphoneBrowser() && zeile('heim', 'Auf den Home-Bildschirm'), fassung && h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')),
+    block(da && zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), da && zeile('konto', 'Konto', meinName())),
+    block(zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
+    block(da && zeile('gruendung', 'Kauyo weitergeben'), zeile('hilfe', 'Hilfe', da ? 'Tipps, Rückmeldung' : 'Tipps'), zeile('ueber', 'Über Kauyo', neues() || 'Datenschutz, Impressum')),
+    block(betreibt && zeile('betrieb', 'Betrieb', post())),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
     !zugang && h('div', { class: 'unten' }, h('button', { onclick: () => { frage = null; listeId = L.ZUHAUSE; speicher.leeren(); schliesseBlatt(); melde('Beispieldaten zurückgesetzt'); } }, 'Beispieldaten zurücksetzen'))));
   // Gleich nach dem Start fehlt noch die Verbindung und mit ihr die Zeilen für Haushalt und Konto: Sie kommen nach.
@@ -1481,6 +1490,16 @@ function zeigeEinstellungen(gleich) {
   if (seiten[gleich]) seiten[gleich](heim); else male();
   oeffneBlatt();
 }
+/** Impressum und Datenschutz sind eigene Seiten, damit man sie auch ohne Konto und ohne JavaScript lesen kann. Hier steht derselbe Text im Blatt. */
+const zeigeRecht = (seite) => (zurueck) => {
+  const inhalt = h('div', { class: 'recht' }, h('p', { class: 'klein', role: 'status' }, 'Wird geladen …'));
+  unterseite(seite === 'impressum' ? 'Impressum' : 'Datenschutz', zurueck, inhalt);
+  if (!zurueck) $('blatt').querySelector('[data-f=zurueck-seite]').remove();
+  fetch(`${seite}.html`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((t) => inhalt.replaceChildren(...new DOMParser().parseFromString(t, 'text/html').querySelector('.recht').childNodes))
+    .catch(() => inhalt.replaceChildren(h('p', {}, 'Das ließ sich gerade nicht laden. '), h('p', {}, h('a', { href: `${seite}.html` }, 'Als eigene Seite öffnen'))));
+};
+/** Vor der Anmeldung: Was schon getippt ist, bleibt stehen, weil sich nur das Blatt darüberlegt. */
+const rechtliches = () => h('p', { class: 'rechtliches' }, [['datenschutz', 'Datenschutz'], ['impressum', 'Impressum']].map(([seite, name]) => h('a', { href: `${seite}.html`, onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); verlasseBlatt(); delete $('blatt').dataset.laden; zeigeRecht(seite)(null); oeffneBlatt(); } }, name)));
 const pfeilZurueck = (tue) => h('button', { type: 'button', class: 'rund', 'data-f': 'zurueck-seite', 'aria-label': 'Zurück', onclick: tue }, zeichen('links'));
 const unterseite = (titel, zurueck, ...teile) => {
   fuelleBlatt(h('div', {}, h('div', { class: 'blattkopf' }, pfeilZurueck(zurueck), h('h2', { tabindex: -1 }, titel), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')), ...teile));

@@ -1,13 +1,16 @@
 // Kauyo: Was ist neu? Nur, was man beim Einkaufen wirklich merkt, in einfachen Sätzen. Das Neueste steht oben.
 // `nr` zählt hoch. Solange jemand die neueste Nummer nicht gesehen hat, sitzt am Einstellungsknopf ein kleiner Punkt.
 export const NEUES = [
+  { nr: 9, am: '2026-12-28', punkte: [
+    ['🧹', 'Aufgeräumte Einstellungen', 'Vorn steht nur noch, was du öfter brauchst. Tipps und Rückmeldung findest du unter „Hilfe“, Neues und Datenschutz unter „Über Kauyo“.'],
+  ] },
   { nr: 8, am: '2026-12-28', punkte: [
     ['🔗', 'Einladen mit einem Link', 'Wer deinen Link antippt, legt nur noch ein Konto an und ist dabei. Den Code muss niemand mehr abtippen.'],
     ['💌', 'Kauyo weitergeben', 'Freunde oder Familie möchten eigene Listen? In den Einstellungen verschickst du ihnen unter „Kauyo weitergeben“ einen Link.'],
     ['🔤', 'Alles von A bis Z', 'Unter „Alle Artikel“ steht jede Kategorie jetzt nach dem Alphabet.'],
   ] },
   { nr: 7, am: '2026-12-26', punkte: [
-    ['💬', 'Sag, was dir auffällt', 'Hast du eine Idee, oder klappt etwas nicht? In den Einstellungen gibt es jetzt „Rückmeldung geben“.'],
+    ['💬', 'Sag, was dir auffällt', 'Hast du eine Idee, oder klappt etwas nicht? In den Einstellungen gibt es unter „Hilfe“ jetzt „Rückmeldung geben“.'],
   ] },
   { nr: 6, am: '2026-12-26', punkte: [
     ['🎁', 'Listen nur für dich', 'Teilst du deine Listen mit jemandem, kannst du einzelne für dich behalten, etwa für Geschenke. Halte die Liste gedrückt und schalte „Nur für mich“ ein. Du erkennst sie am Schloss.'],
