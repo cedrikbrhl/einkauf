@@ -41,7 +41,7 @@ export const WOERTER = `
   Kakao=Heiße Schokolade; Kekse=Guetzli; Plätzchen=Guatsle|Weihnachtsgebäck|Weihnachtskekse; Butterkekse=Petit Beurre; Bonbons=Zeltli; Süßigkeiten=Schleckzeug|Süßwaren|Naschkram;
   Lutscher=Lollipop; Lakritz=Bärendreck; Snacks=Knabbergebäck|Knabberkram|Salzgebäck; Nachos=Maischips; Suppe=Corba; Kartoffelpüree=Kartoffelstock|Stampfkartoffeln;
   Croutons=Brotwürfel; Lebkuchen=Honigkuchen; Eis=Glace|Gelato|Ice Cream; Kartoffelpuffer=Reibeplätzchen|Rievkooche|Latkes; Chicken Nuggets=Chicken McNuggets;
-  TK-Gemüse=Gefriergemüse|Gefrorenes Gemüse; TK-Erbsen=Gefrorene Erbsen; TK-Spinat=Gefrorener Spinat; Rahmspinat=Spinat mit Blubb; TK-Beeren=Gefrorene Beeren;
+  TK-Gemüse=Gefriergemüse|Gefrorenes Gemüse; TK-Erbsen=Gefrorene Erbsen; TK-Bohnen=Gefrorene Bohnen|TK-Brechbohnen|TK-Prinzessbohnen|TK grüne Bohnen|Grüne Bohnen TK|Bohnen TK; TK-Rosenkohl=Gefrorener Rosenkohl|TK-Kohlsprossen|Rosenkohl TK; TK-Spinat=Gefrorener Spinat; Rahmspinat=Spinat mit Blubb; TK-Beeren=Gefrorene Beeren;
   Wokgemüse=Asiagemüse; Piroggen=Wareniki; Frühlingsrollen=Spring Rolls; Kaffee=Filterkaffee|Kaffeepulver; Kaffeekapseln=Nespressokapseln; Espresso=Espressopulver;
   Löslicher Kaffee=Pulverkaffee; Gezuckerte Kondensmilch=Condensed Milk; Kaffeesahne=Kaffeerahm|Kaffeeobers; Tee=Teebeutel|Cay; Schwarztee=Schwarzer Tee;
   Pfefferminztee=Minztee|Minzetee; Fencheltee=Fenchel-Anis-Kümmel-Tee; Grüntee=Grüner Tee; Wasser=Wasserkasten; Saft=Juice; Trinkpäckchen=Saftpäckchen; Orangensaft=O-Saft|Orange Juice|Apfelsinensaft;

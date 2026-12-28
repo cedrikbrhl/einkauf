@@ -121,7 +121,7 @@ const LISTE = {
   Tiefkühl: `🍨 Eis|Eiscreme|Speiseeis, Vanilleeis, Schokoeis|Schokoladeneis, Erdbeereis, Sorbet@rewe; bild:eisamstiel Eis am Stiel|Stieleis, Wassereis, Magnum; bild:mangoeis Mangoeis; 🍕 Pizza|Tiefkühlpizza|Pizzen;
     bild:flammkuchen Flammkuchen; bild:lasagne Lasagne; 🍟 Pommes|Fritten|Pommes frites; bild:kartoffelecken Kartoffelecken|Kartoffelspalten|Wedges|Potato Wedges|Country Potatoes;
     bild:kartoffelpuffer Kartoffelpuffer|Reibekuchen|Reiberdatschi, Rösti; bild:kroketten Kroketten; bild:fischstaebchen Fischstäbchen, Backfisch; bild:nuggets Chicken Nuggets|Nuggets|Hähnchennuggets,
-    Vegane Nuggets; bild:tkerbsen TK-Erbsen|Tiefkühlerbsen; bild:tkgemuese TK-Gemüse|Tiefkühlgemüse, Pfannengemüse|Gemüsepfanne, Wokgemüse, Buttergemüse, Kaisergemüse; bild:tkspinat TK-Spinat|Tiefkühlspinat,
+    Vegane Nuggets; bild:tkerbsen TK-Erbsen|Tiefkühlerbsen; bild:tkgemuese TK-Gemüse|Tiefkühlgemüse, Pfannengemüse|Gemüsepfanne, Wokgemüse, Buttergemüse, Kaisergemüse; bild:tkbohnen TK-Bohnen|Tiefkühlbohnen; bild:tkrosenkohl TK-Rosenkohl|Tiefkühlrosenkohl; bild:tkspinat TK-Spinat|Tiefkühlspinat,
     Rahmspinat; bild:tkbeeren TK-Beeren|Tiefkühlbeeren|Beerenmischung|Beerenmix; bild:tkkraeuter TK-Kräuter|Tiefkühlkräuter|8 Kräuter|Salatkräuter; 🧊 Eiswürfel, Crushed Ice; 🥟 Gyoza@rewe, Dumplings@rewe,
     Piroggen|Pierogi, Pelmeni, Wan Tan@rewe, Mandu@asia, Samosas@rewe; bild:fruehlingsrollen Frühlingsrollen@rewe`,
   Getränke: `bild:kaffeepackung Kaffee; bild:kaffeepads Kaffeepads; bild:kaffeekapseln Kaffeekapseln|Kapseln, Nespresso; bild:espresso Espresso; bild:kaffeebohnen Kaffeebohnen;

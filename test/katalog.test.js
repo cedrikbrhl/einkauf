@@ -158,3 +158,9 @@ test('Vertipptes bekommt das richtige Bild, fremde Wörter keins', () => {
   for (const [ein, aus] of [['Mozarela', 'Mozzarella'], ['Erdnusbutter', 'Erdnussbutter'], ['Toaletten Papier', 'Toilettenpapier'], ['Süskartoffel', 'Süßkartoffeln']]) assert.equal(imKatalog(ein).symbol, imKatalog(aus).symbol, ein);
   for (const n of ['Kasse', 'Feder', 'Lampion', 'Tapete', 'Pavillon', 'Krawatte']) assert.equal(imKatalog(n).symbol, '', n);
 });
+
+test('Tiefkühl: Bohnen und Rosenkohl im Beutel, frische bleiben beim Gemüse', () => {
+  for (const [bild, worte] of [['bild:tkbohnen', ['TK-Bohnen', 'tk bohnen', 'Tiefkühlbohnen', 'TK grüne Bohnen', 'Bohnen TK', 'gefrorene Bohnen']], ['bild:tkrosenkohl', ['TK-Rosenkohl', 'Tiefkühl-Rosenkohl', 'Rosenkohl TK', 'gefrorener Rosenkohl']]])
+    for (const w of worte) assert.deepEqual([imKatalog(w).symbol, imKatalog(w).kategorie], [bild, 'Tiefkühl'], w);
+  assert.equal(imKatalog('Bohnen').symbol, 'bild:bohnen'); assert.equal(imKatalog('Rosenkohl').kategorie, 'Obst und Gemüse');
+});
