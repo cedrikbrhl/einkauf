@@ -787,6 +787,12 @@ function zeigeMeldungen() {
   if (meldungen.length) uhr = setTimeout(ab, RUECKGAENGIG_MS);
   zeichneMeldungen();
 }
+/** Das Kreuz am Hinweis: Er geht sofort, samt allem, was darunter noch zum Zurücknehmen lag. Abgehakt bleibt abgehakt. */
+function blendeHinweisAus() {
+  const mitTastatur = $('meldungen').querySelector(':focus-visible');
+  clearTimeout(uhr); meldungen = []; zeichneMeldungen();
+  if (mitTastatur) $('liste').querySelector('.haupt')?.focus({ preventScroll: true });
+}
 let gesagt = '';
 function zeichneMeldungen() {
   const teile = [];
@@ -814,7 +820,8 @@ function zeichneMeldungen() {
   const m = meldungen.at(-1);
   if (m) teile.push(h('div', { class: 'meldung', 'data-art': 'text', 'data-laden': m.farbe }, h('p', {}, m.text),
     m.auf && h('button', { 'data-f': 'details', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.auf(); zeigeMeldungen(); } }, 'Details'),
-    m.tat && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); sage(`Zurückgenommen: ${m.text}`); $('liste').querySelector('.haupt')?.focus({ preventScroll: true }); } }, m.knopf)));
+    m.tat && h('button', { 'data-f': 'zurueck', onclick: () => { meldungen = meldungen.filter((x) => x !== m); ruheBis = 0; m.tat(); zeigeMeldungen(); sage(`Zurückgenommen: ${m.text}`); $('liste').querySelector('.haupt')?.focus({ preventScroll: true }); } }, m.knopf),
+    h('button', { class: 'schliesser', 'data-f': 'ausblenden', 'aria-label': 'Hinweis ausblenden', onclick: blendeHinweisAus }, zeichen('zu'))));
   if (fassungDa && !spaeter && !teile.length) teile.push(h('div', { class: 'meldung', 'data-art': 'fassung' }, h('p', {}, 'Neue Version'),
     h('button', { 'data-f': 'spaeter', onclick: () => { spaeter = true; zeichneMeldungen(); } }, 'Später'), h('button', { class: 'ja', 'data-f': 'neuladen', onclick: ladeNeu }, 'Aktualisieren')));
   const text = teile.map((el) => `${el.querySelector('p').textContent}${el.querySelector('[data-f=zurueck]') ? '. Rückgängig steht über der Leiste.' : ''}`).join(' ');
