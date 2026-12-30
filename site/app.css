@@ -8,7 +8,7 @@
   --flaeche: #FFFFFF; --blatt: #FFFFFF; --tinte: #1B1C1E; --leise: #595B62; --linie: #E9E9ED; --kapsel: #F1F1F4; --grau: rgb(118 118 128 / .12); --weich: 0 1px 2px rgb(20 22 40 / .04), 0 4px 14px rgb(20 22 40 / .06); --mulde: rgb(255 255 255 / .8); --schiene: #85878F; --warn: #B3261E; --dringend: #D9540B; --angebot: #1D7A46; --fahnenschrift: #FFFFFF; --strich: #A9AEB4;
   --glas: 60%; --glasrand: rgb(255 255 255 / .85); --schatten: 0 1px 2px rgb(20 22 40 / .05), 0 12px 36px rgb(20 22 40 / .14);
   --gl: .966; --gc: .012; --kl: .9; --kc: .066;
-  --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --vl: .47; --vc: .15; --al: .385; --ac: .105; --hl: var(--al); --hc: var(--ac); --auf: #FFFFFF; --ml: .3; --mrand: transparent;
+  --nl: .3; --nc: .085; --zl: .39; --zc: .085; --tl: .4; --tc: .12; --vl: .47; --vc: .15; --al: .385; --ac: .105; --hl: var(--al); --hc: var(--ac); --auf: #FFFFFF;
   --schweb: 0 2px 6px rgb(20 22 40 / .09), 0 15px 21px -8px rgb(20 22 40 / .3); /* angehobene Kachel: fällt nach unten und bleibt seitlich in den 16 px bis zum Bildrand */
   --frei: max(env(safe-area-inset-top), 40px); 
   /* Ecken ineinander: innen = außen minus Abstand. Leiste 28, 5 Abstand, Knopf 22. Alles, was eine Zeile hoch ist, ist eine Kapsel (--rund). */
@@ -26,7 +26,7 @@
     --flaeche: #26262B; --blatt: #1B1B1F; --tinte: #F3F3F5; --leise: #ADAFB7; --linie: #313137; --kapsel: #2C2C31; --grau: rgb(118 118 128 / .26); --weich: 0 0 0 transparent; --mulde: rgb(118 118 128 / .24); --schiene: #74767E; --warn: #FF9A92; --dringend: #FFB067; --angebot: #8FD8A8; --fahnenschrift: #111113; --strich: #5C5E66;
     --glas: 58%; --glasrand: rgb(255 255 255 / .12); --schatten: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .5);
     --gl: .16; --gc: .012; --kl: .38; --kc: .075;
-    --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --ml: .36; --mrand: rgb(255 255 255 / .16); --schweb: 0 3px 8px -2px rgb(0 0 0 / .5), 0 17px 20px -9px rgb(0 0 0 / .85); --vl: .8; --vc: .1; --al: .8; --ac: .1; --hl: .95; --hc: .03; --auf: #111113; --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
+    --nl: .95; --nc: .03; --zl: .85; --zc: .05; --tl: .84; --tc: .09; --schweb: 0 3px 8px -2px rgb(0 0 0 / .5), 0 17px 20px -9px rgb(0 0 0 / .85); --vl: .8; --vc: .1; --al: .8; --ac: .1; --hl: .95; --hc: .03; --auf: #111113; --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111113' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
   }
 }
 @media (prefers-reduced-transparency: reduce) { :root { --glas: 100%; } }
@@ -191,8 +191,8 @@ html.zieht, html.zieht * { cursor: grabbing !important; }
 
 /* Meldungen */
 #meldungen { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(var(--fuss) + 70px); display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 0 16px; pointer-events: none; }
-.meldung { pointer-events: auto; width: 100%; max-width: 608px; display: flex; align-items: center; gap: 4px; min-height: 54px; padding: 5px 5px 5px 18px; border-radius: var(--feld); border: 1px solid var(--mrand); background: oklch(var(--ml) .045 var(--ton, 160)); color: #fff; box-shadow: var(--schatten); animation: auf .5s var(--schwung); }
-.meldung p { flex: 1; font-size: calc(16px * var(--lese)); line-height: 1.25; } .meldung button { min-height: 44px; padding: 0 16px; border-radius: var(--rund); font-weight: 600; background: rgb(255 255 255 / .16); } .meldung .ja { background: #fff; color: #1B1C1E; }
+.meldung { pointer-events: auto; width: 100%; max-width: 608px; display: flex; align-items: center; gap: 4px; min-height: 54px; padding: 5px 5px 5px 18px; border-radius: var(--feld); border: 1px solid var(--glasrand); background: color-mix(in oklab, var(--blatt) max(var(--glas), 82%), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); color: var(--tinte); box-shadow: var(--schatten); animation: auf .5s var(--schwung); }
+.meldung p { flex: 1; font-size: calc(16px * var(--lese)); line-height: 1.25; } .meldung button { min-height: 44px; padding: 0 16px; border-radius: var(--rund); font-weight: 600; background: var(--grau); } .meldung .ja { background: var(--tat); color: var(--auf); }
 .meldung .schliesser { flex: none; display: grid; place-items: center; width: 44px; padding: 0; background: none; } .meldung .schliesser svg { width: 20px; height: 20px; opacity: .8; }
 /* Details, Rückgängig und Kreuz zusammen: enger, damit alles in eine Zeile passt. Reicht es auch so nicht, steht das Kreuz oben neben dem Text und die Knöpfe darunter. */
 @media (max-width: 519px) {

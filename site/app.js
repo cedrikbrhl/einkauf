@@ -26,7 +26,7 @@ import { nutzbuch, nutzversand, geraeteArt } from './nutzung.js';
 import { ZEITEN, zeitraum, nachbar, bericht, berichtText, dauerText } from './nutzungsbild.js';
 import { protokollbuch, versand, knopfName, grenze, tagVon } from './protokoll.js';
 
-const RUECKGAENGIG_MS = 8000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
+const RUECKGAENGIG_MS = 5000, FRAGE_MS = 20e3, LANG_MS = 430, RUHE_MS = 700, HAKEN_MS = 340, REAKTION_MS = 200, KLICK_MS = 120;
 const $ = (id) => document.getElementById(id);
 const merke = {
   lies(k) { try { return localStorage.getItem(`einkauf-${k}`); } catch { return null; } },
