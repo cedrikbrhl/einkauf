@@ -178,6 +178,35 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await nein('In einen fremden Bereich umziehen', tue('laura', lege('privat/cedrik/listen/g', { name: 'Geschenke' }), weg('listen/g')));
   await nein('Ohne Haushalt nichts anlegen', tue('mia', lege('privat/mia/liste/x', { name: 'x' }))); await ja('Eigenes lesen geht trotzdem', lies('mia', 'privat/mia/liste'));
   await ja('Fremd verlässt den Wegweiser', tue('fremd', weg('nutzer/fremd'))); await ja('und liest seine privaten weiter', lies('fremd', 'privat/fremd/liste/x')); await nein('schreibt aber nichts Neues', tue('fremd', lege('privat/fremd/liste/neu', { name: 'x' }))); await ja('und kann sie löschen', tue('fremd', weg('privat/fremd/liste/x')));
+  // ---------- Briefkasten: Der Kurzbefehl wirft ohne Anmeldung ein. Nur für den ersten Haushalt, alle anderen kommen weder hinein noch heran ----------
+  const z = (x) => x.repeat(40), brief = (kasten, id, daten = { text: 'Milch', zeit: '2026-12-31T10:00:00+01:00' }) => lege(`briefkasten/${kasten}/post/${id}`, daten), kasten = (wer, mehr = {}) => ({ uid: wer, von: wer, haushalt: 'erster', ...mehr });
+  const frage = async (wer, sammlung, feld, wertVon, ueberall) => (await ruf(`${DB}:runQuery`, { structuredQuery: { from: [{ collectionId: sammlung, ...(ueberall && { allDescendants: true }) }], ...(feld && { where: { fieldFilter: { field: { fieldPath: feld }, op: 'EQUAL', value: wert(wertVon) } } }) } }, zugang[wer])).status;
+  await ja('Fremd hat wieder einen eigenen Haushalt', tue('fremd', lege('nutzer/fremd', { haushalt: 'h2' })));
+  await nein('Einwerfen, wo es keinen Briefkasten gibt', tue('niemand', brief(z('a'), 'x')));
+  for (const wer of ['fremd', 'ben', 'mia', 'niemand']) {
+    await nein(`${wer} stellt bei euch einen Briefkasten auf`, tue(wer, lege(`briefkasten/${z('f')}`, kasten(wer)))); await nein(`${wer} tut es in Cedriks Namen`, tue(wer, lege(`briefkasten/${z('f')}`, kasten('cedrik'))));
+    await nein(`${wer} stellt einen für einen anderen Haushalt auf`, tue(wer, lege(`briefkasten/${z('f')}`, kasten(wer, { haushalt: 'h2' }))));
+  }
+  await ja('Cedrik stellt einen Briefkasten auf', tue('cedrik', lege(`briefkasten/${z('a')}`, kasten('cedrik')))); await ja('Laura auch', tue('laura', lege(`briefkasten/${z('b')}`, kasten('laura'))));
+  await nein('Für jemand anderen', tue('cedrik', lege(`briefkasten/${z('c')}`, kasten('laura')))); await nein('Für einen fremden Haushalt', tue('cedrik', lege(`briefkasten/${z('c')}`, kasten('cedrik', { haushalt: 'h2' })))); await nein('Zu kurzer Zugang', tue('cedrik', lege('briefkasten/abc', kasten('cedrik')))); await nein('Mit Feldern zu viel', tue('cedrik', lege(`briefkasten/${z('c')}`, kasten('cedrik', { x: 1 })))); await nein('Ohne Haushalt', tue('cedrik', lege(`briefkasten/${z('c')}`, { uid: 'cedrik', von: 'cedrik' })));
+  await nein('Cedrik übernimmt Lauras Briefkasten', tue('cedrik', lege(`briefkasten/${z('b')}`, kasten('cedrik')))); await nein('Cedrik ändert den eigenen', tue('cedrik', lege(`briefkasten/${z('a')}`, { haushalt: 'h2' }, ['haushalt']))); await nein('Cedrik räumt Lauras weg', tue('cedrik', weg(`briefkasten/${z('b')}`)));
+  await ja('Der Kurzbefehl wirft ein', tue('niemand', brief(z('a'), 'x'))); await ja('Auch bei Laura', tue('niemand', brief(z('b'), 'x')));
+  await nein('Einen Brief überschreiben', tue('niemand', brief(z('a'), 'x', { text: 'Bier', zeit: '' }))); await nein('Leer', tue('niemand', brief(z('a'), 'y', { text: '', zeit: '' }))); await nein('Zu lang', tue('niemand', brief(z('a'), 'y', { text: 'x'.repeat(501), zeit: '' }))); await nein('Zeit zu lang', tue('niemand', brief(z('a'), 'y', { text: 'x', zeit: 'x'.repeat(41) }))); await nein('Kein Text', tue('niemand', brief(z('a'), 'y', { text: 5, zeit: '' }))); await nein('Ohne Zeit', tue('niemand', brief(z('a'), 'y', { text: 'x' }))); await nein('Mit Feldern zu viel', tue('niemand', brief(z('a'), 'y', { text: 'x', zeit: '', liste: 'x' })));
+  await nein('Mit dem Zugang woanders hin', tue('niemand', lege(`briefkasten/${z('a')}/anderes/x`, { text: 'x', zeit: '' }))); await nein('Mit dem Zugang gleich auf die Liste', tue('niemand', brief(z('a'), 'y'), lege('liste/y', { artikel: 'milch' })));
+  for (const wer of ['niemand', 'fremd', 'ben', 'mia']) {
+    for (const [was, pfad] of [['den Briefkasten', `briefkasten/${z('a')}`], ['alle Briefkästen', 'briefkasten'], ['die Post', `briefkasten/${z('a')}/post`], ['einen Brief', `briefkasten/${z('a')}/post/x`]]) await nein(`${wer} liest ${was}`, lies(wer, pfad));
+    await nein(`${wer} sucht nach eurem Haushalt`, frage(wer, 'briefkasten', 'haushalt', 'erster')); await nein(`${wer} sucht nach Cedrik`, frage(wer, 'briefkasten', 'uid', 'cedrik')); await nein(`${wer} nimmt einen Brief weg`, tue(wer, weg(`briefkasten/${z('a')}/post/x`))); await nein(`${wer} räumt den Briefkasten weg`, tue(wer, weg(`briefkasten/${z('a')}`)));
+  }
+  await nein('Fremd holt einen Brief auf die eigene Liste', tue('fremd', weg(`briefkasten/${z('a')}/post/x`), lege('haushalte/h2/liste/y', { artikel: 'milch' })));
+  for (const wer of ['cedrik', 'laura', 'fremd', 'niemand']) for (const s of ['post', 'briefkasten']) await nein(`${wer} sucht quer über alle „${s}“`, frage(wer, s, null, null, true));
+  for (const wer of ['cedrik', 'laura']) { await ja(`${wer} findet eure Briefkästen`, frage(wer, 'briefkasten', 'haushalt', 'erster')); await nein(`${wer} listet alle auf`, lies(wer, 'briefkasten')); await nein(`${wer} sucht andere Haushalte`, frage(wer, 'briefkasten', 'haushalt', 'h2')); for (const k of ['a', 'b']) await ja(`${wer} liest die Post`, lies(wer, `briefkasten/${z(k)}/post`)); }
+  await ja('Laura holt Cedriks Brief auf eure Liste, in einem Zug', tue('laura', weg(`briefkasten/${z('a')}/post/x`), lege('liste/y', { artikel: 'milch' })));
+  await nein('Briefe ändern', tue('cedrik', lege(`briefkasten/${z('b')}/post/x`, { text: 'Bier' }, ['text'])));
+  // Läge dort je der Briefkasten eines anderen Haushalts, bliebe er auch für euch zu.
+  await ruf(`${DB}:commit`, { writes: [lege(`briefkasten/${z('h')}`, kasten('fremd', { haushalt: 'h2' })), brief(z('h'), 'x')] }, { authorization: 'Bearer owner' });
+  for (const wer of ['cedrik', 'laura']) { await nein(`${wer} liest den Briefkasten eines anderen Haushalts`, lies(wer, `briefkasten/${z('h')}`)); await nein(`${wer} liest dessen Post`, lies(wer, `briefkasten/${z('h')}/post`)); await nein(`${wer} nimmt sie heraus`, tue(wer, weg(`briefkasten/${z('h')}/post/x`))); await nein(`${wer} räumt ihn weg`, tue(wer, weg(`briefkasten/${z('h')}`))); }
+  await nein('Dort einwerfen geht vorerst auch nicht', tue('niemand', brief(z('h'), 'y')));
+  await ja('Cedrik räumt seinen weg', tue('cedrik', weg(`briefkasten/${z('a')}`))); await nein('Der alte Zugang gilt nicht mehr', tue('niemand', brief(z('a'), 'z'))); await ja('Lauras gilt weiter', tue('niemand', brief(z('b'), 'z')));
   console.log(`${gut} Zugriffe insgesamt wie gewünscht`);
 
   console.log(fehler ? `${fehler} Fehler` : 'Regeln in Ordnung');

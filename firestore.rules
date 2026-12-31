@@ -76,6 +76,26 @@ service cloud.firestore {
       allow create, update: if meins() && (wir() || exists(ort('nutzer', uid)));
     }
 
+    /** Briefkasten: Der Kurzbefehl auf dem iPhone wirft hier Text ein, ohne Anmeldung. Der Zugang (40 zufällige Zeichen) erlaubt nur das Einwerfen, nie das Lesen.
+        Vorerst gibt es Briefkästen nur im ersten Haushalt. `haushalt` steht trotzdem in jedem: Kommen einmal andere dazu, bleiben sie von Anfang an getrennt. */
+    match /briefkasten/{zugang} {
+      function neu() { return request.resource.data; }
+      function unserer(kasten) { return wir() && kasten.haushalt == 'erster'; }
+      allow read: if unserer(resource.data);
+      allow delete: if unserer(resource.data) && resource.data.uid == ich();
+      allow create: if wir() && zugang.matches('^[a-z0-9]{40}$') && neu().keys().hasAll(['uid', 'von', 'haushalt']) && neu().keys().hasOnly(['uid', 'von', 'haushalt'])
+        && neu().uid == ich() && neu().haushalt == 'erster' && neu().von is string && neu().von.size() > 0 && neu().von.size() <= 30;
+
+      match /post/{id} {
+        function brief() { return request.resource.data; }
+        function kasten() { return get(ort('briefkasten', zugang)).data; }
+        allow read, delete: if wir() && unserer(kasten());
+        allow create: if zugang.matches('^[a-z0-9]{40}$') && brief().keys().hasAll(['text', 'zeit']) && brief().keys().hasOnly(['text', 'zeit'])
+          && brief().text is string && brief().text.size() > 0 && brief().text.size() <= 500 && brief().zeit is string && brief().zeit.size() <= 40
+          && kasten().haushalt == 'erster';
+      }
+    }
+
     /** Einladung in einen bestehenden Haushalt. Lesen kann sie nur, wer den Code kennt; auflisten kann sie niemand. */
     match /einladungen/{code} {
       allow get: if angemeldet();
