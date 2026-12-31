@@ -67,3 +67,6 @@ test('Bilder: Vorladen holt nur Fehlendes, räumt Überholtes weg und übersteht
   assert.equal(geholt.length, 5);
   await sw.ruf('message', { data: 'anderes' });
 });
+test('den Kurzbefehl lädt das iPhone selbst, der Speicher mischt sich nicht ein', () => {
+  const { hole } = starte({ netz: async () => 'netz' }); assert.equal(hole('Auf%20die%20Einkaufsliste.shortcut'), undefined);
+});

@@ -79,6 +79,35 @@ export function starteFirebase(config, emulator) {
   const abgelehnt = (e) => { if (e.code === 'permission-denied') return null; throw e; };
   const uid = () => auth.currentUser.uid, eintrag = (name) => ({ name: name.trim().slice(0, 30), seit: Date.now() });
 
+  /** Der Briefkasten für den Kurzbefehl (briefkasten.js). Die Regeln lassen nur den ersten Haushalt heran, darum steht er auch in jeder Frage. */
+  function fach() {
+    const kaesten = collection(db, 'briefkasten'), ich = uid(), nurServer = { includeMetadataChanges: true };
+    return {
+      lausche(melde, fehler) {
+        const innen = new Map(), aus = (z) => { innen.get(z)?.(); innen.delete(z); };
+        const aussen = onSnapshot(query(kaesten, where('haushalt', '==', ERSTER)), nurServer, (s) => {
+          if (s.metadata.fromCache) return;
+          const da = s.docs.filter((d) => !d.metadata.hasPendingWrites).map((d) => ({ zugang: d.id, uid: d.data().uid, von: d.data().von }));
+          for (const z of [...innen.keys()]) if (!da.some((k) => k.zugang === z)) aus(z);
+          melde({ kaesten: da });
+          for (const { zugang: z } of da) if (!innen.has(z)) innen.set(z, onSnapshot(collection(kaesten, z, 'post'), (p) => melde({ briefe: p.docChanges().filter((c) => c.type === 'added').map((c) => ({ zugang: z, id: c.doc.id, zeit: c.doc.data().zeit })) }), () => { if (innen.has(z)) fehler(); }));
+        }, fehler);
+        return () => { aussen(); for (const z of [...innen.keys()]) aus(z); };
+      },
+      nimm: (zugang, id, mache) => tue(async (t) => {
+        const brief = doc(kaesten, zugang, 'post', id), b = await t.get(brief); if (!b.exists()) return []; // das andere Gerät war schneller
+        const ops = mache(b.data()); t.delete(brief);
+        for (const o of ops) { const ziel = doc(db, wurzel(ERSTER) + o.sammlung, o.id); if (o.typ === 'delete') t.delete(ziel); else if (o.typ === 'update') t.update(ziel, o.daten); else if (o.typ === 'merge') t.set(ziel, verschachtelt(o.daten), { merge: true }); else t.set(ziel, o.daten); }
+        return ops;
+      }),
+      richteEin: (zugang, von) => tue((t) => { t.set(doc(kaesten, zugang), { uid: ich, von, haushalt: ERSTER }); }),
+      /** Mit dem Kasten geht auch, was noch darin liegt. */
+      async schliesse(zugaenge) {
+        for (const z of zugaenge) { const { docs } = await mitFrist(getDocsFromServer(collection(kaesten, z, 'post'))); await tue((t) => { for (const d of docs.slice(0, STAPEL)) t.delete(d.ref); t.delete(doc(kaesten, z)); }); }
+      },
+    };
+  }
+
   const konten = {
     mail: () => auth.currentUser?.email || '',
     name: () => auth.currentUser?.displayName || '',
@@ -197,6 +226,7 @@ export function starteFirebase(config, emulator) {
     beiAnmeldung: (fn) => onAuthStateChanged(auth, (nutzer) => fn(nutzer && { uid: nutzer.uid, name: nutzer.displayName || '' })),
     anmelden: (mail, passwort) => signInWithEmailAndPassword(auth, mail, passwort),
     ...konten,
+    fach,
     waehle: (haushalt) => { ort = wurzel(haushalt); },
     /** Kommt über dieselbe Leitung wie die Änderungen vom anderen. Eine Lesung. */
     probe: () => getDocFromServer(doc(db, `${ort}listen`, 'zuhause')),

@@ -8,3 +8,5 @@ export const FIREBASE = {
   messagingSenderId: '123253646286',
   appId: '1:123253646286:web:fd8bb50d7cb7e20500419f',
 };
+/** Der Kurzbefehl „Auf die Einkaufsliste“ (briefkasten.js), nur im ersten Haushalt. Erst einschalten, wenn die Regel dafür in Firebase steht. */
+export const KURZBEFEHL = false;

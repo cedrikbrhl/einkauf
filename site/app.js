@@ -6,7 +6,8 @@ import * as L from './logic.js';
 import { lokalerSpeicher } from './speicher.js';
 import { beispiel } from './beispiel.js';
 import { abgleichSpeicher } from './abgleich.js';
-import { FIREBASE } from './zugang.js';
+import { FIREBASE, KURZBEFEHL } from './zugang.js';
+import { starteBriefkasten } from './briefkasten.js';
 import { logo } from './logo.js';
 import { auge } from './auge.js';
 import { ERSTER, codeText, liesCode, mitgliederVon, ersteMitglieder, namenVon, anleitung, einladungslink, codeAusLink, fehlerText, EINLADEWEG, WEITERGEBEN_HOECHSTENS } from './haushalt.js';
@@ -1465,6 +1466,34 @@ function zeigeApps(hier) {
   oeffneBlatt();
 }
 
+/* ---------- Kurzbefehl ---------- */
+/** Vorerst nur für den ersten Haushalt: Auch die Regeln lassen niemanden sonst einen Briefkasten aufstellen. */
+const kannKurzbefehl = () => (KURZBEFEHL || !!emulator) && haushalt === ERSTER;
+const KURZBEFEHL_DATEI = 'Auf die Einkaufsliste.shortcut';
+let briefkasten = null, briefkastenNeu = null; // `briefkastenNeu` malt die offene Seite neu
+function starteKurzbefehl(uid) {
+  briefkasten?.beende(); briefkasten = null; if (!kannKurzbefehl()) return;
+  briefkasten = starteBriefkasten({ fach: firebase.fach(), ich: uid, stand: speicher.stand, bereit: () => speicher.status().verbunden, neueId, beiStatus: () => briefkastenNeu?.() });
+}
+function zeigeKurzbefehl(zurueck) {
+  const inhalt = h('div', {});
+  const male = () => {
+    const zugang = briefkasten?.zugang;
+    if (zugang === undefined) return inhalt.replaceChildren(h('p', { class: 'klein', role: 'status' }, 'Wird geladen … Dafür braucht Kauyo eine Verbindung.'));
+    if (!zugang) return inhalt.replaceChildren(h('div', { class: 'feld' }, tatknopf({ text: 'Einrichten', klasse: 'chip voll', f: 'kurzbefehl-an', waehrend: 'Wird eingerichtet …', tue: () => briefkasten.richteEin(ich) })));
+    const feld = h('input', { class: 'text', readonly: true, value: zugang, 'aria-label': 'Dein Zugang', 'data-f': 'kurzbefehl-zugang', onfocus: (e) => e.currentTarget.select() });
+    const kopiere = async (e) => { const k = e.currentTarget; try { await navigator.clipboard.writeText(zugang); k.textContent = 'Zugang kopiert'; } catch { feld.focus(); feld.select(); k.textContent = 'Bitte von Hand kopieren'; } setTimeout(() => { k.textContent = 'Zugang kopieren'; }, 2500); };
+    inhalt.replaceChildren(h('ol', { class: 'schritte' },
+      h('li', {}, 'Kopiere deinen Zugang.', feld, h('button', { type: 'button', class: 'chip', 'data-f': 'kurzbefehl-kopieren', onclick: kopiere }, 'Zugang kopieren')),
+      h('li', {}, 'Lade den Kurzbefehl auf dein iPhone und füge den Zugang dort ein.', h('a', { class: 'chip', href: encodeURIComponent(KURZBEFEHL_DATEI), download: KURZBEFEHL_DATEI, 'data-f': 'kurzbefehl-laden' }, 'Kurzbefehl laden')),
+      h('li', {}, 'Lege ihn als Widget auf den Home-Bildschirm. Oder sag: „Hey Siri, Auf die Einkaufsliste“.')),
+    h('p', { class: 'klein' }, 'Der Zugang gehört nur dir. Wer ihn hat, kann etwas eintragen, aber nichts lesen. iPhone verloren? Schalte ihn aus und richte ihn neu ein.'),
+    h('div', { class: 'unten' }, tatknopf({ text: 'Ausschalten', klasse: 'loeschen', f: 'kurzbefehl-aus', waehrend: 'Wird ausgeschaltet …', frage: 'Wirklich ausschalten? Der Kurzbefehl geht dann nicht mehr', tue: () => briefkasten.schliesse() })));
+  };
+  male();
+  unterseite('Vom iPhone eintragen', zurueck, h('p', {}, 'Tippe oder sag „Milch, 2 Gurken und Brot“, ohne Kauyo zu öffnen. Es steht dann unter „Zuhause“, für euch beide.'), inhalt);
+  briefkastenNeu = () => { if (inhalt.isConnected) male(); else briefkastenNeu = null; };
+}
 /* ---------- Einstellungen ---------- */
 /** Übersicht mit kurzen Zeilen, alles Weitere liegt eine Seite tiefer. `gleich`: sofort diese Unterseite, etwa „auswertung“. */
 /** Vorn steht nur, was man öfter braucht. Hilfe, Rechtliches und die Seiten des Betreibers liegen je eine Ebene tiefer. */
@@ -1477,7 +1506,7 @@ function zeigeEinstellungen(gleich) {
   const schild = (text) => h('span', { class: 'neupunkt' }, text), neues = () => gibtNeues(merke.lies('neues')) && schild('Neu'), post = () => postNeu > 0 && schild(postNeu === 1 ? '1 neue' : `${postNeu} neue`);
   /** Eine Seite, die selbst nur Zeilen hat. Von dort geht es zurück auf sie, nicht ganz nach vorn. */
   const ordner = (ziel, titel, teile) => (zurueck) => unterseite(titel, zurueck, ...teile((z, name, wert) => zeile(z, name, wert, () => wandle(() => seiten[ziel](zurueck)))).filter(Boolean));
-  const seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeWeitergeben, heim: zeigeHeim, neues: zeigeNeues, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost, nutzung: zeigeNutzung,
+  const seiten = { laeden: zeigeLaeden, karten: zeigeKarten, tipps: zeigeTipps, auswertung: zeigeAuswertung, haushalt: zeigeHaushalt, konto: zeigeKonto, gruendung: zeigeWeitergeben, heim: zeigeHeim, neues: zeigeNeues, kurzbefehl: zeigeKurzbefehl, fehlende: zeigeFehlende, melden: zeigeMelden, post: zeigePost, nutzung: zeigeNutzung,
     datenschutz: zeigeRecht('datenschutz'), impressum: zeigeRecht('impressum'),
     hilfe: ordner('hilfe', 'Hilfe', (z) => [block(z('tipps', 'Tipps zur Bedienung'), da && z('melden', 'Rückmeldung geben'), zugang && imIphoneBrowser() && z('heim', 'Auf den Home-Bildschirm')),
       fassung && block(h('button', { class: 'zeile', 'data-f': 'update', onclick: knopfAktualisieren }, 'Jetzt aktualisieren')), fassung && h('p', { class: 'klein fuss' }, 'Hilft, wenn der Abgleich hängt oder eine neue Version da ist.')]),
@@ -1487,7 +1516,7 @@ function zeigeEinstellungen(gleich) {
   const male = () => fuelleBlatt(h('div', { class: 'einst' },
     h('div', { class: 'blattkopf' }, h('h2', { tabindex: -1, autofocus: true }, 'Einstellungen'), h('button', { class: 'fertig', onclick: schliesseBlatt }, 'Fertig')),
     block(da && zeile('haushalt', 'Haushalt', personen() > 1 ? namenVon(mitglieder(), ich) : 'Nur du'), da && zeile('konto', 'Konto', meinName())),
-    block(zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl())),
+    block(zeile('laeden', 'Läden', laedenKurz()), zeile('karten', 'Kundenkarten', anzahl()), da && ich && kannKurzbefehl() && zeile('kurzbefehl', 'Vom iPhone eintragen')),
     block(da && zeile('gruendung', 'Kauyo weitergeben'), zeile('hilfe', 'Hilfe', da ? 'Tipps, Rückmeldung' : 'Tipps'), zeile('ueber', 'Über Kauyo', neues() || 'Datenschutz, Impressum')),
     block(betreibt && zeile('betrieb', 'Betrieb', post())),
     h('p', { class: 'klein fuss' }, zugang ? lage() || jeNach('Eure Handys gleichen sich ab.', 'Deine Geräte gleichen sich ab.') : 'Vorschau ohne Abgleich: Alles bleibt auf diesem Gerät. Die Artikel sind erfunden.'),
@@ -1967,7 +1996,7 @@ async function meldeAb(e) {
 /** Räumt dieses Gerät leer und beginnt neu. Mit `abmelden` auch ohne Konto, sonst bleibt es angemeldet. */
 async function verlasseGeraet(abmelden, notiz) {
   const konto = merke.lies('konto');
-  raeumt = true; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); nutzung.vergiss(); merke.vergiss();
+  raeumt = true; briefkasten?.beende(); briefkasten = null; speicher.leeren(); buch.vergiss(); fehlbuch.vergiss(); nutzung.vergiss(); merke.vergiss();
   if (!abmelden && konto) merke.setze('konto', konto);
   if (notiz) merke.setze('raus', 'ja');
   try { await (abmelden ? firebase.abmelden() : firebase.raeumeGeraet()); } catch { /* der Rest gelingt beim Neuladen */ }
@@ -1984,6 +2013,7 @@ async function verbinde() {
     holeHeimlose();
     if (ohneSeit && s.verbunden) { buch.notiere('ohne-netz', { sekunden: Math.round((Date.now() - ohneSeit) / 1000) + 7, laut: navigator.onLine ? 'online' : 'offline' }); ohneSeit = 0; }
     const f = s.gestoert ? 'gestoert' : s.fehler; if (f && f !== letzterFehler) buch.notiere('abgleich', { fehler: f }); letzterFehler = f;
+    if (s.verbunden) briefkasten?.wecke();
     if (s.verbunden) { clearTimeout(netzUhr); netzUhr = 0; ohneNetz = false; } else if (!netzUhr) zaehle();
     zeichne();
   });
@@ -2022,7 +2052,7 @@ async function verbinde() {
     }, () => firebase.binDraussen(neu).then(async (ja) => { if (!ja || gehtGerade) return; if (hatPrivates()) await firebase.allesGesendet(5000); if (!gehtGerade) verlasseGeraet(false, true); }, () => {}));
     if (neu === ERSTER) firebase.istBetreiber().then((ja) => { merke.setze('betreiber', ja ? 'ja' : ''); suchePost(); }, () => {});
     if (!speicher.status().verbunden) { ohneNetz = false; ohneSeit = 0; zaehle(); } // die Zeit auf der Anmeldeseite zählt nicht als „ohne Netz“
-    da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); zeichne(); if ($('blatt').open) haushaltNeu?.();
+    da = true; anmeldung = 'ja'; speicher.verbinde(firebase.tor); starteKurzbefehl(nutzer.uid); zeichne(); if ($('blatt').open) haushaltNeu?.();
     setTimeout(() => { raeumeProtokoll(); sende(); sendeWoerter(); sendeNutzung(); }, 5000);
     frageHeim(); frageNutzung();
   };
@@ -2045,7 +2075,7 @@ async function verbinde() {
       if (raeumt) return;
       if (warDa && !merke.lies('konto')) return verlasseGeraet(true); // in einem anderen Fenster abgemeldet: Dieses darf den alten Stand nicht zurückschreiben
       frischAngemeldet = true; // wer sich jetzt anmeldet, ist vielleicht jemand anderes: nicht dem Gedächtnis dieses Fensters trauen
-      da = false; anmeldung = 'nein'; merke.setze('angemeldet', ''); horcheHaushalt?.(); horcheHaushalt = null; speicher.trenne(); return zeichne(); }
+      da = false; anmeldung = 'nein'; merke.setze('angemeldet', ''); horcheHaushalt?.(); horcheHaushalt = null; briefkasten?.beende(); briefkasten = null; speicher.trenne(); return zeichne(); }
     const vorher = merke.lies('konto'), frisch = frischAngemeldet; frischAngemeldet = false;
     merke.setze('konto', wer.uid);
     if (vorher && vorher !== wer.uid) return verlasseGeraet(false);
